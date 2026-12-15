@@ -1,0 +1,114 @@
+application-shell {
+  display: grid;
+  grid-template:
+    'title title' var(--title-height)
+    'tabs tabs' var(--tabs-height)
+    'activity viewport' minmax(0, 1fr)
+    'status status' var(--status-height)
+    / var(--activity-width) minmax(0, 1fr);
+  height: 100%;
+
+  .shell-title, .shell-tabs, .shell-status {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    padding-inline: var(--space-3);
+    background: var(--color-surface);
+  }
+
+  .shell-title, .shell-tabs {
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .shell-title {
+    grid-area: title;
+    gap: var(--space-2);
+  }
+
+  .shell-name {
+    font-weight: 650;
+  }
+
+  .shell-mark, .shell-activity-icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    color: var(--color-accent);
+    background: var(--color-accent-surface);
+    border-radius: var(--radius);
+  }
+
+  .shell-mark {
+    width: var(--space-6);
+    height: var(--space-6);
+  }
+
+  svg {
+    width: var(--icon-size);
+    height: var(--icon-size);
+    flex: none;
+  }
+
+  .shell-tabs {
+    grid-area: tabs;
+    align-items: end;
+  }
+
+  .shell-current-workspace {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-3);
+    background: var(--color-surface-raised);
+    border: 1px solid var(--color-border);
+    border-bottom: 2px solid var(--color-accent);
+    border-radius: var(--radius) var(--radius) 0 0;
+    font-weight: 600;
+
+    svg { color: var(--color-accent); }
+  }
+
+  .shell-activity {
+    grid-area: activity;
+    min-height: 0;
+    overflow: hidden;
+    padding-top: var(--space-3);
+    background: var(--color-surface);
+    border-right: 1px solid var(--color-border);
+  }
+
+  .shell-activity-current {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-1);
+    color: var(--color-text-muted);
+    font-size: var(--font-small);
+  }
+
+  .shell-activity-icon {
+    width: var(--tile-size);
+    height: var(--tile-size);
+  }
+
+  workspace-viewport { grid-area: viewport; }
+
+  .shell-status {
+    grid-area: status;
+    justify-content: space-between;
+    gap: var(--space-2);
+    border-top: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+    font-size: var(--font-small);
+  }
+
+  .shell-status-context, .shell-status-version {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .shell-status-version {
+    font-family: var(--font-mono);
+    text-align: end;
+  }
+}

@@ -1,0 +1,108 @@
+workspace-viewport {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+
+  .workspace-viewport {
+    position: relative;
+    isolation: isolate;
+    width: 100%;
+    height: 100%;
+    overflow: clip;
+
+    &:focus-visible {
+      outline: 2px solid var(--color-focus);
+      outline-offset: -2px;
+    }
+
+    &:focus-visible::after {
+      position: absolute;
+      inset: 0;
+      content: '';
+      box-shadow: inset 0 0 0 2px var(--color-focus);
+      pointer-events: none;
+    }
+  }
+
+  .canvas-background {
+    position: absolute;
+    inset: 0;
+    touch-action: none;
+    cursor: grab;
+    user-select: none;
+    background-color: var(--color-background);
+    background-image: radial-gradient(circle at 1px 1px, var(--color-grid) 1px, transparent 1px);
+    background-size: var(--canvas-grid-step, var(--grid-step)) var(--canvas-grid-step, var(--grid-step));
+    background-position: var(--canvas-grid-x, -1px) var(--canvas-grid-y, -1px);
+  }
+
+  .is-space-pan :is(.canvas-background, [data-canvas-pan-surface]) { cursor: move; }
+  .is-panning, .is-panning :is(.canvas-background, [data-canvas-pan-surface]) { cursor: grabbing; user-select: none; }
+
+  .canvas-world {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 0;
+    height: 0;
+    transform-origin: 0 0;
+    pointer-events: none;
+  }
+
+  .canvas-empty {
+    position: absolute;
+    inset: 40% 0 auto;
+    margin: 0;
+    color: var(--color-text-muted);
+    text-align: center;
+    pointer-events: none;
+  }
+
+  .canvas-controls {
+    position: absolute;
+    inset: auto var(--space-3) var(--space-3) auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+    max-width: calc(100% - 2 * var(--space-3));
+    padding: var(--space-1);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    color: var(--color-text);
+
+    button {
+      min-height: var(--status-height);
+      min-width: var(--status-height);
+      padding-inline: var(--space-2);
+      border: 0;
+      border-radius: var(--space-1);
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+
+      &:hover:not(:disabled) { background: var(--color-surface-raised); }
+      &:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+      &:disabled { color: var(--color-text-muted); opacity: 0.65; cursor: default; }
+    }
+  }
+
+  .canvas-zoom {
+    min-width: 6ch;
+    color: var(--color-accent);
+    font: var(--font-small)/1.5 var(--font-mono);
+    text-align: center;
+  }
+
+  .canvas-camera-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+}

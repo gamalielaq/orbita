@@ -1,0 +1,32 @@
+export type TerminalSessionId = string;
+export type TerminalProfile = 'powershell' | 'pwsh' | 'cmd';
+export interface TerminalSize { readonly cols: number; readonly rows: number }
+export interface CreateTerminal extends TerminalSize { readonly profile?: TerminalProfile; readonly cwd?: string }
+export interface TerminalFailure {
+  readonly code: 'INVALID_ARGUMENT' | 'NOT_AUTHORIZED' | 'NOT_FOUND' | 'NOT_RUNNING' | 'LIMIT' | 'INVALID_CWD' | 'SHELL_UNAVAILABLE' | 'PTY_FAILURE' | 'OUTPUT_OVERFLOW';
+  readonly message: string;
+}
+export type TerminalResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: TerminalFailure };
+export interface TerminalExit { readonly exitCode: number | null; readonly signal?: number; readonly reason: 'natural' | 'closed' | 'overflow' }
+export interface TerminalState extends TerminalSize {
+  readonly id: TerminalSessionId;
+  readonly profile: TerminalProfile;
+  readonly cwd: string;
+  readonly status: 'running' | 'exited';
+  readonly exit?: TerminalExit;
+}
+export interface TerminalData { readonly id: TerminalSessionId; readonly sequence: number; readonly data: string }
+export interface TerminalExitEvent { readonly id: TerminalSessionId; readonly exit: TerminalExit }
+export interface TerminalErrorEvent { readonly id: TerminalSessionId; readonly error: TerminalFailure }
+export interface TerminalApi {
+  createSession(request: CreateTerminal): Promise<TerminalResult<TerminalState>>;
+  write(id: TerminalSessionId, data: string): Promise<TerminalResult<void>>;
+  resize(id: TerminalSessionId, size: TerminalSize): Promise<TerminalResult<void>>;
+  closeSession(id: TerminalSessionId): Promise<TerminalResult<void>>;
+  getState(id: TerminalSessionId): Promise<TerminalResult<TerminalState>>;
+  attachOutput(id: TerminalSessionId): Promise<TerminalResult<void>>;
+  acknowledge(id: TerminalSessionId, sequence: number): Promise<TerminalResult<void>>;
+  onData(listener: (event: TerminalData) => void): () => void;
+  onExit(listener: (event: TerminalExitEvent) => void): () => void;
+  onError(listener: (event: TerminalErrorEvent) => void): () => void;
+}

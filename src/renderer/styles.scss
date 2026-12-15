@@ -1,0 +1,55 @@
+@use 'app/app';
+@use 'app/layout/application-shell/shell';
+@use 'app/workspace/viewport/workspace-viewport';
+@use 'app/workspace/windows/spatial-window';
+@use '@xterm/xterm/css/xterm.css';
+@use 'app/features/terminal/terminal';
+
+:root {
+  color-scheme: dark;
+  --color-background: #101216;
+  --color-surface: #171a20;
+  --color-surface-raised: #1e222a;
+  --color-border: #303640;
+  --color-text: #edf0f5;
+  --color-text-muted: #a6afbf;
+  --color-accent: #a9b5ff;
+  --color-accent-surface: #282f4a;
+  --color-focus: #b5bfff;
+  --color-grid: var(--color-border);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --radius: 8px;
+  --title-height: 40px;
+  --tabs-height: 38px;
+  --activity-width: 56px;
+  --status-height: 28px;
+  --icon-size: 16px;
+  --tile-size: 32px;
+  --grid-step: 24px;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, Consolas, monospace;
+  --font-small: 0.75rem;
+  --font-label: 0.8125rem;
+  --font-heading: 1.375rem;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-text);
+  font: var(--font-label)/1.5 var(--font-sans);
+}

@@ -1,0 +1,37 @@
+{
+  "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
+  "version": 1,
+  "cli": { "analytics": false },
+  "projects": {
+    "workspace-espacial": {
+      "projectType": "application",
+      "root": "",
+      "sourceRoot": "src/renderer",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "src/renderer/main.ts",
+            "index": "src/renderer/index.html",
+            "tsConfig": "tsconfig.renderer.json",
+            "styles": ["src/renderer/styles.scss"],
+            "outputPath": "dist/renderer",
+            "outputHashing": "all",
+            "optimization": {
+              "scripts": true,
+              "styles": { "minify": true, "inlineCritical": false },
+              "fonts": false
+            }
+          }
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "options": {
+            "buildTarget": "workspace-espacial:build",
+            "port": 4300
+          }
+        }
+      }
+    }
+  }
+}

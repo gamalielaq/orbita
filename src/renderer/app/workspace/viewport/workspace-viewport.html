@@ -1,0 +1,21 @@
+<main #viewport class="workspace-viewport" tabindex="0" aria-label="Área de trabajo principal">
+  <div #background class="canvas-background" aria-hidden="true"
+    [style.--canvas-grid-step]="grid().step" [style.--canvas-grid-x]="grid().x" [style.--canvas-grid-y]="grid().y"></div>
+  <div class="canvas-world" [style.transform]="transform()">
+    <ng-content />
+  </div>
+  @if (!worldBounds().length) {
+    <p class="canvas-empty">Aún no hay elementos en este espacio.</p>
+  }
+  <div class="canvas-controls" role="group" aria-label="Navegación del lienzo">
+    <ng-content select="[workspace-action]" />
+    <fieldset [disabled]="windowGesture()" class="canvas-camera-actions" aria-label="Cámara">
+    <button type="button" aria-label="Alejar" title="Alejar" [disabled]="!canZoomOut()" (click)="zoomBy(1 / 1.2)">−</button>
+    <span class="canvas-zoom" aria-label="Nivel de zoom">{{ percentage() }}%</span>
+    <button type="button" aria-label="Acercar" title="Acercar" [disabled]="!canZoomIn()" (click)="zoomBy(1.2)">+</button>
+    <button type="button" title="Restablecer zoom al 100 %" (click)="setZoom(1)">100 %</button>
+    <button type="button" title="Restablecer cámara" (click)="resetCamera()">Origen</button>
+    <button type="button" title="Encuadrar todos los elementos" [disabled]="!worldBounds().length" (click)="fit()">Encuadrar</button>
+    </fieldset>
+  </div>
+</main>
