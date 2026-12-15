@@ -36,4 +36,5 @@
 <footer class="shell-status" aria-label="Barra de estado">
   <span class="shell-status-context">Espacio principal</span>
   <span class="shell-status-version" role="status">{{ status() }}</span>
+  @if (persistence(); as message) { <span class="shell-status-version" aria-live="polite" [title]="message">{{ message }}</span> }
 </footer>

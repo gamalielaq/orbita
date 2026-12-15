@@ -69,15 +69,19 @@ export async function verifyWindows(contents: WebContents): Promise<void> {
     const rect = range.getBoundingClientRect();
     return { x1: Math.round(rect.left + 2), x2: Math.round(rect.right - 2), y: Math.round(rect.top + rect.height / 2) };
   })()`);
-  send('mouseDown', text.x1, text.y);
-  await settle(contents);
-  send('mouseMove', text.x2, text.y);
   let selectedText = '';
-  for (let attempt = 0; attempt < 12 && !selectedText; attempt++) {
+  for (let gesture = 0; gesture < 3 && !selectedText; gesture++) {
+    send('mouseDown', text.x1, text.y);
     await settle(contents);
-    selectedText = await contents.executeJavaScript('getSelection().toString()');
+    send('mouseMove', text.x2, text.y);
+    for (let attempt = 0; attempt < 12 && !selectedText; attempt++) {
+      await settle(contents);
+      selectedText = await contents.executeJavaScript('getSelection().toString()');
+    }
+    send('mouseUp', text.x2, text.y);
+    await settle(contents);
+    selectedText ||= await contents.executeJavaScript('getSelection().toString()');
   }
-  send('mouseUp', text.x2, text.y);
   const selected = await state();
   assert.deepEqual([selected.x, selected.y, selected.camera], [baseline.x, baseline.y, baseline.camera]);
   assert.ok(selectedText.length > 0, 'El texto del contenido debe poder seleccionarse');

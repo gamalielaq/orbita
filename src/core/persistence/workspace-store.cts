@@ -1,0 +1,133 @@
+import { randomUUID } from 'node:crypto';
+import { open, rename, unlink } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { SavedTerminal, SavedWindow, WorkspaceLoad, WorkspaceSave, WorkspaceSnapshot } from '../../shared/workspace-api.js';
+
+export const WORKSPACE_FILENAME = 'workspace.json';
+const MAX_BYTES = 512 * 1024;
+const invalid = () => new Error('El layout no coincide con el esquema de Órbita.');
+
+function fields(input: unknown, keys: readonly string[]): Record<string, unknown> {
+  if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).length !== keys.length ||
+      keys.some(key => !Object.hasOwn(input, key))) throw invalid();
+  return input as Record<string, unknown>;
+}
+function text(input: unknown, max: number): string {
+  if (typeof input !== 'string' || !input.trim() || input.length > max || /[\u0000-\u001f]/.test(input)) throw invalid();
+  return input;
+}
+function number(input: unknown, min: number, max: number): number {
+  if (typeof input !== 'number' || !Number.isFinite(input) || input < min || input > max) throw invalid();
+  return input;
+}
+function terminal(input: unknown): SavedTerminal {
+  const { profile, cwd } = fields(input, ['profile', 'cwd']);
+  if (profile !== 'auto' && profile !== 'powershell' && profile !== 'pwsh' && profile !== 'cmd') throw invalid();
+  const directory = cwd === null ? null : text(cwd, 4096);
+  if (directory && !/^[A-Za-z]:[\\/]/.test(directory)) throw invalid();
+  return { profile, cwd: directory };
+}
+
+export function validateWorkspace(input: unknown): WorkspaceSnapshot {
+  const data = fields(input, ['schemaVersion', 'id', 'name', 'camera', 'activeId', 'defaultTerminal', 'windows']);
+  if (data.schemaVersion !== 1 || !Array.isArray(data.windows) || data.windows.length > 64) throw invalid();
+  const camera = fields(data.camera, ['x', 'y', 'scale']);
+  const windows: SavedWindow[] = data.windows.map((value: unknown) => {
+    const entry = fields(value, ['id', 'kind', 'title', 'x', 'y', 'width', 'height', 'order', 'terminal']);
+    const order = number(entry.order, 1, (data.windows as unknown[]).length);
+    const id = text(entry.id, 64);
+    if (entry.kind !== 'terminal' || !Number.isInteger(order) || !/^[a-zA-Z0-9_-]+$/.test(id)) throw invalid();
+    return { id, kind: 'terminal', title: text(entry.title, 160), x: number(entry.x, -1e8, 1e8), y: number(entry.y, -1e8, 1e8),
+      width: number(entry.width, 200, 1e6), height: number(entry.height, 145, 1e6), order, terminal: terminal(entry.terminal) };
+  });
+  const activeId = data.activeId === null ? null : text(data.activeId, 64);
+  const ids = new Set(windows.map(window => window.id));
+  if (ids.size !== windows.length || new Set(windows.map(window => window.order)).size !== windows.length || (activeId && !ids.has(activeId))) throw invalid();
+  return { schemaVersion: 1, id: text(data.id, 64), name: text(data.name, 120), activeId,
+    camera: { x: number(camera.x, -1e9, 1e9), y: number(camera.y, -1e9, 1e9), scale: number(camera.scale, 0.1, 4) },
+    defaultTerminal: terminal(data.defaultTerminal), windows };
+}
+
+type DiskFile = { status: 'valid'; snapshot: WorkspaceSnapshot } | { status: 'missing' | 'corrupt' | 'version' | 'unreadable' };
+const code = (error: unknown) => (error as NodeJS.ErrnoException | null)?.code;
+const serialize = (snapshot: WorkspaceSnapshot) => JSON.stringify(snapshot, null, 2) + '\n';
+
+async function inspect(path: string): Promise<DiskFile> {
+  try {
+    const file = await open(path, 'r');
+    try {
+      const info = await file.stat();
+      if (!info.isFile()) return { status: 'unreadable' };
+      const buffer = Buffer.alloc(Math.min(info.size + 1, MAX_BYTES + 1));
+      const { bytesRead } = await file.read(buffer, 0, buffer.length, 0);
+      if (bytesRead > MAX_BYTES || bytesRead !== info.size) return { status: 'corrupt' };
+      try {
+        const parsed: unknown = JSON.parse(buffer.toString('utf8', 0, bytesRead));
+        if (parsed && typeof parsed === 'object' && 'schemaVersion' in parsed && typeof parsed.schemaVersion === 'number' && parsed.schemaVersion !== 1) return { status: 'version' };
+        return { status: 'valid', snapshot: validateWorkspace(parsed) };
+      } catch { return { status: 'corrupt' }; }
+    } finally { await file.close(); }
+  } catch (error) { return { status: code(error) === 'ENOENT' ? 'missing' : 'unreadable' }; }
+}
+
+async function replace(path: string, contents: string): Promise<void> {
+  const temporary = `${path}.${randomUUID()}.tmp`;
+  try {
+    const handle = await open(temporary, 'wx', 0o600);
+    try { await handle.writeFile(contents, 'utf8'); await handle.sync(); }
+    finally { await handle.close(); }
+    await rename(temporary, path);
+  } finally { await unlink(temporary).catch(() => {}); }
+}
+
+export class WorkspaceStore {
+  readonly path: string;
+  readonly backup: string;
+  private pending = Promise.resolve();
+
+  constructor(directory: string) {
+    this.path = join(directory, WORKSPACE_FILENAME);
+    this.backup = `${this.path}.bak`;
+  }
+
+  private enqueue<T>(run: () => Promise<T>): Promise<T> {
+    const result = this.pending.then(run);
+    this.pending = result.then(() => {}, () => {});
+    return result;
+  }
+
+  load(): Promise<WorkspaceLoad> {
+    return this.enqueue(async () => {
+      const primary = await inspect(this.path);
+      if (primary.status === 'valid') return { status: 'loaded', snapshot: primary.snapshot };
+      if (primary.status === 'version') return { status: 'blocked', snapshot: null, message: 'La versión del workspace no es compatible. El archivo se conservó.' };
+      const backup = await inspect(this.backup);
+      if (primary.status === 'missing' && backup.status === 'missing') return { status: 'empty' };
+      if (primary.status === 'missing' && backup.status === 'valid') return { status: 'loaded', snapshot: backup.snapshot };
+      if (backup.status === 'valid') return { status: 'recovered', snapshot: backup.snapshot, message: 'Copia recuperada en modo de solo lectura. El archivo original se conservó.' };
+      return { status: 'blocked', snapshot: null, message: 'No se pudo leer un workspace válido. Se conservaron los archivos.' };
+    });
+  }
+
+  save(input: unknown): Promise<WorkspaceSave> {
+    let snapshot: WorkspaceSnapshot;
+    try { snapshot = validateWorkspace(input); }
+    catch { return Promise.resolve({ ok: false, message: 'El layout no coincide con el esquema de Órbita.' }); }
+    const json = serialize(snapshot);
+    if (Buffer.byteLength(json) > MAX_BYTES) return Promise.resolve({ ok: false, message: 'El workspace supera el tamaño permitido.' });
+    return this.enqueue(async () => {
+      try {
+        const primary = await inspect(this.path);
+        if (primary.status !== 'valid' && primary.status !== 'missing') return { ok: false, message: 'El archivo de workspace está dañado o es incompatible. Se conservó.' };
+        if (primary.status === 'valid' && serialize(primary.snapshot) === json) return { ok: true };
+        const backup = await inspect(this.backup);
+        if (backup.status !== 'missing' && backup.status !== 'valid') return { ok: false, message: 'La copia del workspace no es legible o compatible. Se conservó.' };
+        if (primary.status === 'valid') await replace(this.backup, serialize(primary.snapshot));
+        await replace(this.path, json);
+        return { ok: true };
+      } catch { return { ok: false, message: 'No se pudo guardar el workspace. Se conservó la última versión válida.' }; }
+    });
+  }
+
+  drain(): Promise<void> { return this.pending; }
+}

@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import type { IDisposable, IPty } from 'node-pty';
 import { resolveWindowsShell, TerminalFault } from './windows-shell.cjs';
+import { PowerShellDirectory } from './powershell-directory.cjs';
 import type { CreateTerminal, TerminalData, TerminalErrorEvent, TerminalExit, TerminalExitEvent, TerminalSize, TerminalState } from '../../shared/terminal-api.js';
 
 const BATCH = 16 * 1024;
 const HIGH = 128 * 1024;
 const LOW = 64 * 1024;
 const MAX_PENDING = 512 * 1024;
+export const MAX_TERMINAL_SESSIONS = 16;
 
 export interface TerminalSink {
     data(event: TerminalData): void;
@@ -17,6 +19,7 @@ export interface TerminalSink {
 interface Session {
     state: TerminalState;
     pty?: IPty;
+    directory?: PowerShellDirectory;
     subscriptions: IDisposable[];
     pending: string;
     paused: boolean;
@@ -35,17 +38,22 @@ export class TerminalSessionManager {
     async create(request: CreateTerminal, stillOwned: () => boolean): Promise<TerminalState> {
         const shell = await resolveWindowsShell(request.profile, request.cwd);
         if (!stillOwned()) throw new TerminalFault('NOT_AUTHORIZED', 'El documento solicitante ya no está activo.');
-        if (this.sessions.size >= 16) throw new TerminalFault('LIMIT', 'Se alcanzó el límite de 16 sesiones en esta ventana.');
-        const state: TerminalState = { id: randomUUID(), profile: shell.profile, cwd: shell.cwd, cols: request.cols, rows: request.rows, status: 'running' };
+        if (this.sessions.size >= MAX_TERMINAL_SESSIONS) throw new TerminalFault('LIMIT', 'Se alcanzó el límite de 16 sesiones simultáneas.');
+        const directory = request.directoryNavigation && shell.profile !== 'cmd' ? await PowerShellDirectory.create().catch(() => undefined) : undefined;
+        if (!stillOwned() || this.sessions.size >= MAX_TERMINAL_SESSIONS) {
+            directory?.dispose();
+            throw new TerminalFault('NOT_AUTHORIZED', 'No se pudo reservar la sesión de terminal.');
+        }
+        const state: TerminalState = { id: randomUUID(), profile: shell.profile, cwd: shell.cwd, cols: request.cols, rows: request.rows, status: 'running', directoryNavigation: !!directory };
         let pty: IPty;
         try {
             const { spawn }: typeof import('node-pty') = require('node-pty');
-            pty = spawn(shell.executable, shell.args, {
+            pty = spawn(shell.executable, directory?.args ?? shell.args, {
                 cwd: shell.cwd, cols: state.cols, rows: state.rows,
                 env: { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor' }, name: 'xterm-256color', useConptyDll: true
             });
-        } catch { throw new TerminalFault('PTY_FAILURE', 'No se pudo iniciar la pseudoterminal.'); }
-        const session: Session = { state, pty, pending: '', paused: false, sequence: 0, subscriptions: [] };
+        } catch { directory?.dispose(); throw new TerminalFault('PTY_FAILURE', 'No se pudo iniciar la pseudoterminal.'); }
+        const session: Session = { state, pty, directory, pending: '', paused: false, sequence: 0, subscriptions: [] };
         this.sessions.set(state.id, session);
         session.subscriptions.push(pty.onData(data => this.receive(session, data)), pty.onExit(({ exitCode, signal }) => {
             this.finish(session, { exitCode, signal, reason: 'natural' }, false);
@@ -54,6 +62,12 @@ export class TerminalSessionManager {
     }
 
     getState(id: string): TerminalState { return this.get(id).state; }
+
+    directory(id: string): PowerShellDirectory {
+        const channel = this.running(id).session.directory;
+        if (!channel) throw new TerminalFault('PROMPT_NOT_READY', 'La navegación visual requiere PowerShell compatible.');
+        return channel;
+    }
 
     attach(id: string, sink: TerminalSink): void {
         const session = this.get(id);
@@ -127,6 +141,8 @@ export class TerminalSessionManager {
     private stop(session: Session, kill: boolean): void {
         const pty = session.pty;
         session.pty = undefined;
+        session.directory?.dispose();
+        session.directory = undefined;
         for (const subscription of session.subscriptions.splice(0)) subscription.dispose();
         if (kill && pty) {
             // Let ConPTY drain its close notification even if output was paused.

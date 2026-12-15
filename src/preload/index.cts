@@ -16,7 +16,9 @@ const desktop: DesktopApi = {
         }
         return version;
     },
-    terminal: {
+  terminal: {
+        listDirectories: (id, path, search) => ipcRenderer.invoke('terminal:list-directories', id, path, search),
+        changeDirectory: (id, path, prompt) => ipcRenderer.invoke('terminal:change-directory', id, path, prompt),
         chooseDirectory: () => ipcRenderer.invoke('terminal:choose-directory'),
         createSession: input => ipcRenderer.invoke('terminal:create', input),
         write: (id, data) => ipcRenderer.invoke('terminal:write', id, data),
@@ -28,7 +30,13 @@ const desktop: DesktopApi = {
         onData: listener => subscribe<TerminalData>('terminal:data', listener),
         onExit: listener => subscribe<TerminalExitEvent>('terminal:exit', listener),
         onError: listener => subscribe<TerminalErrorEvent>('terminal:error', listener),
-    },
+  },
+  workspace: {
+    loadWorkspace: () => ipcRenderer.invoke('workspace:load'),
+    saveWorkspace: snapshot => ipcRenderer.invoke('workspace:save', snapshot),
+    onBeforeClose: listener => subscribe('workspace:before-close', listener),
+    finishClose: snapshot => ipcRenderer.invoke('workspace:finish-close', snapshot),
+  },
 };
 
 contextBridge.exposeInMainWorld('desktop', desktop);

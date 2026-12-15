@@ -1,9 +1,9 @@
 export type TerminalSessionId = string;
 export type TerminalProfile = 'powershell' | 'pwsh' | 'cmd';
 export interface TerminalSize { readonly cols: number; readonly rows: number }
-export interface CreateTerminal extends TerminalSize { readonly profile?: TerminalProfile; readonly cwd?: string }
+export interface CreateTerminal extends TerminalSize { readonly profile?: TerminalProfile; readonly cwd?: string; readonly directoryNavigation?: boolean }
 export interface TerminalFailure {
-  readonly code: 'INVALID_ARGUMENT' | 'NOT_AUTHORIZED' | 'NOT_FOUND' | 'NOT_RUNNING' | 'LIMIT' | 'INVALID_CWD' | 'SHELL_UNAVAILABLE' | 'PTY_FAILURE' | 'OUTPUT_OVERFLOW';
+  readonly code: 'INVALID_ARGUMENT' | 'NOT_AUTHORIZED' | 'NOT_FOUND' | 'NOT_RUNNING' | 'LIMIT' | 'INVALID_CWD' | 'SHELL_UNAVAILABLE' | 'PTY_FAILURE' | 'OUTPUT_OVERFLOW' | 'PROMPT_NOT_READY';
   readonly message: string;
 }
 export type TerminalResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: TerminalFailure };
@@ -14,11 +14,14 @@ export interface TerminalState extends TerminalSize {
   readonly cwd: string;
   readonly status: 'running' | 'exited';
   readonly exit?: TerminalExit;
+  readonly directoryNavigation?: boolean;
 }
 export interface TerminalData { readonly id: TerminalSessionId; readonly sequence: number; readonly data: string }
 export interface TerminalExitEvent { readonly id: TerminalSessionId; readonly exit: TerminalExit }
 export interface TerminalErrorEvent { readonly id: TerminalSessionId; readonly error: TerminalFailure }
 export interface TerminalApi {
+  listDirectories(id: TerminalSessionId, path: string | null, search: string): Promise<TerminalResult<DirectoryListing>>;
+  changeDirectory(id: TerminalSessionId, path: string, prompt: string): Promise<TerminalResult<void>>;
   chooseDirectory(): Promise<TerminalResult<string | null>>;
   createSession(request: CreateTerminal): Promise<TerminalResult<TerminalState>>;
   write(id: TerminalSessionId, data: string): Promise<TerminalResult<void>>;
@@ -31,3 +34,4 @@ export interface TerminalApi {
   onExit(listener: (event: TerminalExitEvent) => void): () => void;
   onError(listener: (event: TerminalErrorEvent) => void): () => void;
 }
+import type { DirectoryListing } from './directory-api.js';

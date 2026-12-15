@@ -8,6 +8,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { app, BrowserWindow, session } from 'electron';
 import { createWindow, loadUi, registerDesktopIpc, registerUiProtocol } from '../src/main/window.cjs';
 import { registerTerminalIpc } from '../src/main/terminal-ipc.cjs';
+import { registerWorkspaceIpc } from '../src/main/workspace-ipc.cjs';
 import type { TerminalResult, TerminalState } from '../src/shared/terminal-api.js';
 
 const profile = mkdtempSync(join(tmpdir(), 'orbita-terminal-smoke-'));
@@ -35,6 +36,7 @@ async function run() {
   try {
     const a = makeWindow(); const b = makeWindow(); const regular = makeWindow();
     registerDesktopIpc(() => regular);
+    registerWorkspaceIpc(profile, () => regular);
     terminal.allow(a.webContents, 'lab'); terminal.allow(b.webContents, 'lab');
     await Promise.all([loadUi(a, 'lab'), loadUi(b, 'lab'), loadUi(regular)]);
     const evaluate = (window: BrowserWindow, script: string) => window.webContents.executeJavaScript(script);
@@ -42,6 +44,9 @@ async function run() {
     const create = (window: BrowserWindow, cwd = homedir()) => api(window, `createSession(${JSON.stringify({ cols: 100, rows: 30, profile: 'cmd', cwd })})`);
     const set = (key: string) => JSON.stringify(key);
     assert.equal((await create(regular)).error.code, 'NOT_AUTHORIZED');
+    assert.equal((await evaluate(a, `window.desktop.workspace.loadWorkspace()`)).status, 'blocked');
+    assert.equal((await evaluate(regular, `window.desktop.workspace.saveWorkspace({ schemaVersion: 99 })`)).ok, false);
+    assert.equal(await evaluate(regular, `navigator.permissions.query({ name: 'geolocation' }).then(p => p.state)`), 'denied');
     assert.equal((await create(a, 'C:\\invalid-orbita-test-directory\\nope')).error.code, 'INVALID_CWD');
     assert.equal((await api(a, 'createSession({cols: Infinity, rows: 20})')).error.code, 'INVALID_ARGUMENT');
     assert.equal((await api(a, 'createSession({cols: 80, rows: 20, profile: "arbitrary"})')).error.code, 'INVALID_ARGUMENT');
@@ -109,6 +114,13 @@ async function run() {
     await evaluate(a, 'window.holdAcknowledgement = false');
     value(await api(a, `acknowledge(${set(id)}, ${inflight})`));
     await until(async () => (await output(id)).includes('ORBITA-LOAD-17999'), 'salida sostenida sin pérdida');
+    await Promise.all(states.map(({ id }, index) => write(id, `node -e "for(let i=0;i<4000;i++) console.log('burst'+${index}+'q'+i+'z')"`)));
+    for (const [index, { id }] of states.entries()) {
+      await until(async () => (await output(id)).includes(`burst${index}q3999z`), `ráfaga concurrente ${index}`, 25_000);
+      const entries = [...(await output(id)).matchAll(/burst(\d)q(\d+)z/g)];
+      assert.equal(entries.length, 4000);
+      assert.ok(entries.every((entry, step) => Number(entry[1]) === index && Number(entry[2]) === step));
+    }
     assert.deepEqual(await evaluate(a, 'window.errors'), []);
     assert.equal(await evaluate(a, 'window.duplicates'), 0);
 
@@ -153,6 +165,8 @@ async function run() {
     await evaluate(a, 'document.querySelector(".terminal-lab button").click()');
     await until(async () => (await evaluate(a, 'document.querySelector(".terminal-view-status")?.textContent')).includes('En ejecución'), 'xterm y PowerShell en Angular');
     const outputText = () => evaluate(a, 'document.querySelector(".xterm-rows")?.textContent || ""') as Promise<string>;
+    await until(async () => /PS [\s\S]*?>/.test(await outputText()) &&
+      await evaluate(a, `document.activeElement.matches('.xterm-helper-textarea')`), 'shell interactiva y foco antes de enviar teclado');
     // Enter through Chromium's keyboard path (not through the IPC fixture).
     const enter = async (text: string) => {
       await a.webContents.insertText(text);
@@ -167,7 +181,7 @@ async function run() {
     await until(async () => (await outputText()).includes('ORBITA-INT'), 'proceso interactivo antes de Ctrl+C');
     a.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'C', modifiers: ['control'] });
     a.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'C', modifiers: ['control'] });
-    await wait(250);
+    await until(async () => /PS .*?>/.test(await evaluate(a, `Array.from(document.querySelectorAll('.xterm-rows > div')).map(row => row.textContent.trim()).filter(Boolean).at(-1) ?? ''`)), 'PowerShell vuelve al prompt tras Ctrl+C');
     await enter("[Console]::Write('ORBITA-' + 'CONTINUA')");
     await until(async () => (await outputText()).includes('ORBITA-CONTINUA'), 'Ctrl+C sin selección interrumpe el proceso');
     a.setContentSize(520, 350);

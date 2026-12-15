@@ -9,7 +9,7 @@
 | RF-03 | Crear ventanas flotantes; seleccionarlas y llevarlas al frente; moverlas y redimensionarlas respetando el mínimo. Repetir arrastre y resize con escala menor y mayor que 1. |
 | RF-04 | Cuatro terminales locales reales simultáneas, con entrada, salida, resize y cierre. Demostrar cuatro shells independientes mediante PIDs y variables o directorios distintos; cerrar uno no interrumpe los demás. |
 | RF-05 | Conservar sesión y salida durante pan, zoom y al quedar fuera del viewport. Iniciar una tarea inocua que emita marcas periódicas, alejarse y regresar; comprobar mismo PID y continuidad de la salida. |
-| RF-06 | Restaurar cámara, posición, tamaño, tipo y apilamiento después de un cierre normal y reapertura. Los marcos de terminal restaurados se muestran inactivos, sin reanudar procesos ni repetir comandos. |
+| RF-06 | Restaurar cámara, posición, tamaño, tipo, apilamiento y configuración después de un cierre normal y reapertura. Los marcos de terminal inician sesiones nuevas, sin reanudar procesos ni repetir comandos. |
 | RF-07 | Instalar en Windows x64 mediante `Setup.exe`, iniciar desde la instalación, comprobar el flujo con cuatro PTY y desinstalar sin procesos propios activos. Ejecutar la prueba en entorno limpio sin Node ni herramientas de desarrollo preinstalados. |
 
 ## No funcionales

@@ -23,11 +23,18 @@ npm.cmd run test:desktop
 npm.cmd run test:terminal
 npm.cmd run test:terminal:portable
 npm.cmd run test:workspace-terminal
+npm.cmd run test:persistence
+npm.cmd run test:persistence:desktop
+npm.cmd run test:benchmark
 ```
 
 Las pruebas verifican la cámara, la geometría de las ventanas, sus gestos y el contenido interactivo, además del arranque y el layout en Electron.
 
 `npm.cmd run start:terminal` sigue disponible como laboratorio de diagnóstico. Consulta la [guía de Fase 06](docs/especificaciones/fase-06.md) para probar la integración y la [Fase 05](docs/especificaciones/fase-05.md) para el motor PTY.
+
+Órbita guarda la distribución y abre nuevas shells al restaurarla. Consulta la [Fase 07](docs/especificaciones/fase-07.md) para el archivo, el respaldo y la restauración.
+
+Consulta la [Fase 08](docs/especificaciones/fase-08.md) para el benchmark, los resultados y la prueba prolongada.
 
 - [Árbol de archivos y catálogo de componentes](docs/arquitectura/estructura-del-proyecto.md)
 - [Consolidación de arquitectura — Fase 04.1](docs/especificaciones/fase-04.1.md)

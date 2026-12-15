@@ -1,6 +1,7 @@
-import { Component, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import type { DesktopApi } from '../../../../shared/desktop-api';
 import { SpatialWorkspace } from '../../workspace/spatial-workspace';
+import { WorkspacePersistence } from '../../workspace/workspace-persistence';
 
 declare global {
   interface Window {
@@ -16,6 +17,7 @@ declare global {
 })
 export class ApplicationShell {
   protected readonly status = signal('Consultando la versión…');
+  protected readonly persistence = inject(WorkspacePersistence).status;
 
   constructor() {
     const desktop = window.desktop;

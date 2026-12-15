@@ -2,7 +2,7 @@
 
 Las fases se consideran aceptadas con evidencia del criterio indicado. Registrar versión, plataforma, comprobaciones ejecutadas y pendientes. Consultar los [requisitos del MVP](requisitos-mvp.md) para el detalle de pruebas.
 
-**Estado:** fases 00–[06](fase-06.md), incluida [04.1](fase-04.1.md), implementadas. La Fase 06 se verificó en Windows x64 con Electron a DPR 1 y 1,25. La Fase 07 requiere aprobación.
+**Estado:** fases 00–[07](fase-07.md), incluida [04.1](fase-04.1.md), implementadas. [Fase 08](fase-08.md) con correcciones verificadas y validación prolongada pendiente. La Fase 09 no se ha iniciado.
 
 | Fase | Entregable y criterio de aceptación |
 | --- | --- |
@@ -14,7 +14,7 @@ Las fases se consideran aceptadas con evidencia del criterio indicado. Registrar
 | 04.1 · Consolidación de la arquitectura | `App` como raíz, `ApplicationShell` bajo `layout`, infraestructura espacial bajo `workspace` e inventario de archivos actualizado. Pasan las verificaciones previas con la misma cobertura. |
 | 05 · Terminal Engine | En Windows x64 bajo Electron, crear, leer/escribir, redimensionar y cerrar cuatro PTY simultáneas en una prueba de integración sin el workspace. Verificar salida, errores y limpieza; probar carga nativa también en un paquete local sin instalador. |
 | 06 · Integración con el workspace | Cuatro ventanas xterm.js independientes. Verificar RF-04 y RF-05, foco, cancelación de suscripciones y ajuste de cuadrícula solo al redimensionar, incluido un escenario con DPI escalado. |
-| 07 · Persistencia | RF-06 y RNF-04: round trip de layout, primer arranque, JSON corrupto, versión futura y fallo de escritura. Restaurar marcos inactivos sin repetir comandos. |
+| 07 · Persistencia | RF-06 y RNF-04: primer arranque, guardado/restauración, respaldo, corrupción, versiones incompatibles y fallo de escritura. Restaurar marcos y abrir PTY nuevas con la configuración guardada, sin repetir comandos. |
 | 08 · Estabilidad, seguridad y rendimiento | Evidencia de RNF-01 a RNF-06 donde aplique a la app: aislamiento, CSP, IPC negativo, carga, ciclos de cierre, límites de memoria por colas y gestión de foco. Documentar equipo, mediciones y casos pendientes; una regresión crítica impide cerrar la fase. |
 | 09 · Instalador | RF-07: generar `Setup.exe`, registrar firma o estado de firma y ejecutar prueba en Windows x64 limpio: instalar como usuario estándar, arrancar, usar cuatro PTY, verificar layout al reabrir y desinstalar. |
 

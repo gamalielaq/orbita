@@ -1,6 +1,6 @@
 # Workspace espacial — Documentación
 
-Fundamentos, especificaciones y resultados del MVP 01 de Órbita. La integración de terminales reales de la Fase 06 está verificada en Windows x64. La Fase 07 queda pendiente de aprobación.
+Fundamentos, especificaciones y resultados del MVP 01 de Órbita. La [Fase 08](especificaciones/fase-08.md) documenta las correcciones, mediciones y validaciones pendientes.
 
 | Sección | Documento |
 | --- | --- |

@@ -7,6 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { app, clipboard, ClipboardItem, session } from 'electron';
 import { createWindow, loadUi, registerDesktopIpc, registerUiProtocol } from '../src/main/window.cjs';
 import { registerTerminalIpc } from '../src/main/terminal-ipc.cjs';
+import { registerWorkspaceIpc } from '../src/main/workspace-ipc.cjs';
 import type { TerminalResult, TerminalState } from '../src/shared/terminal-api.js';
 
 const profile = mkdtempSync(join(tmpdir(), 'orbita-workspace-'));
@@ -38,6 +39,7 @@ async function run() {
   registerUiProtocol();
   const window = createWindow(false);
   registerDesktopIpc(() => window);
+  registerWorkspaceIpc(profile, () => window);
   let picks = 0;
   const terminal = registerTerminalIpc(async parent => {
     assert.equal(parent, window);
@@ -237,9 +239,19 @@ async function run() {
       await until(async () => /logged in/i.test(await read(active)), 'autenticación existente de Codex CLI');
       await write(ids[3], 'codex.cmd --no-daemon --no-alt-screen');
       await until(async () => /codex|trust/i.test(await read(active)) && /╭|›|trust/i.test(await read(active)), 'interfaz de Codex dentro de la ventana espacial');
+      if (process.env.ORBITA_TEST_CODEX_RESPONSE === '1') {
+        if (/trust this|do you trust|continue without/i.test(await read(active))) key('Enter');
+        await until(async () => /›/.test(await read(active)), 'editor interactivo de Codex');
+        await contents.insertText('Responde uniendo ORBITA y PRUEBAOCHO sin espacios. No uses herramientas.');
+        key('Enter');
+        await until(async () => (await read(active)).includes('ORBITAPRUEBAOCHO'), 'respuesta de texto de Codex', 25_000);
+        console.log('Codex CLI: respuesta de texto verificada en el workspace.');
+      }
       await api<void>(`write(${quote(ids[3])}, ${quote('\x03')})`);
       await delay(350);
-      console.log('Codex CLI: autenticación existente e inicio de la interfaz verificados sin enviar un prompt.');
+      console.log(process.env.ORBITA_TEST_CODEX_RESPONSE === '1'
+        ? 'Codex CLI: inicio, respuesta e interrupción verificados.'
+        : 'Codex CLI: autenticación existente e inicio de la interfaz verificados sin enviar un prompt.');
     }
     await button('Alejar'); await settle();
     await button('Acercar'); await settle();

@@ -18,6 +18,11 @@ export class SpatialWindowManager {
 
   get(id: string): SpatialWindow | undefined { return this.windows().find(window => window.id === id); }
 
+  restore(windows: readonly SpatialWindow[], activeId: string | null): void {
+    this.state.set(windows);
+    this.selection.set(activeId);
+  }
+
   create(kind: string, title: string, visibleArea: WorldRect): SpatialWindow {
     const windows = this.windows();
     const window = { ...openingRect(visibleArea, this.initialSize, this.minSize, windows),

@@ -54,7 +54,7 @@ async function run(): Promise<void> {
   })`);
   assert.deepEqual(surface, {
     require: 'undefined', process: 'undefined', ipcRenderer: 'undefined',
-    capabilities: ['getVersion', 'terminal'], popupBlocked: true,
+    capabilities: ['getVersion', 'terminal', 'workspace'], popupBlocked: true,
   });
 
   window.show();

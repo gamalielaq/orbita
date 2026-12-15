@@ -7,7 +7,7 @@ Aplicación de escritorio para desarrolladores que organizan herramientas en un 
 1. Abrir el workspace y crear cuatro ventanas de terminal.
 2. Ejecutar trabajos independientes; mover y redimensionar las ventanas para organizarlas.
 3. Hacer pan y zoom alrededor del cursor, alejarse de las ventanas y regresar sin perder sus sesiones activas.
-4. Cerrar y volver a abrir la app: recuperar la cámara y la distribución. Las terminales restauradas muestran que no hay sesión activa y permiten iniciar una nueva explícitamente.
+4. Cerrar y volver a abrir la app: recuperar la cámara y la distribución. Las terminales restauradas inician sesiones nuevas con su configuración guardada.
 5. Repetir el recorrido en una instalación Windows x64 obtenida con el instalador del proyecto.
 
 ## Límites propuestos para el MVP

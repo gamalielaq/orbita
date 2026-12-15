@@ -1,26 +1,39 @@
-import { Component, ElementRef, Injector, afterNextRender, inject, signal, viewChild, viewChildren } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, effect, inject, signal, viewChild, viewChildren } from '@angular/core';
+import type { SavedTerminal, WorkspaceSnapshot } from '../../../shared/workspace-api';
 import { TerminalService } from '../features/terminal/terminal.service';
 import { TerminalView } from '../features/terminal/terminal-view';
 import { WorkspaceViewport } from './viewport/workspace-viewport';
 import { DemoWindowContent } from './windows/demo-window-content';
 import { SpatialWindowFrame } from './windows/spatial-window-frame';
 import { SpatialWindowManager } from './windows/window-manager';
+import { WorkspacePersistence } from './workspace-persistence';
+
+const defaultTerminal: SavedTerminal = { profile: 'auto', cwd: null };
 
 @Component({
   selector: 'spatial-workspace',
   standalone: true,
   imports: [WorkspaceViewport, SpatialWindowFrame, TerminalView, DemoWindowContent],
   template: `
-    <workspace-viewport [worldBounds]="windows.windows()">
+    <workspace-viewport [worldBounds]="windows.windows()" [attr.inert]="loading() || closing() ? '' : null">
       <button #createButton workspace-action type="button" [title]="demo ? 'Nueva ventana' : 'Nueva terminal'" (click)="create()">{{ demo ? '+ Ventana' : '+ Terminal' }}</button>
       <button workspace-action type="button" [hidden]="demo" [disabled]="choosing()" [attr.title]="directory() ?? 'Usar el directorio personal por defecto'" (click)="chooseDirectory()">Directorio…</button>
+      @if (!demo) {
+        <select workspace-action class="terminal-profile" aria-label="Shell de nuevas terminales" [value]="profile()" (change)="setProfile($event)">
+          <option value="auto">Shell automática</option><option value="pwsh">PowerShell 7</option>
+          <option value="powershell">Windows PowerShell</option><option value="cmd">CMD</option>
+        </select>
+      }
       <span workspace-action class="terminal-directory-error" [hidden]="!directoryError()" role="alert">{{ directoryError() }}</span>
       @for (window of windows.windows(); track window.id) {
         <spatial-window-frame [model]="window" [active]="windows.activeId() === window.id" [minSize]="windows.minSize"
           [begin]="beginGesture" (activated)="windows.select(window.id)" (closed)="close(window.id)"
           (geometryChange)="windows.setGeometry(window.id, $event)">
           @if (window.kind === 'terminal') {
-            <orbita-terminal-view [windowId]="window.id" [cwd]="directories.get(window.id)" [canAutoFocus]="isActive" />
+            @for (config of [configFor(window.id)]; track config) {
+              <orbita-terminal-view [windowId]="window.id" [cwd]="config.cwd ?? undefined" [profile]="config.profile" [canAutoFocus]="isActive"
+                (configurationChange)="setConfiguration(window.id, $event)" />
+            }
           } @else {
             <workspace-demo-window-content />
           }
@@ -33,16 +46,74 @@ export class SpatialWorkspace {
   protected readonly demo = location.search === '?workspace-demo=1';
   protected readonly windows = new SpatialWindowManager({ width: 200, height: 145 }, this.demo ? { width: 340, height: 250 } : { width: 560, height: 340 });
   protected readonly directory = signal<string | undefined>(undefined);
+  protected readonly profile = signal<SavedTerminal['profile']>('auto');
   protected readonly choosing = signal(false);
   protected readonly directoryError = signal('');
-  protected readonly directories = new Map<string, string>();
+  private readonly configurations = signal<ReadonlyMap<string, SavedTerminal>>(new Map());
   private readonly service = inject(TerminalService);
+  private readonly persistence = inject(WorkspacePersistence);
+  protected readonly loading = signal(!this.demo && this.persistence.available);
+  protected readonly closing = this.persistence.closing;
   private readonly viewport = viewChild.required(WorkspaceViewport);
   private readonly frames = viewChildren(SpatialWindowFrame);
   private readonly terminals = viewChildren(TerminalView);
   private readonly createButton = viewChild.required<ElementRef<HTMLButtonElement>>('createButton');
   private readonly injector = inject(Injector);
   private sequence = 0;
+  private workspace = { id: 'principal', name: 'Principal' };
+
+  constructor() {
+    if (!this.loading()) return;
+    const destroy = inject(DestroyRef);
+    afterNextRender(() => {
+      const remove = this.persistence.watchClose(() => this.snapshot(true));
+      destroy.onDestroy(() => { remove(); this.persistence.cancelPending(); });
+      void this.persistence.load().then(result => {
+        if (destroy.destroyed) return;
+        const saved = 'snapshot' in result ? result.snapshot : null;
+        if (saved) {
+          this.workspace = { id: saved.id, name: saved.name };
+          this.profile.set(saved.defaultTerminal.profile);
+          this.directory.set(saved.defaultTerminal.cwd ?? undefined);
+          this.configurations.set(new Map(saved.windows.map(window => [window.id, window.terminal])));
+          this.windows.restore(saved.windows, saved.activeId);
+          this.viewport().restoreCamera(saved.camera);
+          for (const window of saved.windows) this.sequence = Math.max(this.sequence, Number(/^Terminal (\d{1,6})$/.exec(window.title)?.[1] ?? 0));
+        }
+        this.persistence.initialize(result, this.snapshot());
+        this.loading.set(false);
+        if (saved?.activeId) this.focusAfterRender(saved.activeId);
+      });
+    });
+    effect(() => {
+      if (this.loading()) return;
+      this.viewport().camera(); this.windows.windows(); this.windows.activeId();
+      this.configurations(); this.profile(); this.directory();
+      this.persistence.schedule(() => this.snapshot());
+    });
+  }
+
+  private snapshot(final = false): WorkspaceSnapshot {
+    const camera = final ? this.viewport().snapshotCamera() : this.viewport().camera();
+    const windows = this.windows.windows().filter(window => window.kind === 'terminal').map(window => ({
+      id: window.id, title: window.title, kind: 'terminal' as const, x: window.x, y: window.y, width: window.width,
+      height: window.height, order: window.order, terminal: this.configFor(window.id),
+    }));
+    return { schemaVersion: 1, ...this.workspace, camera, activeId: this.windows.activeId(),
+      defaultTerminal: { profile: this.profile(), cwd: this.directory() ?? null }, windows };
+  }
+
+  protected setProfile(event: Event): void {
+    const profile = (event.target as HTMLSelectElement).value;
+    if (profile === 'auto' || profile === 'pwsh' || profile === 'powershell' || profile === 'cmd') this.profile.set(profile);
+  }
+
+  protected configFor(id: string): SavedTerminal { return this.configurations().get(id) ?? defaultTerminal; }
+
+  protected setConfiguration(id: string, config: SavedTerminal): void {
+    this.configurations.update(current => new Map(current).set(id, config));
+    this.focusAfterRender(id);
+  }
 
   protected readonly beginGesture = () => this.viewport().beginWorldInteraction();
   protected readonly isActive = (id: string) => this.windows.activeId() === id;
@@ -60,16 +131,16 @@ export class SpatialWorkspace {
   }
 
   protected create(): void {
+    if (this.loading() || this.closing()) return;
     const window = this.windows.create(this.demo ? 'demo' : 'terminal', `${this.demo ? 'Ventana' : 'Terminal'} ${++this.sequence}`, this.viewport().visibleWorld());
-    const directory = this.directory();
-    if (directory) this.directories.set(window.id, directory);
-    this.focusAfterRender(window.id);
+    if (this.demo) this.focusAfterRender(window.id);
+    else this.setConfiguration(window.id, { cwd: this.directory() ?? null, profile: this.profile() });
   }
 
   protected close(id: string): void {
     const restoreFocus = this.frames().find(frame => frame.model().id === id)?.containsFocus();
     this.windows.close(id);
-    this.directories.delete(id);
+    this.configurations.update(current => { const next = new Map(current); next.delete(id); return next; });
     if (restoreFocus) this.focusAfterRender(this.windows.activeId());
   }
 

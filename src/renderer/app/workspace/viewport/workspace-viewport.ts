@@ -20,6 +20,7 @@ export class WorkspaceViewport {
   private current: Camera = INITIAL_CAMERA;
   private frame: number | null = null;
   private readonly visible = signal<Camera>(INITIAL_CAMERA);
+  readonly camera = this.visible.asReadonly();
   protected readonly windowGesture = signal(false);
 
   protected readonly transform = computed(() => {
@@ -60,6 +61,15 @@ export class WorkspaceViewport {
       this.frame = null;
       this.visible.set(this.current);
     });
+  }
+
+  snapshotCamera(): Camera { return this.current; }
+
+  restoreCamera(camera: Camera): void {
+    if (this.frame !== null) cancelAnimationFrame(this.frame);
+    this.frame = null;
+    this.current = camera;
+    this.visible.set(camera);
   }
 
   visibleWorld(): WorldRect {

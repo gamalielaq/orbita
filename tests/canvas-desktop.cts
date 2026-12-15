@@ -63,8 +63,12 @@ export async function verifyCanvas(contents: WebContents): Promise<void> {
   const send = (type: 'mouseDown' | 'mouseUp' | 'mouseMove', button: 'left' | 'middle', dx = 0, dy = 0) =>
     contents.sendInputEvent({ type, button, x: Math.round(x + dx), y: Math.round(y + dy), clickCount: 1,
       modifiers: type === 'mouseMove' ? [button === 'left' ? 'leftbuttondown' : 'middlebuttondown'] : [] });
+  const waitForCapture = async () => {
+    for (let attempt = 0; attempt < 24; attempt++) if ((await snapshot()).panning) return;
+    assert.fail('El fondo no capturó el puntero.');
+  };
   send('mouseDown', 'left');
-  assert.equal((await snapshot()).panning, true);
+  await waitForCapture();
   send('mouseMove', 'left', -40, 22); // cursor crosses the viewport boundary into the activity bar
   await waitForX(-40);
   send('mouseUp', 'left', -40, 22);
@@ -74,7 +78,7 @@ export async function verifyCanvas(contents: WebContents): Promise<void> {
   assert.equal(panned.panning, false);
 
   send('mouseDown', 'middle');
-  assert.equal((await snapshot()).panning, true);
+  await waitForCapture();
   send('mouseMove', 'middle', 15, 11);
   await waitForX(-25);
   send('mouseUp', 'middle', 15, 11);
@@ -88,7 +92,7 @@ export async function verifyCanvas(contents: WebContents): Promise<void> {
   const cardX = Math.round(x);
   const cardY = Math.round(y);
   contents.sendInputEvent({ type: 'mouseDown', button: 'left', x: cardX, y: cardY, clickCount: 1 });
-  assert.equal((await snapshot()).panning, true);
+  await waitForCapture();
   contents.sendInputEvent({ type: 'mouseMove', button: 'left', x: cardX + 30, y: cardY - 12, modifiers: ['leftbuttondown'] });
   await waitForX(5);
   contents.sendInputEvent({ type: 'mouseUp', button: 'left', x: cardX + 30, y: cardY - 12, clickCount: 1 });

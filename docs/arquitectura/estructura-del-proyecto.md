@@ -1,6 +1,6 @@
 # Estructura del proyecto — Workspace espacial
 
-Inventario de Órbita al cierre de la [**Fase 06 — Terminales en el workspace**](../especificaciones/fase-06.md). Para las fases planificadas, consulta el [roadmap](../especificaciones/roadmap.md).
+Inventario de Órbita al cierre de la [**Fase 07 — Persistencia del workspace**](../especificaciones/fase-07.md). Para las fases planificadas, consulta el [roadmap](../especificaciones/roadmap.md).
 
 ## Árbol de archivos
 
@@ -20,15 +20,19 @@ D:\DESK\
 │   ├── core/terminal/
 │   │   ├── session-manager.cts
 │   │   └── windows-shell.cts
+│   ├── core/persistence/
+│   │   └── workspace-store.cts
 │   ├── main/
 │   │   ├── index.cts
 │   │   ├── terminal-ipc.cts
-│   │   └── window.cts
+│   │   ├── window.cts
+│   │   └── workspace-ipc.cts
 │   ├── preload/
 │   │   └── index.cts
 │   ├── shared/
 │   │   ├── desktop-api.ts
-│   │   └── terminal-api.ts
+│   │   ├── terminal-api.ts
+│   │   └── workspace-api.ts
 │   └── renderer/
 │       ├── index.html
 │       ├── main.ts
@@ -50,6 +54,7 @@ D:\DESK\
 │           │       └── _shell.scss
 │           └── workspace/
 │               ├── spatial-workspace.ts
+│               ├── workspace-persistence.ts
 │               ├── viewport/
 │               │   ├── workspace-viewport.ts
 │               │   ├── workspace-viewport.html
@@ -70,7 +75,11 @@ D:\DESK\
 │   ├── windows-desktop.cts
 │   ├── terminal-desktop.cts
 │   ├── terminal-portable.cjs
-│   └── workspace-terminal-desktop.cts
+│   ├── workspace-terminal-desktop.cts
+│   ├── workspace-store.test.cts
+│   ├── workspace-persistence-desktop.cts
+│   ├── workspace-benchmark.cts
+│   └── workspace-persistence-runner.cjs
 └── docs/
     ├── README.md
     ├── producto/
@@ -90,7 +99,9 @@ D:\DESK\
         ├── fase-04.md
         ├── fase-04.1.md
         ├── fase-05.md
-        └── fase-06.md
+        ├── fase-06.md
+        ├── fase-07.md
+        └── fase-08.md
 ```
 
 Directorios generados: `.angular/` es la caché del builder, `node_modules/` contiene las dependencias instaladas y `dist/` contiene los artefactos de compilación. La aplicación Angular compilada queda en `dist/renderer/browser/`; Main, Preload y las pruebas de escritorio se compilan bajo `dist/desktop/`. Estos directorios se regeneran a partir de las fuentes y la configuración.
@@ -159,7 +170,7 @@ El **viewport** controla cómo se ve el mundo; el **gestor** controla dónde est
 | [`src/shared/desktop-api.ts`](../../src/shared/desktop-api.ts) y [`src/shared/terminal-api.ts`](../../src/shared/terminal-api.ts) | Contratos entre Angular, Preload y Main. |
 | [`terminal.service.ts`](../../src/renderer/app/features/terminal/terminal.service.ts) | Distribuye eventos del puente a la vista que posee cada ID y libera listeners cuando dejan de usarse. |
 
-Flujo de arranque: **Electron Main → ventana nativa → Preload y UI compilada → Angular**. Para la terminal: **TerminalView ↔ TerminalService ↔ Preload ↔ Main ↔ Core/PTY**. El renderer no accede directamente a Node.js. La integración con el lienzo y la persistencia pertenecen a fases posteriores.
+Flujo de arranque: **Electron Main → ventana nativa → Preload y UI compilada → Angular**. Para la terminal: **TerminalView ↔ TerminalService ↔ Preload ↔ Main ↔ Core/PTY**. Para persistencia, `WorkspacePersistence` coordina la carga y el guardado automático, `workspace-ipc.cts` autoriza las operaciones y coordina el cierre, y `WorkspaceStore` administra el JSON versionado en `userData`. El renderer no accede directamente a Node.js.
 
 ## Configuración y pruebas
 
@@ -180,6 +191,8 @@ Flujo de arranque: **Electron Main → ventana nativa → Preload y UI compilada
 | `tests/terminal-desktop.cts` | Prueba cuatro PTY simultáneas, aislamiento IPC, presión de salida, limpieza y la vista real Angular/xterm.js. |
 | `tests/terminal-portable.cjs` | Repite las pruebas desde un paquete temporal Windows sin instalador. |
 | `tests/workspace-terminal-desktop.cts` | Comprueba cuatro PTY dentro del workspace, zoom frente a resize, foco, selector, salida fuera de pantalla y ciclo de vida. |
+| `tests/workspace-store.test.cts` | Comprueba esquema, escrituras serializadas y recuperación. |
+| `tests/workspace-persistence-desktop.cts`, `tests/workspace-persistence-runner.cjs` | Verifican guardado al cerrar, restauración y reparación mediante procesos Electron separados. |
 
 ## Dónde buscar información del proyecto
 
