@@ -1,6 +1,6 @@
 # Workspace espacial
 
-Órbita es una aplicación de escritorio para organizar herramientas de desarrollo en un lienzo navegable. La Fase 05 añade un motor de terminales reales con un laboratorio independiente.
+Órbita es una aplicación de escritorio para organizar terminales reales en un lienzo navegable.
 
 ## Ejecutar en Windows
 
@@ -12,7 +12,7 @@ npm.cmd run build
 npm.cmd start
 ```
 
-Pulsa **+ Ventana** para crear una ventana de prueba. Arrastra su título para moverla o sus bordes para redimensionarla. Arrastra el fondo para desplazarte por el lienzo, usa la rueda sobre el fondo para hacer zoom y pulsa **Encuadrar** para recuperar todas las ventanas. Electron puede descargar su binario en la primera ejecución; una vez disponible, la interfaz compilada funciona sin servidor y sin conexión.
+Pulsa **+ Terminal** para abrir una shell real. Usa **Directorio…** para elegir dónde abrir las terminales siguientes; por defecto se usa tu directorio personal. Arrastra el título para mover la ventana o sus bordes para redimensionarla. Arrastra el fondo para desplazarte, haz zoom con la rueda sobre el fondo y pulsa **Encuadrar** para recuperar todas las ventanas. Dentro de una terminal, la rueda desplaza su historial. Electron puede descargar su binario en la primera ejecución.
 
 ## Verificar
 
@@ -22,11 +22,12 @@ npm.cmd run test:spatial
 npm.cmd run test:desktop
 npm.cmd run test:terminal
 npm.cmd run test:terminal:portable
+npm.cmd run test:workspace-terminal
 ```
 
 Las pruebas verifican la cámara, la geometría de las ventanas, sus gestos y el contenido interactivo, además del arranque y el layout en Electron.
 
-Para probar una terminal real, ejecuta `npm.cmd run start:terminal` después de compilar y pulsa **Abrir terminal**. Consulta la [guía de Fase 05](docs/especificaciones/fase-05.md) para los comandos de validación y el ciclo de vida.
+`npm.cmd run start:terminal` sigue disponible como laboratorio de diagnóstico. Consulta la [guía de Fase 06](docs/especificaciones/fase-06.md) para probar la integración y la [Fase 05](docs/especificaciones/fase-05.md) para el motor PTY.
 
 - [Árbol de archivos y catálogo de componentes](docs/arquitectura/estructura-del-proyecto.md)
 - [Consolidación de arquitectura — Fase 04.1](docs/especificaciones/fase-04.1.md)

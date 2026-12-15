@@ -99,7 +99,12 @@ export async function verifyWindows(contents: WebContents): Promise<void> {
     const grip = await point('.spatial-window-grip');
     send('mouseDown', grip.x, grip.y);
     assert.equal((await state()).moving, true);
-    assert.equal(await contents.executeJavaScript(`document.querySelector('.canvas-camera-actions').disabled`), true);
+    let cameraLocked = false;
+    for (let attempt = 0; attempt < 10 && !cameraLocked; attempt++) {
+      await state();
+      cameraLocked = await contents.executeJavaScript(`document.querySelector('.canvas-camera-actions').disabled`);
+    }
+    assert.equal(cameraLocked, true);
     await button('Restablecer cámara');
     send('mouseMove', grip.x - 42, grip.y + 18);
     const during = await state();

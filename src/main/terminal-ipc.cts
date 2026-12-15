@@ -1,8 +1,8 @@
-import { ipcMain, type IpcMainInvokeEvent, type WebContents } from 'electron';
+import { BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent, type WebContents } from 'electron';
 import { TerminalSessionManager } from '../core/terminal/session-manager.cjs';
 import { TerminalFault } from '../core/terminal/windows-shell.cjs';
 import type { CreateTerminal, TerminalResult, TerminalSize } from '../shared/terminal-api.js';
-import { uiOrigin } from './window.cjs';
+import { uiOrigin, uiUrls } from './window.cjs';
 
 const invalid = () => new TerminalFault('INVALID_ARGUMENT', 'Parámetros de terminal no válidos.');
 const denied = () => new TerminalFault('NOT_AUTHORIZED', 'La sesión o el documento no están autorizados.');
@@ -28,14 +28,20 @@ function sessionId(input: unknown): string {
   return input;
 }
 
-export function registerTerminalIpc() {
+async function chooseDirectory(owner: BrowserWindow): Promise<string | null> {
+  const result = await dialog.showOpenDialog(owner, { title: 'Directorio inicial de las terminales', properties: ['openDirectory'] });
+  return result.canceled ? null : result.filePaths[0] ?? null;
+}
+
+export function registerTerminalIpc(pickDirectory = chooseDirectory) {
   const sessions = new TerminalSessionManager();
   const owners = new Map<string, WebContents>();
-  const allowed = new Map<WebContents, number>();
+  const allowed = new Map<WebContents, { url: string; generation: number }>();
+  const choosing = new Set<WebContents>();
 
   const isAuthorized = (event: IpcMainInvokeEvent) => !event.sender.isDestroyed() && allowed.has(event.sender) &&
     event.senderFrame !== null && event.senderFrame === event.sender.mainFrame &&
-    event.senderFrame.origin === uiOrigin && event.senderFrame.url === `${uiOrigin}/?terminal-lab=1`;
+    event.senderFrame.origin === uiOrigin && event.senderFrame.url === allowed.get(event.sender)?.url;
   const owns = (sender: WebContents, input: unknown, close = false) => {
     const id = sessionId(input);
     const owner = owners.get(id);
@@ -55,9 +61,21 @@ export function registerTerminalIpc() {
       }
     });
   }
+  route('choose-directory', 0, async event => {
+    const owner = BrowserWindow.fromWebContents(event.sender);
+    if (!owner || allowed.get(event.sender)?.url !== uiUrls.workspace) throw denied();
+    if (choosing.has(event.sender)) return null;
+    const generation = allowed.get(event.sender)?.generation;
+    choosing.add(event.sender);
+    try {
+      const selected = await pickDirectory(owner);
+      if (allowed.get(event.sender)?.generation !== generation || !isAuthorized(event)) throw denied();
+      return selected;
+    } finally { choosing.delete(event.sender); }
+  });
   route('create', 1, async (event, [input]) => {
-    const generation = allowed.get(event.sender);
-    const current = () => allowed.get(event.sender) === generation && isAuthorized(event);
+    const generation = allowed.get(event.sender)?.generation;
+    const current = () => allowed.get(event.sender)?.generation === generation && isAuthorized(event);
     const state = await sessions.create(createRequest(input), current);
     if (!current()) { sessions.close(state.id, false); throw denied(); }
     owners.set(state.id, event.sender);
@@ -71,9 +89,9 @@ export function registerTerminalIpc() {
   route('state', 1, ({ sender }, [id]) => sessions.getState(owns(sender, id)));
   route('attach', 1, (event, [id]) => {
     const key = owns(event.sender, id);
-    const generation = allowed.get(event.sender);
+    const generation = allowed.get(event.sender)?.generation;
     const send = (name: string, payload: unknown) => {
-      if (!event.sender.isDestroyed() && allowed.get(event.sender) === generation) event.sender.send(`terminal:${name}`, payload);
+      if (!event.sender.isDestroyed() && allowed.get(event.sender)?.generation === generation) event.sender.send(`terminal:${name}`, payload);
     };
     sessions.attach(key, { data: payload => send('data', payload), exit: payload => send('exit', payload), error: payload => send('error', payload) });
   });
@@ -91,19 +109,19 @@ export function registerTerminalIpc() {
     for (const [id, owner] of owners) if (owner === contents) { owners.delete(id); sessions.close(id, false); }
   };
   return {
-    allow(contents: WebContents): void {
+    allow(contents: WebContents, mode: 'workspace' | 'lab'): void {
       if (allowed.has(contents)) return;
-      allowed.set(contents, 0);
+      allowed.set(contents, { url: uiUrls[mode], generation: 0 });
       contents.on('did-start-navigation', details => {
         const current = allowed.get(contents);
         if (current !== undefined && details.isMainFrame && !details.isSameDocument) {
-          allowed.set(contents, current + 1);
+          current.generation++;
           clean(contents);
         }
       });
       contents.on('render-process-gone', () => {
         const current = allowed.get(contents);
-        if (current !== undefined) allowed.set(contents, current + 1);
+        if (current !== undefined) current.generation++;
         clean(contents);
       });
       contents.once('destroyed', () => { allowed.delete(contents); clean(contents); });

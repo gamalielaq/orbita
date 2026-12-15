@@ -6,6 +6,7 @@ const scheme = 'workspace';
 const host = 'app';
 export const uiOrigin = `${scheme}://${host}`;
 const entryUrl = `${uiOrigin}/`;
+export const uiUrls = { workspace: entryUrl, lab: `${entryUrl}?terminal-lab=1`, demo: `${entryUrl}?workspace-demo=1` } as const;
 const rendererDir = join(__dirname, '../../../renderer/browser');
 const csp = "default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
 const assetTypes: Readonly<Record<string, string>> = {
@@ -32,8 +33,8 @@ export function registerUiProtocol(): void {
       return new Response(await readFile(join(rendererDir, resource.file)), {
         headers: {
           'Content-Type': resource.type,
-          'Content-Security-Policy': url.pathname === '/' && url.search === '?terminal-lab=1'
-            ? `${csp}; style-src-elem 'self' 'unsafe-inline'` : csp,
+          'Content-Security-Policy': url.href === uiUrls.workspace || url.href === uiUrls.lab
+            ? `${csp}; style-src-elem 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'` : csp,
           'X-Content-Type-Options': 'nosniff',
         },
       });
@@ -75,6 +76,6 @@ export function createWindow(show = true): BrowserWindow {
   return window;
 }
 
-export function loadUi(window: BrowserWindow, terminalLab = false): Promise<void> {
-  return window.loadURL(terminalLab ? `${entryUrl}?terminal-lab=1` : entryUrl);
+export function loadUi(window: BrowserWindow, mode: keyof typeof uiUrls = 'workspace'): Promise<void> {
+  return window.loadURL(uiUrls[mode]);
 }

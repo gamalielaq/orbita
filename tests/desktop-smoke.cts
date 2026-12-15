@@ -34,7 +34,7 @@ async function run(): Promise<void> {
       console.error(`Renderer: ${event.message}`);
     }
   });
-  await loadUi(window);
+  await loadUi(window, 'demo');
   assert.equal(contents.mainFrame.origin, uiOrigin);
   const status = `Aplicación de escritorio · v${app.getVersion()}`;
   let text: unknown;

@@ -15,6 +15,7 @@
     "start:terminal": "electron . --terminal-lab",
     "test:desktop": "electron dist/desktop/tests/desktop-smoke.cjs",
     "test:terminal": "electron dist/desktop/tests/terminal-desktop.cjs",
+    "test:workspace-terminal": "electron dist/desktop/tests/workspace-terminal-desktop.cjs",
     "test:terminal:portable": "node tests/terminal-portable.cjs",
     "test:spatial": "node --test dist/desktop/tests/spatial.test.cjs"
   },

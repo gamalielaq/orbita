@@ -35,8 +35,8 @@ async function run() {
   try {
     const a = makeWindow(); const b = makeWindow(); const regular = makeWindow();
     registerDesktopIpc(() => regular);
-    terminal.allow(a.webContents); terminal.allow(b.webContents);
-    await Promise.all([loadUi(a, true), loadUi(b, true), loadUi(regular)]);
+    terminal.allow(a.webContents, 'lab'); terminal.allow(b.webContents, 'lab');
+    await Promise.all([loadUi(a, 'lab'), loadUi(b, 'lab'), loadUi(regular)]);
     const evaluate = (window: BrowserWindow, script: string) => window.webContents.executeJavaScript(script);
     const api = (window: BrowserWindow, expression: string) => evaluate(window, `window.desktop.terminal.${expression}`);
     const create = (window: BrowserWindow, cwd = homedir()) => api(window, `createSession(${JSON.stringify({ cols: 100, rows: 30, profile: 'cmd', cwd })})`);

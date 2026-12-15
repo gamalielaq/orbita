@@ -61,7 +61,7 @@ export class SpatialWindowFrame {
       throw error;
     }
     event.preventDefault();
-    this.focusFrame();
+    if (!this.containsFocus()) this.focusFrame();
     const origin = interaction.toWorld({ x: event.clientX, y: event.clientY });
     const { x, y, width, height } = this.model();
     const initial = { x, y, width, height };
@@ -107,8 +107,8 @@ export class SpatialWindowFrame {
     const cancelPointer = (next: PointerEvent) => { if (next.pointerId === pointer) finish(true); };
     host.addEventListener('pointercancel', cancelPointer, options);
     host.addEventListener('lostpointercapture', cancelPointer, options);
-    host.addEventListener('keydown', next => { if (next.key === 'Escape') finish(true); }, options);
-    host.addEventListener('blur', () => finish(true), options);
+    host.addEventListener('keydown', next => { if (next.key === 'Escape') finish(true); }, { ...options, capture: true });
+    host.addEventListener('focusout', next => { if (!(next.relatedTarget instanceof Node) || !host.contains(next.relatedTarget)) finish(true); }, options);
     host.ownerDocument.defaultView?.addEventListener('blur', () => finish(true), options);
   }
 }

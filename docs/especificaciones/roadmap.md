@@ -2,7 +2,7 @@
 
 Las fases se consideran aceptadas con evidencia del criterio indicado. Registrar versión, plataforma, comprobaciones ejecutadas y pendientes. Consultar los [requisitos del MVP](requisitos-mvp.md) para el detalle de pruebas.
 
-**Estado:** Fase 00 y fases [01](fase-01.md), [02](fase-02.md), [03](fase-03.md), [04](fase-04.md), [04.1](fase-04.1.md) y [05](fase-05.md) implementadas. Fase 05 verificada en Windows x64 con Electron y en un paquete local sin instalador. La Fase 06 requiere aprobación.
+**Estado:** fases 00–[06](fase-06.md), incluida [04.1](fase-04.1.md), implementadas. La Fase 06 se verificó en Windows x64 con Electron a DPR 1 y 1,25. La Fase 07 requiere aprobación.
 
 | Fase | Entregable y criterio de aceptación |
 | --- | --- |

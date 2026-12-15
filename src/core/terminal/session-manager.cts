@@ -9,153 +9,155 @@ const LOW = 64 * 1024;
 const MAX_PENDING = 512 * 1024;
 
 export interface TerminalSink {
-  data(event: TerminalData): void;
-  exit(event: TerminalExitEvent): void;
-  error(event: TerminalErrorEvent): void;
+    data(event: TerminalData): void;
+    exit(event: TerminalExitEvent): void;
+    error(event: TerminalErrorEvent): void;
 }
 
 interface Session {
-  state: TerminalState;
-  pty?: IPty;
-  subscriptions: IDisposable[];
-  pending: string;
-  paused: boolean;
-  sequence: number;
-  waiting?: number;
-  sink?: TerminalSink;
-  flush?: NodeJS.Immediate;
-  overflow?: boolean;
-  reported?: boolean;
+    state: TerminalState;
+    pty?: IPty;
+    subscriptions: IDisposable[];
+    pending: string;
+    paused: boolean;
+    sequence: number;
+    waiting?: number;
+    sink?: TerminalSink;
+    flush?: NodeJS.Immediate;
+    overflow?: boolean;
+    reported?: boolean;
 }
 
 export class TerminalSessionManager {
-  private readonly sessions = new Map<string, Session>();
-  get size(): number { return this.sessions.size; }
+    private readonly sessions = new Map<string, Session>();
+    get size(): number { return this.sessions.size; }
 
-  async create(request: CreateTerminal, stillOwned: () => boolean): Promise<TerminalState> {
-    const shell = await resolveWindowsShell(request.profile, request.cwd);
-    if (!stillOwned()) throw new TerminalFault('NOT_AUTHORIZED', 'El documento solicitante ya no está activo.');
-    if (this.sessions.size >= 16) throw new TerminalFault('LIMIT', 'Se alcanzó el límite de 16 sesiones en esta ventana.');
-    const state: TerminalState = { id: randomUUID(), profile: shell.profile, cwd: shell.cwd, cols: request.cols, rows: request.rows, status: 'running' };
-    let pty: IPty;
-    try {
-      const { spawn }: typeof import('node-pty') = require('node-pty');
-      pty = spawn(shell.executable, shell.args, { cwd: shell.cwd, cols: state.cols, rows: state.rows,
-        env: { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor' }, name: 'xterm-256color', useConptyDll: true });
-    } catch { throw new TerminalFault('PTY_FAILURE', 'No se pudo iniciar la pseudoterminal.'); }
-    const session: Session = { state, pty, pending: '', paused: false, sequence: 0, subscriptions: [] };
-    this.sessions.set(state.id, session);
-    session.subscriptions.push(pty.onData(data => this.receive(session, data)), pty.onExit(({ exitCode, signal }) => {
-      this.finish(session, { exitCode, signal, reason: 'natural' }, false);
-    }));
-    return state;
-  }
-
-  getState(id: string): TerminalState { return this.get(id).state; }
-
-  attach(id: string, sink: TerminalSink): void {
-    const session = this.get(id);
-    if (session.sink) return;
-    session.sink = sink;
-    this.schedule(session);
-  }
-
-  acknowledge(id: string, sequence: number): void {
-    const session = this.get(id);
-    if (session.waiting !== sequence) throw new TerminalFault('INVALID_ARGUMENT', 'Secuencia de salida no válida.');
-    session.waiting = undefined;
-    this.schedule(session);
-  }
-
-  write(id: string, data: string): void { this.running(id).pty.write(data); }
-
-  resize(id: string, size: TerminalSize): void {
-    const { session, pty } = this.running(id);
-    if (session.state.cols === size.cols && session.state.rows === size.rows) return;
-    pty.resize(size.cols, size.rows);
-    session.state = { ...session.state, cols: size.cols, rows: size.rows };
-  }
-
-  close(id: string, notify = true): void {
-    const session = this.sessions.get(id);
-    if (!session) return;
-    this.sessions.delete(id);
-    if (session.flush) clearImmediate(session.flush);
-    this.stop(session, true);
-    if (notify && !session.reported) session.sink?.exit({ id, exit: session.state.exit ?? { exitCode: null, reason: 'closed' } });
-    session.sink = undefined;
-    session.pending = '';
-  }
-
-  closeAll(): void { for (const id of this.sessions.keys()) this.close(id, false); }
-
-  private get(id: string): Session {
-    const session = this.sessions.get(id);
-    if (!session) throw new TerminalFault('NOT_FOUND', 'La sesión no existe o ya se cerró.');
-    return session;
-  }
-
-  private running(id: string) {
-    const session = this.get(id);
-    if (!session.pty) throw new TerminalFault('NOT_RUNNING', 'La sesión finalizó.');
-    return { session, pty: session.pty };
-  }
-
-  private receive(session: Session, data: string): void {
-    if (!session.pty) return;
-    if (session.pending.length + data.length > MAX_PENDING) {
-      session.overflow = true;
-      this.finish(session, { exitCode: null, reason: 'overflow' }, true);
-      return;
+    async create(request: CreateTerminal, stillOwned: () => boolean): Promise<TerminalState> {
+        const shell = await resolveWindowsShell(request.profile, request.cwd);
+        if (!stillOwned()) throw new TerminalFault('NOT_AUTHORIZED', 'El documento solicitante ya no está activo.');
+        if (this.sessions.size >= 16) throw new TerminalFault('LIMIT', 'Se alcanzó el límite de 16 sesiones en esta ventana.');
+        const state: TerminalState = { id: randomUUID(), profile: shell.profile, cwd: shell.cwd, cols: request.cols, rows: request.rows, status: 'running' };
+        let pty: IPty;
+        try {
+            const { spawn }: typeof import('node-pty') = require('node-pty');
+            pty = spawn(shell.executable, shell.args, {
+                cwd: shell.cwd, cols: state.cols, rows: state.rows,
+                env: { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor' }, name: 'xterm-256color', useConptyDll: true
+            });
+        } catch { throw new TerminalFault('PTY_FAILURE', 'No se pudo iniciar la pseudoterminal.'); }
+        const session: Session = { state, pty, pending: '', paused: false, sequence: 0, subscriptions: [] };
+        this.sessions.set(state.id, session);
+        session.subscriptions.push(pty.onData(data => this.receive(session, data)), pty.onExit(({ exitCode, signal }) => {
+            this.finish(session, { exitCode, signal, reason: 'natural' }, false);
+        }));
+        return state;
     }
-    session.pending += data;
-    if (!session.paused && session.pending.length >= HIGH) {
-      session.paused = true;
-      session.pty.pause();
+
+    getState(id: string): TerminalState { return this.get(id).state; }
+
+    attach(id: string, sink: TerminalSink): void {
+        const session = this.get(id);
+        if (session.sink) return;
+        session.sink = sink;
+        this.schedule(session);
     }
-    this.schedule(session);
-  }
 
-  private finish(session: Session, exit: TerminalExit, kill: boolean): void {
-    this.stop(session, kill);
-    session.state = { ...session.state, status: 'exited', exit };
-    this.schedule(session);
-  }
-
-  private stop(session: Session, kill: boolean): void {
-    const pty = session.pty;
-    session.pty = undefined;
-    for (const subscription of session.subscriptions.splice(0)) subscription.dispose();
-    if (kill && pty) {
-      // Let ConPTY drain its close notification even if output was paused.
-      try { if (session.paused) pty.resume(); } catch { /* The pipe may already be closed. */ }
-      try { pty.kill(); } catch { /* Windows can close the handle between check and kill. */ }
+    acknowledge(id: string, sequence: number): void {
+        const session = this.get(id);
+        if (session.waiting !== sequence) throw new TerminalFault('INVALID_ARGUMENT', 'Secuencia de salida no válida.');
+        session.waiting = undefined;
+        this.schedule(session);
     }
-  }
 
-  private schedule(session: Session): void {
-    if (!session.sink || session.flush || session.waiting !== undefined) return;
-    session.flush = setImmediate(() => {
-      session.flush = undefined;
-      const sink = session.sink;
-      if (!sink) return;
-      if (session.pending.length) {
-        // Avoid cutting a UTF-16 surrogate pair between batches.
-        let end = Math.min(BATCH, session.pending.length);
-        if (end < session.pending.length && /[\uD800-\uDBFF]/.test(session.pending[end - 1])) end--;
-        const data = session.pending.slice(0, end);
-        session.pending = session.pending.slice(end);
-        const sequence = session.waiting = ++session.sequence;
-        sink.data({ id: session.state.id, sequence, data });
-        if (session.paused && session.pending.length <= LOW && session.pty) {
-          session.paused = false;
-          session.pty.resume();
+    write(id: string, data: string): void { this.running(id).pty.write(data); }
+
+    resize(id: string, size: TerminalSize): void {
+        const { session, pty } = this.running(id);
+        if (session.state.cols === size.cols && session.state.rows === size.rows) return;
+        pty.resize(size.cols, size.rows);
+        session.state = { ...session.state, cols: size.cols, rows: size.rows };
+    }
+
+    close(id: string, notify = true): void {
+        const session = this.sessions.get(id);
+        if (!session) return;
+        this.sessions.delete(id);
+        if (session.flush) clearImmediate(session.flush);
+        this.stop(session, true);
+        if (notify && !session.reported) session.sink?.exit({ id, exit: session.state.exit ?? { exitCode: null, reason: 'closed' } });
+        session.sink = undefined;
+        session.pending = '';
+    }
+
+    closeAll(): void { for (const id of this.sessions.keys()) this.close(id, false); }
+
+    private get(id: string): Session {
+        const session = this.sessions.get(id);
+        if (!session) throw new TerminalFault('NOT_FOUND', 'La sesión no existe o ya se cerró.');
+        return session;
+    }
+
+    private running(id: string) {
+        const session = this.get(id);
+        if (!session.pty) throw new TerminalFault('NOT_RUNNING', 'La sesión finalizó.');
+        return { session, pty: session.pty };
+    }
+
+    private receive(session: Session, data: string): void {
+        if (!session.pty) return;
+        if (session.pending.length + data.length > MAX_PENDING) {
+            session.overflow = true;
+            this.finish(session, { exitCode: null, reason: 'overflow' }, true);
+            return;
         }
-      } else if (session.state.exit && !session.reported) {
-        session.reported = true;
-        if (session.overflow) sink.error({ id: session.state.id, error: { code: 'OUTPUT_OVERFLOW', message: 'La terminal superó el búfer de salida permitido.' } });
-        sink.exit({ id: session.state.id, exit: session.state.exit });
-      }
-    });
-  }
+        session.pending += data;
+        if (!session.paused && session.pending.length >= HIGH) {
+            session.paused = true;
+            session.pty.pause();
+        }
+        this.schedule(session);
+    }
+
+    private finish(session: Session, exit: TerminalExit, kill: boolean): void {
+        this.stop(session, kill);
+        session.state = { ...session.state, status: 'exited', exit };
+        this.schedule(session);
+    }
+
+    private stop(session: Session, kill: boolean): void {
+        const pty = session.pty;
+        session.pty = undefined;
+        for (const subscription of session.subscriptions.splice(0)) subscription.dispose();
+        if (kill && pty) {
+            // Let ConPTY drain its close notification even if output was paused.
+            try { if (session.paused) pty.resume(); } catch { /* The pipe may already be closed. */ }
+            try { pty.kill(); } catch { /* Windows can close the handle between check and kill. */ }
+        }
+    }
+
+    private schedule(session: Session): void {
+        if (!session.sink || session.flush || session.waiting !== undefined) return;
+        session.flush = setImmediate(() => {
+            session.flush = undefined;
+            const sink = session.sink;
+            if (!sink) return;
+            if (session.pending.length) {
+                // Avoid cutting a UTF-16 surrogate pair between batches.
+                let end = Math.min(BATCH, session.pending.length);
+                if (end < session.pending.length && /[\uD800-\uDBFF]/.test(session.pending[end - 1])) end--;
+                const data = session.pending.slice(0, end);
+                session.pending = session.pending.slice(end);
+                const sequence = session.waiting = ++session.sequence;
+                sink.data({ id: session.state.id, sequence, data });
+                if (session.paused && session.pending.length <= LOW && session.pty) {
+                    session.paused = false;
+                    session.pty.resume();
+                }
+            } else if (session.state.exit && !session.reported) {
+                session.reported = true;
+                if (session.overflow) sink.error({ id: session.state.id, error: { code: 'OUTPUT_OVERFLOW', message: 'La terminal superó el búfer de salida permitido.' } });
+                sink.exit({ id: session.state.id, exit: session.state.exit });
+            }
+        });
+    }
 }

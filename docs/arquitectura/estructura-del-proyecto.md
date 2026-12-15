@@ -1,6 +1,6 @@
 # Estructura del proyecto — Workspace espacial
 
-Inventario de Órbita al cierre de la [**Fase 05 — Terminal Engine**](../especificaciones/fase-05.md). Para las fases planificadas, consulta el [roadmap](../especificaciones/roadmap.md).
+Inventario de Órbita al cierre de la [**Fase 06 — Terminales en el workspace**](../especificaciones/fase-06.md). Para las fases planificadas, consulta el [roadmap](../especificaciones/roadmap.md).
 
 ## Árbol de archivos
 
@@ -69,7 +69,8 @@ D:\DESK\
 │   ├── canvas-desktop.cts
 │   ├── windows-desktop.cts
 │   ├── terminal-desktop.cts
-│   └── terminal-portable.cjs
+│   ├── terminal-portable.cjs
+│   └── workspace-terminal-desktop.cts
 └── docs/
     ├── README.md
     ├── producto/
@@ -88,7 +89,8 @@ D:\DESK\
         ├── fase-03.md
         ├── fase-04.md
         ├── fase-04.1.md
-        └── fase-05.md
+        ├── fase-05.md
+        └── fase-06.md
 ```
 
 Directorios generados: `.angular/` es la caché del builder, `node_modules/` contiene las dependencias instaladas y `dist/` contiene los artefactos de compilación. La aplicación Angular compilada queda en `dist/renderer/browser/`; Main, Preload y las pruebas de escritorio se compilan bajo `dist/desktop/`. Estos directorios se regeneran a partir de las fuentes y la configuración.
@@ -102,24 +104,24 @@ App                               <workspace-root>
 └── ApplicationShell              <application-shell>
     └── SpatialWorkspace          <spatial-workspace>
         └── WorkspaceViewport     <workspace-viewport>
-            ├── + Ventana          acción proyectada en la barra de controles
+            ├── + Terminal, Directorio…   acciones proyectadas en la barra de controles
             └── Capa del mundo
                 └── SpatialWindowFrame × N   <spatial-window-frame>
-                    └── DemoWindowContent    <workspace-demo-window-content>
+                └── TerminalView         <orbita-terminal-view>
 ```
 
 | Componente y selector | Archivo | Qué hace |
 | --- | --- | --- |
 | `App` — `workspace-root` | [`app.ts`](../../src/renderer/app/app.ts) | Raíz de composición de Angular. Aloja el layout inicial sin administrar cámara, ventanas ni navegación del workspace. |
 | `ApplicationShell` — `application-shell` | [`layout/application-shell/application-shell.ts`](../../src/renderer/app/layout/application-shell/application-shell.ts) | Compone la barra de título visual, la pestaña **Principal**, la barra de actividad, el workspace y la barra de estado. Consulta la versión de la app a través de `window.desktop`. |
-| `SpatialWorkspace` — `spatial-workspace` | [`workspace/spatial-workspace.ts`](../../src/renderer/app/workspace/spatial-workspace.ts) | Conecta el viewport con el gestor de ventanas. Aloja una instancia del gestor; maneja **+ Ventana**, el cierre y el foco posterior. Resuelve el contenido de cada ventana con `NgComponentOutlet` según su tipo y monta los marcos por ID. Envía sus rectángulos al viewport para **Encuadrar**. |
+| `SpatialWorkspace` — `spatial-workspace` | [`workspace/spatial-workspace.ts`](../../src/renderer/app/workspace/spatial-workspace.ts) | Conecta el viewport con el gestor de ventanas. Maneja **+ Terminal**, el directorio inicial, el cierre y el foco posterior. Compone `TerminalView` por tipo y monta los marcos por ID; envía sus rectángulos al viewport para **Encuadrar**. |
 | `WorkspaceViewport` — `workspace-viewport` | [`workspace/viewport/workspace-viewport.ts`](../../src/renderer/app/workspace/viewport/workspace-viewport.ts) | Posee la cámara, la cuadrícula y la capa HTML que se transforma con pan y zoom. Implementa los controles de cámara y el estado vacío. Expone `visibleWorld()` y `beginWorldInteraction()`. |
 | `SpatialWindowFrame` — `spatial-window-frame` | [`workspace/windows/spatial-window-frame.ts`](../../src/renderer/app/workspace/windows/spatial-window-frame.ts) | Marco genérico con título, agarre para mover, cierre, ocho zonas de redimensionamiento, indicador activo y contenido proyectado con scroll. |
 | `DemoWindowContent` — `workspace-demo-window-content` | [`workspace/windows/demo-window-content.ts`](../../src/renderer/app/workspace/windows/demo-window-content.ts) | Contenido temporal del tipo `demo`: texto seleccionable, campo editable, contador y lista desplazable. Cada instancia conserva su estado mientras la ventana existe. |
 | `TerminalLab` — `orbita-terminal-lab` | [`features/terminal/terminal-lab.ts`](../../src/renderer/app/features/terminal/terminal-lab.ts) | Pantalla temporal optativa para abrir o cerrar una vista real de terminal. |
 | `TerminalView` — `orbita-terminal-view` | [`features/terminal/terminal-view.ts`](../../src/renderer/app/features/terminal/terminal-view.ts) | Aloja xterm.js, conecta una sesión PTY, administra entrada, salida, portapapeles y ajuste de filas y columnas. |
 
-**Comportamiento inicial:** al abrir la aplicación hay un workspace y cero ventanas. **+ Ventana**, en la barra inferior del lienzo, crea el primer marco de prueba. La barra de título visual identifica la app; los controles para cerrar, minimizar y maximizar la ventana de escritorio son los nativos de Electron.
+**Comportamiento inicial:** al abrir la aplicación hay un workspace y cero ventanas. **+ Terminal**, en la barra inferior del lienzo, abre una sesión real. Las ventanas de demostración solo se usan en el modo de pruebas. Los controles para cerrar, minimizar y maximizar la ventana de escritorio son los nativos de Electron.
 
 ## Motor espacial y gestor de ventanas
 
@@ -177,6 +179,7 @@ Flujo de arranque: **Electron Main → ventana nativa → Preload y UI compilada
 | `tests/windows-desktop.cts` | Comprueba creación, apilamiento, foco, drag, resize, cancelación, cierre y conservación del contenido en Electron. |
 | `tests/terminal-desktop.cts` | Prueba cuatro PTY simultáneas, aislamiento IPC, presión de salida, limpieza y la vista real Angular/xterm.js. |
 | `tests/terminal-portable.cjs` | Repite las pruebas desde un paquete temporal Windows sin instalador. |
+| `tests/workspace-terminal-desktop.cts` | Comprueba cuatro PTY dentro del workspace, zoom frente a resize, foco, selector, salida fuera de pantalla y ciclo de vida. |
 
 ## Dónde buscar información del proyecto
 

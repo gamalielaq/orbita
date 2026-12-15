@@ -19,6 +19,7 @@ export interface TerminalData { readonly id: TerminalSessionId; readonly sequenc
 export interface TerminalExitEvent { readonly id: TerminalSessionId; readonly exit: TerminalExit }
 export interface TerminalErrorEvent { readonly id: TerminalSessionId; readonly error: TerminalFailure }
 export interface TerminalApi {
+  chooseDirectory(): Promise<TerminalResult<string | null>>;
   createSession(request: CreateTerminal): Promise<TerminalResult<TerminalState>>;
   write(id: TerminalSessionId, data: string): Promise<TerminalResult<void>>;
   resize(id: TerminalSessionId, size: TerminalSize): Promise<TerminalResult<void>>;

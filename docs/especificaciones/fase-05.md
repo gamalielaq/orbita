@@ -1,5 +1,7 @@
 # Órbita — Fase 05: Terminal Engine
 
+Este registro describe el laboratorio antes de la integración. Consulta la [Fase 06](fase-06.md) para el comportamiento actual del workspace y la autorización de IPC.
+
 ## Arquitectura y archivos
 
 `TerminalView` se conecta al puente mediante `TerminalService`. Preload expone únicamente operaciones tipadas y suscripciones cancelables. Main comprueba el propietario antes de delegar en Core. El motor de sesiones usa `node-pty` y no conoce Angular, Electron, el viewport ni el gestor de ventanas.
