@@ -1,0 +1,19 @@
+
+> workspace-espacial@0.1.0 test:desktop
+> electron dist/desktop/tests/desktop-smoke.cjs --disable-backgrounding-occluded-windows --disable-background-timer-throttling
+
+
+Error: Manipulación de ventanas
+    at D:\DESK\dist\desktop\tests\desktop-smoke.cjs:115:87
+    at async run (D:\DESK\dist\desktop\tests\desktop-smoke.cjs:115:5) {
+  [cause]: AssertionError [ERR_ASSERTION]: La rueda debe desplazar el contenido de la ventana
+      at verifyWindows (D:\DESK\dist\desktop\tests\windows-desktop.cjs:99:22)
+      at async run (D:\DESK\dist\desktop\tests\desktop-smoke.cjs:115:5) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+}

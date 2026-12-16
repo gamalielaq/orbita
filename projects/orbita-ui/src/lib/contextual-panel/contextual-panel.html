@@ -1,0 +1,24 @@
+<!-- This surface and all projected content are created ONCE, never switched by mode. -->
+<section #surface class="oui-panel" hidden role="region" tabindex="-1" [attr.aria-label]="label()" (keydown)="escape($event)">
+  <header class="oui-panel-header">
+    @if (headerTemplate(); as header) {
+      <ng-container *ngTemplateOutlet="header; context: { label: label(), mode: mode(), close: closeAction, toggleDock: dockAction }" />
+    } @else {
+      <h2 class="oui-panel-title">{{ label() }}</h2>
+      <div class="oui-panel-actions">
+        <ng-content select="[ouiPanelActions]" />
+        <button ouiIconButton [label]="mode() === 'docked' ? undockLabel() : dockLabel()" [attr.aria-pressed]="mode() === 'docked'" (click)="toggleDock()">
+          <svg aria-hidden="true" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 3h8M9 3v6l-3 4v2h12v-2l-3-4V3M12 15v7" /></svg>
+        </button>
+        <button ouiIconButton [label]="closeLabel()" (click)="close()">
+          <svg aria-hidden="true" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m6 6 12 12M18 6 6 18" /></svg>
+        </button>
+      </div>
+    }
+  </header>
+  <div class="oui-panel-body"><ng-content /></div>
+  <footer class="oui-panel-footer"><ng-content select="[ouiPanelFooter]" /></footer>
+  <div class="oui-panel-resize" role="separator" tabindex="0" aria-orientation="vertical" [attr.aria-label]="resizeLabel()"
+    [attr.aria-valuemin]="minimum()" [attr.aria-valuemax]="maximum()" [attr.aria-valuenow]="measuredWidth()"
+    (pointerdown)="startResize($event)" (keydown)="resizeKey($event)"></div>
+</section>

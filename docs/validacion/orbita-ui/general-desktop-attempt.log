@@ -1,0 +1,22 @@
+
+> workspace-espacial@0.1.0 test:desktop
+> electron dist/desktop/tests/desktop-smoke.cjs
+
+
+Error: Manipulación de ventanas
+    at D:\DESK\dist\desktop\tests\desktop-smoke.cjs:118:87
+    at async run (D:\DESK\dist\desktop\tests\desktop-smoke.cjs:118:5) {
+  [cause]: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  false !== true
+  
+      at verifyWindows (D:\DESK\dist\desktop\tests\windows-desktop.cjs:114:26)
+      at async run (D:\DESK\dist\desktop\tests\desktop-smoke.cjs:118:5) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+}

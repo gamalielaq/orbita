@@ -1,62 +1,89 @@
 import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
-import { WorkspaceStore } from '../core/persistence/workspace-store.cjs';
-import type { WorkspaceLoad, WorkspaceSave } from '../shared/workspace-api.js';
+import { validateWorkspace, WorkspaceStore } from '../core/persistence/workspace-store.cjs';
+import type { WorkspaceLoad, WorkspaceSave, WorkspaceSnapshot } from '../shared/workspace-api.js';
 import { isWorkspaceUrl, uiOrigin } from './window.cjs';
 
 const denied = { ok: false, message: 'Solicitud de workspace no autorizada.' } as const;
 
-export function registerWorkspaceIpc(directory: string, getWindow: () => BrowserWindow | null) {
-  const store = new WorkspaceStore(directory);
-  let closing: { window: BrowserWindow; complete: () => void; submitted: boolean } | undefined;
-  let pendingSaves = 0;
-  const authorized = (event: IpcMainInvokeEvent, args: unknown[], count: number): boolean => {
-    const window = getWindow();
-    return args.length === count && !!window && !window.isDestroyed() && window.webContents === event.sender &&
-      event.senderFrame === event.sender.mainFrame && event.senderFrame?.origin === uiOrigin && isWorkspaceUrl(event.senderFrame.url);
-  };
+export function registerWorkspaceIpc(directory: string, getWindow: () => BrowserWindow | null, enrich: (snapshot: WorkspaceSnapshot) => WorkspaceSnapshot = value => value,
+    hooks: { loaded?: (snapshot: WorkspaceSnapshot | undefined, reconcile: boolean) => Promise<void>; beforeClose?: () => Promise<void> } = {}) {
+    const store = new WorkspaceStore(directory);
+    let closing: { window: BrowserWindow; complete: () => void; submitted: boolean } | undefined;
+    let pendingSaves = 0;
+    let latest: WorkspaceSnapshot | undefined;
+    let refreshTimer: NodeJS.Timeout | undefined;
+    let dirty = false;
+    const save = async (input: unknown): Promise<WorkspaceSave> => {
+        try { latest = enrich(validateWorkspace(input)); }
+        catch { return { ok: false, message: 'El layout no coincide con el esquema de Órbita.' }; }
+        return store.save(latest);
+    };
+    const refresh = () => {
+        dirty = true;
+        if (refreshTimer || closing) return;
+        refreshTimer = setTimeout(() => {
+            dirty = false;
+            void (latest ? save(latest) : Promise.resolve()).finally(() => {
+                refreshTimer = undefined;
+                if (dirty) refresh();
+            });
+        }, 250);
+    };
+    const authorized = (event: IpcMainInvokeEvent, args: unknown[], count: number): boolean => {
+        const window = getWindow();
+        return args.length === count && !!window && !window.isDestroyed() && window.webContents === event.sender &&
+            event.senderFrame === event.sender.mainFrame && event.senderFrame?.origin === uiOrigin && isWorkspaceUrl(event.senderFrame.url);
+    };
 
-  ipcMain.handle('workspace:load', (event, ...args: unknown[]): Promise<WorkspaceLoad> | WorkspaceLoad =>
-    authorized(event, args, 0) ? store.load() : { status: 'blocked', snapshot: null, message: denied.message });
-  ipcMain.handle('workspace:save', async (event, ...args: unknown[]): Promise<WorkspaceSave> => {
-    if (!authorized(event, args, 1) || closing?.submitted) return denied;
-    if (pendingSaves >= 8) return { ok: false, message: 'Hay demasiados guardados pendientes.' };
-    pendingSaves++;
-    try { return await store.save(args[0]); } finally { pendingSaves--; }
-  });
-  ipcMain.handle('workspace:finish-close', async (event, ...args: unknown[]): Promise<WorkspaceSave> => {
-    const request = closing;
-    if (!request || request.submitted || !authorized(event, args, 1) || request.window !== getWindow()) return denied;
-    request.submitted = true;
-    const result: WorkspaceSave = args[0] === null ? (await store.drain(), { ok: true }) : await store.save(args[0]);
-    if (!result.ok) console.warn(result.message);
-    setImmediate(request.complete);
-    return result;
-  });
+    ipcMain.handle('workspace:load', (event, ...args: unknown[]): Promise<WorkspaceLoad> | WorkspaceLoad =>
+        authorized(event, args, 0) ? store.load().then(async result => {
+            latest = result.status === 'loaded' ? result.snapshot : undefined;
+            await hooks.loaded?.(('snapshot' in result ? result.snapshot : undefined) ?? undefined, result.status === 'loaded' || result.status === 'empty');
+            return result;
+        }) : { status: 'blocked', snapshot: null, message: denied.message });
+    ipcMain.handle('workspace:save', async (event, ...args: unknown[]): Promise<WorkspaceSave> => {
+        if (!authorized(event, args, 1) || closing?.submitted) return denied;
+        if (pendingSaves >= 8) return { ok: false, message: 'Hay demasiados guardados pendientes.' };
+        pendingSaves++;
+        try { return await save(args[0]); } finally { pendingSaves--; }
+    });
+    ipcMain.handle('workspace:finish-close', async (event, ...args: unknown[]): Promise<WorkspaceSave> => {
+        const request = closing;
+        if (!request || request.submitted || !authorized(event, args, 1) || request.window !== getWindow()) return denied;
+        request.submitted = true;
+        await hooks.beforeClose?.();
+        const result: WorkspaceSave = args[0] === null ? (await store.drain(), { ok: true }) : await save(args[0]);
+        if (!result.ok) console.warn(result.message);
+        setImmediate(request.complete);
+        return result;
+    });
 
-  return {
-    protectClose(window: BrowserWindow): void {
-      let released = false;
-      window.on('close', event => {
-        if (released) return;
-        event.preventDefault();
-        if (closing) return;
-        const complete = () => {
-          if (released) return;
-          clearTimeout(deadline);
-          released = true;
-          closing = undefined;
-          if (!window.isDestroyed()) window.close();
-        };
-        const deadline = setTimeout(() => {
-          console.warn('Se agotó el tiempo de guardado al cerrar Órbita.');
-          complete();
-        }, 4000);
-        closing = { window, complete, submitted: false };
-        if (isWorkspaceUrl(window.webContents.getURL()) && !window.webContents.isCrashed()) {
-          try { window.webContents.send('workspace:before-close'); }
-          catch { void store.drain().then(complete); }
-        } else void store.drain().then(complete);
-      });
-    },
-  };
+    return {
+        refresh,
+        protectClose(window: BrowserWindow): void {
+            let released = false;
+            window.on('close', event => {
+                if (released) return;
+                event.preventDefault();
+                if (closing) return;
+                const complete = () => {
+                    if (released) return;
+                    clearTimeout(deadline);
+                    released = true;
+                    closing = undefined;
+                    if (!window.isDestroyed()) window.close();
+                };
+                const deadline = setTimeout(() => {
+                    console.warn('Se agotó el tiempo de guardado al cerrar Órbita.');
+                    complete();
+                }, 4000);
+                if (refreshTimer) { clearTimeout(refreshTimer); refreshTimer = undefined; }
+                closing = { window, complete, submitted: false };
+                if (isWorkspaceUrl(window.webContents.getURL()) && !window.webContents.isCrashed()) {
+                    try { window.webContents.send('workspace:before-close'); }
+                    catch { void store.drain().then(complete); }
+                } else void store.drain().then(complete);
+            });
+        },
+    };
 }

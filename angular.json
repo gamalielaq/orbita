@@ -29,7 +29,61 @@
           "builder": "@angular/build:dev-server",
           "options": {
             "buildTarget": "workspace-espacial:build",
-            "port": 4300
+            "port": 4300,
+            "prebundle": { "exclude": ["orbita-ui"] }
+          }
+        }
+      }
+    },
+    "orbita-ui-consumer": {
+      "projectType": "application",
+      "root": "tests/fixtures/orbita-ui-consumer",
+      "sourceRoot": "tests/fixtures/orbita-ui-consumer",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "tests/fixtures/orbita-ui-consumer/main.ts",
+            "index": "tests/fixtures/orbita-ui-consumer/index.html",
+            "baseHref": "./",
+            "tsConfig": "tests/fixtures/orbita-ui-consumer/tsconfig.json",
+            "outputPath": "dist/orbita-ui-consumer",
+            "styles": ["dist/orbita-ui-validation/consumer/node_modules/orbita-ui/styles/neutral.css"],
+            "optimization": { "fonts": false, "styles": { "inlineCritical": false } }
+          }
+        }
+      }
+    },
+    "orbita-ui": {
+      "projectType": "library",
+      "root": "projects/orbita-ui",
+      "sourceRoot": "projects/orbita-ui",
+      "prefix": "oui",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:library",
+          "options": {
+            "tsConfig": "projects/orbita-ui/tsconfig.lib.json",
+            "outputPath": "dist/orbita-ui",
+            "assets": [
+              { "glob": "**/*.css", "input": "projects/orbita-ui/styles", "output": "styles" },
+              { "glob": "**/*.md", "input": "projects/orbita-ui/docs", "output": "docs" },
+              { "glob": "CHANGELOG.md", "input": "projects/orbita-ui", "output": "." }
+            ]
+          },
+          "configurations": {
+            "production": {},
+            "development": {
+              "compilationMode": "full",
+              "declarationMap": true
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "tsConfig": "projects/orbita-ui/tsconfig.spec.json"
           }
         }
       }

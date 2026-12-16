@@ -1,0 +1,9 @@
+
+> workspace-espacial@0.1.0 test:projects:desktop
+> node scripts/run-projects-desktop.cjs
+
+
+Error: No se verificó: registro desde UI
+    at until (D:\DESK\dist\desktop\tests\projects-desktop.cjs:29:11)
+    at async run (D:\DESK\dist\desktop\tests\projects-desktop.cjs:101:19)
+Prueba Electron incompleta o fallida (exit=1).

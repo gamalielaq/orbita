@@ -1,0 +1,11 @@
+{
+  "version": "0.1.0",
+  "partialApf": true,
+  "embeddedComponentStyles": true,
+  "neutralCssInstalled": true,
+  "installedTarballConsumedByAngular": true,
+  "deepImportsBlocked": true,
+  "duplicateAngularInstalled": false,
+  "runtimeSourceBoundariesChecked": true,
+  "documentationIncluded": true
+}

@@ -1,0 +1,13 @@
+{
+  "platform": "win32",
+  "electron": "45.7.0",
+  "dpr": "1.5",
+  "default": {
+    "width": 800,
+    "height": 420
+  },
+  "outsideSlopCssPixels": 7,
+  "prompt": "native cursor-following; permanent bottom pinning not implemented",
+  "popover": "manual top layer",
+  "sessions": 1
+}

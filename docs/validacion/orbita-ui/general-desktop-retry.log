@@ -1,0 +1,9 @@
+
+> workspace-espacial@0.1.0 test:desktop
+> electron dist/desktop/tests/desktop-smoke.cjs
+
+
+Prueba offline correcta en win32/x64: Electron 45.7.0, Chromium 156.0.8078.129, Node 24.23.0.
+Shell verificado: tamaño inicial, resize, maximizado, sin scroll global y foco visible por teclado.
+Lienzo verificado: pan, ancla de zoom, controles, encuadre y coordenadas estables.
+Ventanas verificadas: creación, foco, orden, drag, resize, contenido, cancelación y cierre.

@@ -1,7 +1,7 @@
 import { Component, DestroyRef, ElementRef, inject, input, output } from '@angular/core';
-import type { Size, WorldRect } from '../spatial/camera';
+import { worldToScreen, type Camera, type ScreenPoint, type Size, type WorldRect } from '../spatial/camera';
 import type { WorldInteraction } from '../viewport/workspace-viewport';
-import { resizeWindow, type ResizeEdge } from './window-geometry';
+import { outsideResizeEdge, resizeWindow, type ResizeEdge } from './window-geometry';
 import type { SpatialWindow } from './window-manager';
 
 @Component({
@@ -9,9 +9,14 @@ import type { SpatialWindow } from './window-manager';
   standalone: true,
   template: `
     <header class="spatial-window-header">
-      <h2 class="spatial-window-grip" [id]="model().id + '-title'" (pointerdown)="start($event, 'move')">{{ model().title }}</h2>
+      <h2 class="spatial-window-grip" [id]="model().id + '-title'" (pointerdown)="start($event, 'move')">
+        @if (presentation(); as style) { <span class="material-symbols-outlined window-leading-icon" aria-hidden="true">{{ style.icon }}</span> }
+        <span class="window-title-label">{{ model().title }}</span>
+        @if (presentation()?.label; as label) { <span class="window-label">{{ label }}</span> }
+      </h2>
       <div class="spatial-window-actions">
-        <button type="button" class="spatial-window-close" [attr.aria-label]="'Cerrar ' + model().title" title="Cerrar" (click)="closed.emit()">×</button>
+        @if (presentation()?.status; as status) { <button type="button" class="window-header-status" [class.is-running]="presentation()?.running" (click)="focusContent.emit()">{{ status }}</button> }
+        <button type="button" class="spatial-window-close" [attr.aria-label]="'Cerrar ' + model().title" title="Cerrar" (click)="closed.emit()">@if (presentation()) { <span class="material-symbols-outlined" aria-hidden="true">close</span> } @else { × }</button>
       </div>
     </header>
     <div class="spatial-window-content"><ng-content /></div>
@@ -24,6 +29,7 @@ import type { SpatialWindow } from './window-manager';
     '[attr.aria-labelledby]': 'model().id + "-title"',
     '[attr.data-window-id]': 'model().id',
     '[class.is-active]': 'active()',
+    '[class.terminal-frame]': '!!presentation()',
     '[style.left.px]': 'model().x', '[style.top.px]': 'model().y',
     '[style.width.px]': 'model().width', '[style.height.px]': 'model().height',
     '[style.z-index]': 'model().order',
@@ -33,9 +39,11 @@ import type { SpatialWindow } from './window-manager';
 export class SpatialWindowFrame {
   readonly model = input.required<SpatialWindow>();
   readonly active = input.required<boolean>();
+  readonly presentation = input<{ icon: string; label?: string; status?: string; running?: boolean }>();
   readonly minSize = input.required<Size>();
   readonly begin = input.required<() => WorldInteraction | null>();
   readonly activated = output<void>();
+  readonly focusContent = output<void>();
   readonly closed = output<void>();
   readonly geometryChange = output<WorldRect>();
   protected readonly edges: readonly ResizeEdge[] = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'];
@@ -47,6 +55,17 @@ export class SpatialWindowFrame {
   focusFrame(): void { this.element.focus({ preventScroll: true }); }
 
   containsFocus(): boolean { return this.element.contains(this.element.ownerDocument.activeElement); }
+
+  outsideResizeAt(point: ScreenPoint, camera: Camera): ResizeEdge | undefined {
+    const model = this.model();
+    const origin = worldToScreen(model, camera);
+    return outsideResizeEdge({ ...origin, width: model.width * camera.scale, height: model.height * camera.scale }, point);
+  }
+
+  startOutsideResize(event: PointerEvent, edge: ResizeEdge): void {
+    this.start(event, edge);
+    if (event.defaultPrevented) this.activated.emit();
+  }
 
   protected start(event: PointerEvent, mode: ResizeEdge | 'move'): void {
     if (event.button !== 0 || this.disposeGesture) return;

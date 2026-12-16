@@ -1,6 +1,18 @@
-import type { Size, WorldPoint, WorldRect } from '../spatial/camera.js';
+import type { ScreenPoint, Size, WorldPoint, WorldRect } from '../spatial/camera.js';
 
 export type ResizeEdge = 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw';
+
+// Coordinates and slop are CSS screen pixels, never scaled world units.
+export function outsideResizeEdge(rect: ScreenPoint & Size, point: ScreenPoint, slop = 7): ResizeEdge | undefined {
+  const right = rect.x + rect.width, bottom = rect.y + rect.height;
+  if (point.x < rect.x - slop || point.x > right + slop || point.y < rect.y - slop || point.y > bottom + slop ||
+      point.x >= rect.x && point.x <= right && point.y >= rect.y && point.y <= bottom) return undefined;
+  const north = point.y < rect.y + slop, south = point.y > bottom - slop;
+  const west = point.x < rect.x + slop, east = point.x > right - slop;
+  if (north) return west ? 'nw' : east ? 'ne' : 'n';
+  if (south) return west ? 'sw' : east ? 'se' : 's';
+  return west ? 'w' : 'e';
+}
 
 export function resizeWindow(start: WorldRect, direction: ResizeEdge, delta: WorldPoint, min: Size): WorldRect {
   const right = start.x + start.width;

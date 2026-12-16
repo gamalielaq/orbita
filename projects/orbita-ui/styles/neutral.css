@@ -1,0 +1,40 @@
+/* Optional opt-in theme; component styles also contain these neutral fallbacks. No reset. */
+:where(.oui-theme-neutral, [data-oui-theme="neutral"]) {
+  --oui-surface: #fff;
+  --oui-text: #111827;
+  --oui-text-muted: #4b5563;
+  --oui-border: #d1d5db;
+  --oui-focus: #2563eb;
+  --oui-font-family: system-ui, sans-serif;
+  --oui-font-size: 14px;
+  --oui-line-height: 1.5;
+  --oui-border-width: 1px;
+  --oui-focus-width: 2px;
+  --oui-space: 8px;
+  --oui-action-gap: 4px;
+  --oui-disabled-opacity: .45;
+  --oui-panel-width: 320px;
+  --oui-panel-max-height: 480px;
+  --oui-panel-gap: 16px;
+  --oui-panel-radius: 6px;
+  --oui-panel-shadow: 0 8px 24px #00000024;
+  --oui-panel-docked-radius: 0px;
+  --oui-panel-docked-shadow: none;
+  --oui-panel-header-padding: 8px 12px;
+  --oui-panel-title-weight: 600;
+  --oui-panel-body-padding: 12px;
+  --oui-control-size: 32px;
+  --oui-control-radius: 4px;
+  --oui-control-border-width: 0px;
+  --oui-control-background: transparent;
+  --oui-control-hover: #f3f4f6;
+  --oui-icon-size: 16px;
+  --oui-resize-hit-size: 7px;
+  --oui-resize-color: #2563eb40;
+  /* Invalidate inherited specialized aliases, so use-site fallbacks follow THIS scope. */
+  --oui-panel-surface: initial;
+  --oui-panel-header-surface: initial;
+  --oui-control-color: initial;
+  --oui-control-active-color: initial;
+  --oui-panel-docked-border-width: initial;
+}

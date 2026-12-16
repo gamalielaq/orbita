@@ -1,0 +1,7 @@
+{
+  "directory": "C:\\Users\\ACER\\AppData\\Local\\Temp\\orbita-clean-build-HoNU5R",
+  "cleanNpmCi": true,
+  "strictBuild": true,
+  "realElectronPtyTest": true,
+  "note": "The first orchestration hit the 200-second tool limit after npm ci and renderer build; build:desktop and test:terminal were resumed successfully in the same clean directory. See clean-build.log."
+}

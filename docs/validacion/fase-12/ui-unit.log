@@ -1,0 +1,17 @@
+
+> workspace-espacial@0.1.0 test:ui
+> ng test orbita-ui --watch=false
+
+❯ Building...
+✔ Building...
+Application bundle generation complete. [11.390 seconds] - 2026-12-16T21:09:45.391Z
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90mD:/DESK[39m
+
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m12 passed[39m[22m[90m (12)[39m
+[2m   Start at [22m 16:09:48
+[2m   Duration [22m 7.87s[2m (environment 57%, setup 16%, tests 13%, transform 9%, worker 5%)[22m
+

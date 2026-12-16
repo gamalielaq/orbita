@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { homedir } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import { app, dialog, type BrowserWindow } from 'electron';
 import type { WorkspaceSnapshot } from '../src/shared/workspace-api.js';
@@ -16,6 +18,8 @@ let pick = 0;
 // Keep the real production app and IPC; replace only the interactive OS dialog's answer.
 Object.defineProperty(dialog, 'showOpenDialog', { value: async () => ({ canceled: false, filePaths: [join(profile, pick++ ? 'dos' : 'uno')] }) });
 const created = once(app, 'browser-window-created');
+// Assert first-start disk state BEFORE startup autosave/maximization can legitimately write it.
+if (stage === 'write') assert.equal(existsSync(path), false);
 // This suite exercises the production workspace; onboarding is covered by test:visual.
 process.argv.push('--workspace');
 require('../src/main/index.cjs');
@@ -40,7 +44,7 @@ async function run() {
   const frames = () => evalJs<Frame[]>(`[...document.querySelectorAll('spatial-window-frame')].map(el => ({
     id: el.dataset.windowId, session: el.querySelector('orbita-terminal-view').dataset.sessionId, title: el.querySelector('h2').textContent.trim(),
     x: parseFloat(el.style.left),y:parseFloat(el.style.top),width:parseFloat(el.style.width),height:parseFloat(el.style.height),
-    order: Number(el.style.zIndex),active:el.classList.contains('is-active'),running:el.querySelector('[role=status]').textContent.includes('En ejecución')
+    order: Number(el.style.zIndex),active:el.classList.contains('is-active'),running:el.querySelector('.terminal-view-status').textContent.includes('En ejecución')
   }))`);
   const camera = () => evalJs<{ x: number; y: number; scale: number }>(`(() => {const m=new DOMMatrix(getComputedStyle(document.querySelector('.canvas-world')).transform);return {x:m.e,y:m.f,scale:m.a}})()`);
   const click = (selector: string) => evalJs(`document.querySelector(${JSON.stringify(selector)}).click()`);
@@ -55,7 +59,7 @@ async function run() {
   contents.focus();
   await settle();
   if (stage === 'write') {
-    assert.equal(await disk(), null);
+    assert.equal((await disk())?.windows.length ?? 0, 0, 'primer arranque sin ventanas restauradas');
     for (const profileName of ['powershell', 'cmd']) {
       await evalJs(`(() => { const select=document.querySelector('select[aria-label="Shell de nuevas terminales"]'); select.value=${JSON.stringify(profileName)};select.dispatchEvent(new Event('change',{bubbles:true}));
         [...document.querySelectorAll('button')].find(button=>button.textContent.trim()==='Directorio…').click(); })()`);
@@ -110,7 +114,7 @@ async function run() {
       [...repair.querySelectorAll('button')].find(button=>button.textContent==='Reintentar').click(); })()`);
     const repaired = await until(frames, list => list[0]?.running && list[0].id === broken[0].id, 'reparar sin sustituir el identificador del marco');
     assert.deepEqual(repaired.slice(2).map(frame => frame.session), broken.slice(2).map(frame => frame.session));
-    await until(disk, file => file?.windows[0].terminal.cwd === null && file.windows[1].terminal.cwd === join(profile, 'uno'), 'persistencia de la corrección sin perder la configuración original de la otra terminal');
+    await until(disk, file => file?.windows[0].terminal.cwd === homedir() && file.windows[1].terminal.cwd === join(profile, 'uno'), 'persistencia de la corrección sin perder la configuración original de la otra terminal');
     console.log('Proceso 3: fallo de directorio aislado, configuración conservada y reparación desde el marco.');
     app.quit();
   } else {

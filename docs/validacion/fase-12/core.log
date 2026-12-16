@@ -1,0 +1,33 @@
+✔ cwd shell metadata survives every chunk boundary, Unicode, BEL and ST (2.91ms)
+✔ cwd parser rejects remote, relative, control and oversized metadata, then recovers (0.4559ms)
+✔ esquema exacto, límites, referencias y datos prohibidos (6.4884ms)
+✔ alta, selección, renombrado, identidad y restauración (141.6055ms)
+✔ duplicados físicos y junctions, sin fusión por nombre (59.1385ms)
+✔ relocalizar conserva ID y asociaciones; baja no borra archivos (67.0973ms)
+✔ conflictos y pérdida de autorización no cambian el registro (16.4435ms)
+✔ directorio ausente, archivo y Git pasivo: carpeta, archivo y ancestro (13.8694ms)
+✔ disponibilidad no se persiste y no impide renombrar/quitar (62.131ms)
+✔ directorio reemplazado no hereda silenciosamente la identidad registrada (47.9594ms)
+✔ asociaciones estables se restauran y reconcilian sin IDs de procesos (107.5345ms)
+✔ backup válido; corrupción y versión futura no se sobrescriben (38.0591ms)
+✔ cambios externos válidos y fallos de escritura no se pisan (22.0373ms)
+✔ cola serializada rechaza versiones concurrentes, observaciones llegan aparte (45.936ms)
+✔ resize exterior conserva siete píxeles de pantalla en ocho direcciones a cualquier zoom (1.4904ms)
+✔ convierte posiciones negativas y compensa el origen del viewport (0.4594ms)
+✔ zoom conserva el ancla incluso al alcanzar el mínimo y máximo (0.3924ms)
+✔ pan conserva el delta en píxeles y no modifica la cámara original (1.1213ms)
+✔ encuadra rectángulos a distinto tamaño; vacío no modifica la cámara (0.4485ms)
+✔ cancelaciones y destrucción liberan captura y listeners (2.7877ms)
+✔ resize en ocho direcciones conserva las aristas opuestas, también al alcanzar mínimos (0.8435ms)
+✔ colocación usa rectángulo visible del mundo y evita repetir la primera posición (0.5969ms)
+✔ gestor crea, actualiza y cierra sin reordenar el DOM lógico ni acumular índices (9.1158ms)
+✔ valida campos persistentes y rechaza datos de sesión o geometría inválida (3.6442ms)
+✔ serializa escrituras y conserva la versión anterior en Windows (178.9974ms)
+ℹ tests 25
+ℹ suites 0
+ℹ pass 25
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 762.9401

@@ -1,0 +1,34 @@
+
+> workspace-espacial@0.1.0 build
+> npm run build:renderer && npm run build:desktop
+
+
+> workspace-espacial@0.1.0 build:renderer
+> npm run build:ui && ng build workspace-espacial
+
+
+> workspace-espacial@0.1.0 build:ui
+> ng build orbita-ui --configuration production
+
+❯ Building...
+✔ Building...
+Compiling orbita-ui...
+Library bundle generation complete. [9.544 seconds] - 2026-12-16T17:02:53.534Z
+Output location: D:/DESK/dist/orbita-ui
+
+❯ Building...
+✔ Building...
+Initial chunk files | Names         |  Raw size | Estimated transfer size
+main-27TECPRA.js    | main          | 582.53 kB |               138.80 kB
+styles-6FDH43MK.css | styles        |  58.96 kB |                 8.59 kB
+
+                    | Initial total | 641.49 kB |               147.39 kB
+
+Application bundle generation complete. [17.900 seconds] - 2026-12-16T17:03:16.327Z
+
+Output location: D:\DESK\dist\renderer
+
+
+> workspace-espacial@0.1.0 build:desktop
+> tsc -p tsconfig.desktop.json && tsc -p tsconfig.preload.json
+

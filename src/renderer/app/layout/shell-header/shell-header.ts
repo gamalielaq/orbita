@@ -9,6 +9,9 @@ import { ShellStatus } from '../shell-status/shell-status';
 export class ShellHeader {
   readonly welcome = input(false);
   readonly workspaceName = input('Principal');
+  readonly activeProjectName = input('Projects');
+  readonly projectsEnabled = input(false);
+  readonly projectsRequested = output<void>();
   readonly windowCount = input(0);
   readonly version = input('');
   readonly persistence = input('');

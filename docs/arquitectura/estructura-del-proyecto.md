@@ -2,6 +2,14 @@
 
 Inventario de Órbita actualizado para la [**Fase 08.1 — Navegación visual de directorios**](../especificaciones/fase-08.1.md), con aceptación pendiente. Para las fases planificadas, consulta el [roadmap](../especificaciones/roadmap.md).
 
+## Fase 12 — proyectos locales
+
+[Arquitectura y catálogo detallados](proyectos-locales.md): `shared/project-api.ts`, `core/projects/{project-validation,project-manager,project-directory,git-detector}.cts`, `core/filesystem/local-directory.cts`, `core/persistence/project-store.cts`, `main/project-ipc.cts` y `renderer/app/features/projects/{project.service,projects-workspace,project-list,project-editor}.ts` con `_projects.scss`. `tests/projects.test.cts`, `projects-desktop.cts` y `projects-packaged.cjs` verifican las capas. Shell coordina el dominio y SpatialWorkspace conserva la infraestructura; no se añade negocio a Orbita UI. El árbol histórico de fases anteriores se mantiene debajo como referencia.
+
+## Orbita UI
+
+Se añade `projects/orbita-ui` como proyecto library APF independiente (versión 0.1.0), con ContextualPanel/IconButton, estilos neutros, documentación y API pública. El renderer consume `dist/orbita-ui` mediante su alias público; `styles/themes/_orbita-ui.scss` contiene solo el tema del consumidor. Fixtures de paquete y pruebas nativas están bajo `tests/fixtures/orbita-ui-consumer` y `tests/orbita-ui-desktop.cts`, fuera del paquete y de los recursos Electron. [Estructura y procedimiento completos](orbita-ui.md).
+
 ## Árbol de archivos
 
 ```text

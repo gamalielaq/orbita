@@ -1,0 +1,9 @@
+{
+  "extends": "../../../tsconfig.json",
+  "compilerOptions": {
+    "module": "preserve", "moduleResolution": "bundler", "lib": ["ES2022", "DOM"], "types": [],
+    "paths": { "orbita-ui": ["../../../dist/orbita-ui-validation/consumer/node_modules/orbita-ui"] }
+  },
+  "angularCompilerOptions": { "strictTemplates": true },
+  "files": ["main.ts"]
+}

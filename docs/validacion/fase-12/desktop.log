@@ -1,0 +1,4 @@
+
+Error occurred in handler for 'app:get-version': Error: Solicitud IPC no autorizada
+    at authorize (D:\DESK\dist\desktop\src\main\window.cjs:67:19)
+    at D:\DESK\dist\desktop\src\main\window.cjs:78:9

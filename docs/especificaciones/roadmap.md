@@ -2,7 +2,7 @@
 
 Las fases se consideran aceptadas con evidencia del criterio indicado. Registrar versión, plataforma, comprobaciones ejecutadas y pendientes. Consultar los [requisitos del MVP](requisitos-mvp.md) para el detalle de pruebas.
 
-**Estado:** fases 00–[07](fase-07.md), incluida [04.1](fase-04.1.md), implementadas. [Fase 08](fase-08.md) con correcciones verificadas y validación prolongada pendiente. [Fase 08.1](fase-08.1.md) implementada con validación automatizada ampliada; aceptación manual y seguimiento de intermitencias del arranque pendientes. La Fase 09 no se ha iniciado.
+**Estado:** fases 00–[07](fase-07.md), incluida [04.1](fase-04.1.md), implementadas. [Fase 08](fase-08.md) con correcciones verificadas y validación prolongada pendiente. [Fase 08.1](fase-08.1.md) implementada con validación automatizada ampliada y [adaptación visual de terminal y selector](terminal-stitch.md); aceptación manual y seguimiento de intermitencias del arranque pendientes. Los [ajustes finales de terminales](ajustes-terminales-finales.md) consolidan resize exterior y selector flotante; el anclaje inferior continuo sigue pendiente por compatibilidad con PSReadLine. La [Fase 09](fase-09.md) fue autorizada expresamente: v0.1.0 generada e instalada localmente con Forge/Squirrel, persistencia de cwd confirmado y pruebas de EXE instalado. Siguen pendientes Windows limpio, reinicio físico y el fallo del smoke general en rueda del contenido demo; no se declara aceptación completa. **F11.2 cerrada en su alcance inicial, con limitaciones conservadas; F12 implementada tras aprobación expresa, con validación inicial y pendientes registrados.**
 
 | Fase | Entregable y criterio de aceptación |
 | --- | --- |
@@ -18,6 +18,24 @@ Las fases se consideran aceptadas con evidencia del criterio indicado. Registrar
 | 08 · Estabilidad, seguridad y rendimiento | Evidencia de RNF-01 a RNF-06 donde aplique a la app: aislamiento, CSP, IPC negativo, carga, ciclos de cierre, límites de memoria por colas y gestión de foco. Documentar equipo, mediciones y casos pendientes; una regresión crítica impide cerrar la fase. |
 | 08.1 · Navegación visual de directorios | Breadcrumbs sobre el prompt real, selector contextual, sincronización con PowerShell y cambio seguro solo desde un prompt vacío confirmado por el shell. Verificar rutas especiales, independencia, errores, foco y gestos espaciales en Electron; registrar límites e intermitencias sin declarar cierre antes de su aceptación. |
 | 09 · Instalador | RF-07: generar `Setup.exe`, registrar firma o estado de firma y ejecutar prueba en Windows x64 limpio: instalar como usuario estándar, arrancar, usar cuatro PTY, verificar layout al reabrir y desinstalar. |
+| 11.2 · Orbita UI | Cerrada en su alcance inicial: librería 0.1.0 independiente, APF oficial Angular 22, ContextualPanel/IconButton, tema neutro, adaptación Warm Graphite, API pública, npm pack, watch y validación de integración. Se conservan las limitaciones indicadas más abajo. |
+| 12 · Gestión de proyectos locales | [Implementación autorizada](fase-12.md) y validación inicial:  registro no destructivo de directorios existentes, IDs estables, búsqueda/selección/edición/baja, disponibilidad, detección Git y terminales asociadas, con IPC tipado y persistencia compatible. Sin ramas/worktrees, múltiples workspaces, IA o creación de archivos de proyecto. |
+
+## Fase 11.2 — Orbita UI: cierre del alcance inicial
+
+La entrega se considera cerrada en el alcance implementado y pasa a ser base de F12: infraestructura APF Angular 22, versión independiente 0.1.0, tema neutro, ContextualPanel/IconButton y primer consumidor en Application Shell. Se registraron 12/12 pruebas unitarias, consumo de npm pack, pruebas nativas y build de producción. Sin dominio Project Workspace ni publicación. [Arquitectura y procedimiento](../arquitectura/orbita-ui.md) · [resultados y límites](../validacion/orbita-ui/README.md).
+
+El cierre no convierte en soporte probado otras versiones Angular/navegadores, SSR/hidratación, Shadow DOM, lectores de pantalla o DPI/multimonitor físicos. Siguen vigentes los requisitos de Popover API/ResizeObserver, la licencia/publicación pendientes, detener watch antes de distribución y las intermitencias observadas de automatización/foco/teardown. Tampoco cierra los pendientes previos de F08/F09. Los últimos reintentos de smoke y portapapeles pasaron, sin certificar estabilidad prolongada.
+
+## Fase 12 — implementación autorizada
+
+Se revisan los límites aprobados del Project Workspace: negocio en la aplicación/Core, Orbita UI genérica, Shell dueño del layout y motor espacial independiente. El análisis fue aprobado expresamente. El contrato implementado, modelo, IPC, persistencia y catálogo de componentes se documentan en [F12](fase-12.md) y [su arquitectura](../arquitectura/proyectos-locales.md).
+
+Alcance implementado: proyectos registrados a partir de directorios locales existentes; identidad estable, nombre y ruta; búsqueda, selección activa, edición y relocalización explícita; baja solo del registro; detección Git no mutante; apertura de nuevas terminales sin afectar sesiones existentes. Registro y selección se recuperarán al reiniciar. No se copiarán los datos ficticios de Stitch ni se implementarán creación de carpetas, git init, ramas, worktrees, múltiples workspaces o asistentes.
+
+La propuesta prioriza conservar `workspace.json` esquema 1 y separar el registro de proyectos en un documento versionado propio, con reconciliación de referencias a marcos sin guardar IDs de procesos/PTY. Registrar, seleccionar, renombrar, relocalizar o quitar un proyecto no ejecutará cd, cerrará ni recreará terminales activas. Un cd manual no modificará la raíz registrada del proyecto.
+
+Se implementaron contratos concretos, selección nativa con tokens temporales, registro separado, huellas de directorio y asociación de marcos. [Validación real y límites](../validacion/fase-12/README.md): pruebas Core y Electron/EXE con PTYS, recuperación, rutas especiales, aliases, IPC y regresiones. Pendientes: aceptación manual del diálogo nativo, ACL/DPI/multimonitor físicos, continuidad en filesystems sin identidad y validación prolongada; no se cierran los pendientes de fases anteriores.
 
 ## Propuesta para ejecutar la Fase 01, tras aprobación
 

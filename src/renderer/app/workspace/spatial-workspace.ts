@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Injector, afterNextRender, effect, inject, output, signal, viewChild, viewChildren } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, effect, inject, input, output, signal, viewChild, viewChildren } from '@angular/core';
 import type { SavedTerminal, WorkspaceSnapshot } from '../../../shared/workspace-api';
 import { TerminalService } from '../features/terminal/terminal.service';
 import { TerminalView } from '../features/terminal/terminal-view';
@@ -7,6 +7,8 @@ import { DemoWindowContent } from './windows/demo-window-content';
 import { SpatialWindowFrame } from './windows/spatial-window-frame';
 import { SpatialWindowManager } from './windows/window-manager';
 import { WorkspacePersistence } from './workspace-persistence';
+import type { Camera, ScreenPoint } from './spatial/camera';
+import type { ResizeEdge } from './windows/window-geometry';
 
 const defaultTerminal: SavedTerminal = { profile: 'auto', cwd: null };
 
@@ -15,7 +17,7 @@ const defaultTerminal: SavedTerminal = { profile: 'auto', cwd: null };
   standalone: true,
   imports: [WorkspaceViewport, SpatialWindowFrame, TerminalView, DemoWindowContent],
   template: `
-    <workspace-viewport [worldBounds]="windows.windows()" [attr.inert]="loading() || closing() ? '' : null">
+    <workspace-viewport [worldBounds]="windows.windows()" [outsideResize]="outsideResize" [attr.inert]="loading() || closing() ? '' : null">
       <div workspace-toolbar class="canvas-controls canvas-creation-toolbar orbita-chrome">
         <button #createButton type="button" [title]="demo ? 'Nueva ventana' : 'Nueva terminal'" (click)="create()"><span class="material-symbols-outlined text-body-sm text-accent" aria-hidden="true">terminal</span><span>{{ demo ? '+ Ventana' : 'Terminal' }}</span></button>
         @if (!demo) {
@@ -34,11 +36,12 @@ const defaultTerminal: SavedTerminal = { profile: 'auto', cwd: null };
       <span workspace-action class="terminal-directory-error" [hidden]="!directoryError()" role="alert">{{ directoryError() }}</span>
       @for (window of windows.windows(); track window.id) {
         <spatial-window-frame [model]="window" [active]="windows.activeId() === window.id" [minSize]="windows.minSize"
-          [begin]="beginGesture" (activated)="windows.select(window.id)" (closed)="close(window.id)"
-          (geometryChange)="windows.setGeometry(window.id, $event)">
+          [attr.data-project-id]="projectAssociations().get(window.id) ?? null" [begin]="beginGesture" (activated)="windows.select(window.id)" (closed)="close(window.id)"
+          (geometryChange)="windows.setGeometry(window.id, $event)" [presentation]="window.kind === 'terminal' ? terminalChrome(window.id) : undefined"
+          (focusContent)="focusTerminal(window.id)">
           @if (window.kind === 'terminal') {
             @for (config of [configFor(window.id)]; track config) {
-              <orbita-terminal-view [windowId]="window.id" [cwd]="config.cwd ?? undefined" [profile]="config.profile" [canAutoFocus]="isActive"
+              <orbita-terminal-view [windowId]="window.id" [projectId]="projectTargets().get(window.id)" [cwd]="config.cwd ?? undefined" [profile]="config.profile" [canAutoFocus]="isActive"
                 (configurationChange)="setConfiguration(window.id, $event)" />
             }
           } @else {
@@ -51,6 +54,11 @@ const defaultTerminal: SavedTerminal = { profile: 'auto', cwd: null };
 })
 export class SpatialWorkspace {
   readonly unavailable = output<string>();
+  readonly associationCleared = output<string>();
+  readonly projectAssociations = input<ReadonlyMap<string, string>>(new Map());
+  protected readonly projectTargets = signal<ReadonlyMap<string, string>>(new Map());
+  workspaceId(): string { return this.workspace.id; }
+  openProjectTerminal(projectId: string, directory: string): void { this.create(projectId, directory); }
   protected readonly futureTools = [{ icon: 'code', label: 'Editor' }, { icon: 'public', label: 'Browser' }, { icon: 'sticky_note_2', label: 'Note' }, { icon: 'smart_toy', label: 'Agent' }];
   workspaceName(): string { return this.workspace.name; }
   terminalCount(): number { return this.windows.windows().filter(window => window.kind === 'terminal').length; }
@@ -58,7 +66,7 @@ export class SpatialWorkspace {
   focusViewport(): void { this.viewport().focus(); }
   resetViewport(): void { this.viewport().resetViewport(); }
   protected readonly demo = location.search === '?workspace-demo=1';
-  protected readonly windows = new SpatialWindowManager({ width: 200, height: 145 }, this.demo ? { width: 340, height: 250 } : { width: 560, height: 340 });
+  protected readonly windows = new SpatialWindowManager({ width: 200, height: 145 }, this.demo ? { width: 340, height: 250 } : { width: 800, height: 420 });
   protected readonly directory = signal<string | undefined>(undefined);
   protected readonly profile = signal<SavedTerminal['profile']>('auto');
   protected readonly choosing = signal(false);
@@ -125,12 +133,30 @@ export class SpatialWorkspace {
   protected configFor(id: string): SavedTerminal { return this.configurations().get(id) ?? defaultTerminal; }
 
   protected setConfiguration(id: string, config: SavedTerminal): void {
+    if (this.projectTargets().has(id) || this.projectAssociations().has(id)) {
+      this.projectTargets.update(current => { const next = new Map(current); next.delete(id); return next; });
+      this.associationCleared.emit(id);
+    }
     this.configurations.update(current => new Map(current).set(id, config));
     this.focusAfterRender(id);
   }
 
   protected readonly beginGesture = () => this.viewport().beginWorldInteraction();
+  protected readonly outsideResize = (point: ScreenPoint, camera: Camera, start?: PointerEvent): string | undefined => {
+    let match: { frame: SpatialWindowFrame; edge: ResizeEdge; order: number } | undefined;
+    for (const frame of this.frames()) {
+      const model = frame.model();
+      if (match && model.order <= match.order) continue;
+      const edge = frame.outsideResizeAt(point, camera);
+      if (edge) match = { frame, edge, order: model.order };
+    }
+    if (!match) return undefined;
+    if (start) match.frame.startOutsideResize(start, match.edge);
+    return `${match.edge}-resize`;
+  };
   protected readonly isActive = (id: string) => this.windows.activeId() === id;
+  protected terminalChrome(id: string) { return this.terminals().find(view => view.windowId() === id)?.headerState() ?? { icon: 'terminal', status: 'Iniciando' }; }
+  protected focusTerminal(id: string): void { this.terminals().find(view => view.windowId() === id)?.focus(); }
   protected async chooseDirectory(): Promise<void> {
     if (this.choosing()) return;
     this.choosing.set(true);
@@ -144,16 +170,21 @@ export class SpatialWorkspace {
     finally { this.choosing.set(false); }
   }
 
-  protected create(): void {
+  protected create(projectId?: string, projectDirectory?: string): void {
     if (this.loading() || this.closing()) return;
     const window = this.windows.create(this.demo ? 'demo' : 'terminal', `${this.demo ? 'Ventana' : 'Terminal'} ${++this.sequence}`, this.viewport().visibleWorld());
     if (this.demo) this.focusAfterRender(window.id);
-    else this.setConfiguration(window.id, { cwd: this.directory() ?? null, profile: this.profile() });
+    else {
+      this.setConfiguration(window.id, { cwd: projectId ? projectDirectory ?? null : this.directory() ?? null, profile: this.profile() });
+      if (projectId) this.projectTargets.update(current => new Map(current).set(window.id, projectId));
+    }
   }
 
   protected close(id: string): void {
     const restoreFocus = this.frames().find(frame => frame.model().id === id)?.containsFocus();
     this.windows.close(id);
+    if (this.projectTargets().has(id) || this.projectAssociations().has(id)) this.associationCleared.emit(id);
+    this.projectTargets.update(current => { const next = new Map(current); next.delete(id); return next; });
     this.configurations.update(current => { const next = new Map(current); next.delete(id); return next; });
     if (restoreFocus) this.focusAfterRender(this.windows.activeId());
   }

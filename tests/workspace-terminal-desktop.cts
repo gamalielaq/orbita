@@ -80,7 +80,7 @@ async function run() {
     return { x, y, hits: element.contains(document.elementFromPoint(x,y)) };
   })()`);
   const hasFocus = (id: string) => evaluate<boolean>(`document.activeElement.closest('spatial-window-frame')?.dataset.windowId === ${quote(id)} && document.activeElement.classList.contains('xterm-helper-textarea')`);
-  async function clickTerminal(id: string, target = '.terminal-view-status') {
+  async function clickTerminal(id: string, target = '.window-header-status') {
     let location = await point(id, target);
     if (!location.hits && target === '.xterm-screen') {
       location = await evaluate(`(() => {
@@ -150,7 +150,7 @@ async function run() {
     assert.ok(initialStates.slice(1).every(item => item.cwd === realpathSync(chosen)));
     const active = items[3].window;
     await until(() => evaluate(`document.activeElement.closest('spatial-window-frame')?.dataset.windowId === ${quote(active)} && document.activeElement.classList.contains('xterm-helper-textarea')`), 'foco al crear');
-    for (const [index, item] of items.entries()) await until(async () => /PS [\s\S]*?>/.test(await read(item.window)), `prompt de PowerShell ${index + 1}`);
+    for (const [index, item] of items.entries()) await until(async () => /^❯\s*$/m.test(await read(item.window)), `prompt de PowerShell ${index + 1}`);
     for (const [index, item] of items.entries()) {
       await clickTerminal(item.window, '.xterm-screen');
       await enter(`echo sesion06${index}`);
@@ -179,7 +179,7 @@ async function run() {
     key('Enter');
     await until(async () => (await read(active)).includes('Path'), 'ejecución del comando autocompletado');
     await enter('dir');
-    await until(async () => (await read(active)).includes('orbita-validacion.txt'), 'dir ejecutado desde el teclado');
+    await until(async () => (await read(active)).replace(/\s+/g, '').includes('orbita-validacion.txt'), 'dir ejecutado desde el teclado');
     await enter('cd ..');
     await enter('pwd');
     await until(async () => (await read(active)).split('\n').some(line => line.trim().toLowerCase() === realpathSync(profile).toLowerCase()), 'cd cambia el directorio real');
@@ -190,7 +190,7 @@ async function run() {
     await write(ids[3], `node -e "console.log('INTERRUPCION-'+'LISTA');setInterval(()=>{},1000)"`);
     await until(() => hasLine(active, 'INTERRUPCION-LISTA'), 'proceso antes de Ctrl+C');
     key('C', ['control']);
-    await until(async () => /PS .*?>/.test((await read(active)).split('\n').filter(line => line.trim()).at(-1) ?? ''), 'Ctrl+C devuelve el prompt');
+    await until(async () => (await read(active)).split('\n').filter(line => line.trim()).at(-1)?.trim() === '❯', 'Ctrl+C devuelve el prompt');
     await enter('echo despues06');
     await until(() => hasLine(active, 'despues06'), 'shell utilizable tras Ctrl+C');
     if (process.env.ORBITA_TEST_CLIPBOARD === '1') {
@@ -200,7 +200,7 @@ async function run() {
       ))));
       try {
         await clipboard.writeText('echo portapapeles06');
-        assert.equal(await evaluate(`navigator.clipboard.readText().then(text => text === 'echo portapapeles06')`), true);
+        assert.equal(await evaluate(`window.desktop.clipboard.readText().then(text => text === 'echo portapapeles06')`), true);
         key('V', ['control', 'shift']);
         await until(async () => (await read(active)).replace(/\s/g, '').includes('echoportapapeles06'), 'pegar desde el portapapeles de Windows');
         key('Enter');
@@ -236,6 +236,8 @@ async function run() {
     await until(async () => (await read(active)).includes('HISTORIAL-60'), 'regreso al final del historial');
 
     if (process.env.ORBITA_TEST_CODEX === '1') {
+      await write(ids[3], 'opencode --version');
+      await until(async () => (await read(active)).split('\n').some(line => /^\s*\d+\.\d+\.\d+\s*$/.test(line)), 'OpenCode CLI desde la terminal');
       await write(ids[3], 'codex.cmd login status');
       await until(async () => /logged in/i.test(await read(active)), 'autenticación existente de Codex CLI');
       await write(ids[3], 'codex.cmd --no-daemon --no-alt-screen');
@@ -254,12 +256,14 @@ async function run() {
         ? 'Codex CLI: inicio, respuesta e interrupción verificados.'
         : 'Codex CLI: autenticación existente e inicio de la interfaz verificados sin enviar un prompt.');
     }
+    // cd above intentionally changes live cwd; compare the entire CURRENT state around gestures.
+    const beforeSpatialGestures = await Promise.all(ids.map(state));
     await button('Alejar'); await settle();
     await button('Acercar'); await settle();
-    assert.deepEqual(await Promise.all(ids.map(state)), initialStates, 'zoom no modifica las PTY');
+    assert.deepEqual(await Promise.all(ids.map(state)), beforeSpatialGestures, 'zoom no modifica las PTY');
     const beforeDrag = (await frames())[3];
     await drag(active, '.spatial-window-grip', -34, -24, async () => (await frames())[3].x < beforeDrag.x - 20);
-    assert.deepEqual(await state(ids[3]), initialStates[3]);
+    assert.deepEqual(await state(ids[3]), beforeSpatialGestures[3]);
     assert.equal(await evaluate(`document.activeElement.matches('.xterm-helper-textarea')`), true);
     for (const zoom of ['Alejar', 'Acercar']) {
       await button(zoom); await settle();

@@ -1,0 +1,32 @@
+{
+  "version": "0.1.0",
+  "platform": "win32",
+  "arch": "x64",
+  "asarEntries": 8131,
+  "projectSecretsOrFixturesFound": [],
+  "unpackedConptyResources": true,
+  "artifacts": [
+    {
+      "path": "D:\\DESK\\out\\Orbita-win32-x64\\Orbita.exe",
+      "machine": "x64",
+      "bytes": 250777088,
+      "sha256": "9bcff87e24c78241fe8aaf88f88de2da50bc9465a7041a3c9ae0379a41f6aa27"
+    },
+    {
+      "path": "D:\\DESK\\out\\Orbita-win32-x64\\resources\\app.asar",
+      "bytes": 31486387,
+      "sha256": "7dc7dc85c70204192273e92173d303f4ab934fec09525f26dbd548baf873b1f7"
+    },
+    {
+      "path": "D:\\DESK\\out\\make\\squirrel.windows\\x64\\Orbita-0.1.0-Setup.exe",
+      "machine": "x86",
+      "bytes": 164337152,
+      "sha256": "360586315d13771bb05084a3b2ef1e629a0b6d16cc6837b5471ba37a4914af43"
+    },
+    {
+      "path": "D:\\DESK\\out\\make\\squirrel.windows\\x64\\orbita-0.1.0-full.nupkg",
+      "bytes": 163541221,
+      "sha256": "5495e2dd35fd394b2ba83028c46e15d2509d6abcfe3a34fbd41f7e90946dc3a5"
+    }
+  ]
+}

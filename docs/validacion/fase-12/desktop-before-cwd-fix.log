@@ -1,0 +1,15 @@
+
+AssertionError [ERR_ASSERTION]: cwd confirmado por el primer prompt, incluida ruta con corchetes
++ actual - expected
+
++ 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0'
+- 'C:\\Users\\ACER\\AppData\\Local\\Temp\\orbita-projects-desktop-Z56kl1\\Proyecto A [local]'
+
+    at run (D:\DESK\dist\desktop\tests\projects-desktop.cjs:114:22) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0',
+  expected: 'C:\\Users\\ACER\\AppData\\Local\\Temp\\orbita-projects-desktop-Z56kl1\\Proyecto A [local]',
+  operator: 'strictEqual',
+  diff: 'simple'
+}

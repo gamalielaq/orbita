@@ -1,0 +1,96 @@
+{
+  "exe": "D:\\DESK\\out\\Orbita-win32-x64\\Orbita.exe",
+  "profile": "C:\\Users\\ACER\\AppData\\Local\\Temp\\orbita-release-wdfd1R",
+  "version": "0.1.0",
+  "platform": "win32",
+  "arch": "x64",
+  "fourPtys": true,
+  "manualCwdPowerShell": true,
+  "manualCwdCmd": true,
+  "visualCwd": true,
+  "newPtysOnRestore": true,
+  "noCommandReplay": true,
+  "missingCwdIsolated": true,
+  "layoutCameraProfilesPreserved": true,
+  "moveAndOutsideResize": true,
+  "cwdSurvivesNaturalShellExit": true,
+  "nativeXtermInput": true,
+  "httpHttpsBlockedInRenderer": true,
+  "codexVersion": true,
+  "opencodeVersion": true,
+  "activeChildTerminated": true,
+  "externalNodeRemovedFromPath": false,
+  "saved": {
+    "schemaVersion": 1,
+    "id": "principal",
+    "name": "Principal",
+    "activeId": "d6cba012-330e-4535-88ca-3818e240b12d",
+    "camera": {
+      "x": -107.60000000000002,
+      "y": -86,
+      "scale": 1.2
+    },
+    "defaultTerminal": {
+      "profile": "powershell",
+      "cwd": null
+    },
+    "windows": [
+      {
+        "id": "61471c12-0b37-4a45-baf7-1d58f2e46efb",
+        "kind": "terminal",
+        "title": "Terminal 1",
+        "x": 226.48,
+        "y": 167.2,
+        "width": 800,
+        "height": 420,
+        "order": 1,
+        "terminal": {
+          "profile": "powershell",
+          "cwd": "C:\\Users\\ACER\\AppData\\Local\\Temp\\orbita-release-wdfd1R\\manual ñ"
+        }
+      },
+      {
+        "id": "d6cba012-330e-4535-88ca-3818e240b12d",
+        "kind": "terminal",
+        "title": "Terminal 2",
+        "x": 315.88,
+        "y": 233.20000000000002,
+        "width": 800,
+        "height": 420,
+        "order": 4,
+        "terminal": {
+          "profile": "powershell",
+          "cwd": "C:\\Users\\ACER\\AppData\\Local\\Temp\\orbita-release-wdfd1R\\manual ñ\\visual"
+        }
+      },
+      {
+        "id": "46cf2a97-9eb5-4576-abe8-f3725f5c8356",
+        "kind": "terminal",
+        "title": "Terminal 3",
+        "x": 405.28000000000003,
+        "y": 299.20000000000005,
+        "width": 800,
+        "height": 420,
+        "order": 3,
+        "terminal": {
+          "profile": "cmd",
+          "cwd": "C:\\Users\\ACER\\AppData\\Local\\Temp\\orbita-release-wdfd1R\\manual ñ"
+        }
+      },
+      {
+        "id": "690ef29d-2db4-4999-93c9-fe60782428d5",
+        "kind": "terminal",
+        "title": "Terminal 4",
+        "x": 137.08,
+        "y": 101.2,
+        "width": 830,
+        "height": 440.00000000000006,
+        "order": 2,
+        "terminal": {
+          "profile": "powershell",
+          "cwd": "C:\\Users\\ACER\\AppData\\Local\\Temp\\orbita-release-wdfd1R\\eliminado"
+        }
+      }
+    ]
+  }
+}

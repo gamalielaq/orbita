@@ -1,0 +1,53 @@
+{
+  "created": "2026-12-16T21:37:30.500Z",
+  "artifacts": [
+    {
+      "path": "dist/phase-12-validation/electron-package/Orbita-win32-x64/Orbita.exe",
+      "bytes": 250777088,
+      "sha256": "d26d107978387872a644f730a771f4ba8c579f094213707918af3e5e626358f4"
+    },
+    {
+      "path": "dist/phase-12-validation/electron-package/Orbita-win32-x64/resources/app.asar",
+      "bytes": 31597013,
+      "sha256": "b7fd3dd1b6df62b94352b2a2ba5e25e32eac644f942419c09c61126975595f05"
+    }
+  ],
+  "workingTreeFiles": [
+    {
+      "path": "src/core/terminal/powershell-directory.cts",
+      "bytes": 7798,
+      "sha256": "65cb56fa35c411751e6ebe81557a4a5ec0f9a8c7b7edb99f01d0b79d413aa02f"
+    },
+    {
+      "path": "src/core/terminal/session-manager.cts",
+      "bytes": 8610,
+      "sha256": "48518985d54daaaca69ed6e34e6bb3714e5277c8390374d4d29a80bfa15dc0b3"
+    },
+    {
+      "path": "src/core/terminal/directory-listing.cts",
+      "bytes": 2385,
+      "sha256": "123c17f185dee7726d936c04b3a1d937a45554f53e57d4451b30330f0e1bb693"
+    },
+    {
+      "path": "src/renderer/app/features/terminal/terminal-clipboard.ts",
+      "bytes": 6392,
+      "sha256": "8a7eb3badf14154422b76bed9b1ef707d6326c881a4100a4c5f7014c5005a2f6"
+    },
+    {
+      "path": "src/shared/project-api.ts",
+      "bytes": 2468,
+      "sha256": "1dfe456952eb574663757b007af9905875e178ca3016dfc14b9c55c8790852dd"
+    },
+    {
+      "path": "src/core/projects/project-manager.cts",
+      "bytes": 9548,
+      "sha256": "88afce67615b53f173304e63d4002a3f6134ba998bf26c6eab8078bef0a5015d"
+    },
+    {
+      "path": "src/main/project-ipc.cts",
+      "bytes": 7990,
+      "sha256": "c444b50af15eae6db65164c113ea16c41259bf654d8256841f4d531377ea04b0"
+    }
+  ],
+  "note": "Working tree/build evidence, not an assertion about the externally modified Git index; no installer or installation replacement."
+}

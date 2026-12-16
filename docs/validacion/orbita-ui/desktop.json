@@ -1,0 +1,16 @@
+{
+  "neutralPackedConsumer": true,
+  "nativeTopLayer": true,
+  "escapesClipping": true,
+  "globalContainerInstanceThemes": true,
+  "projectedStateIdentityAndFocusPreserved": true,
+  "nativePointerAndKeyboardResize": true,
+  "escapeAndReturnFocus": true,
+  "warmGraphiteConsumer": true,
+  "shellOwnsDockReservation": true,
+  "narrowShellResizeBounds": true,
+  "ptyIdAndGridPreserved": true,
+  "cameraPreserved": true,
+  "ownedPtyClosedBeforeExit": true,
+  "fixtureConsoleErrors": []
+}

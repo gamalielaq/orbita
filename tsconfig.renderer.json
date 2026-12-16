@@ -3,6 +3,7 @@
   "compilerOptions": {
     "module": "preserve",
     "moduleResolution": "bundler",
+    "paths": { "orbita-ui": ["./dist/orbita-ui"] },
     "lib": ["ES2022", "DOM"],
     "types": [],
     "experimentalDecorators": true

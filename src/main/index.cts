@@ -4,7 +4,9 @@ import { join } from 'node:path';
 import { WORKSPACE_FILENAME } from '../core/persistence/workspace-store.cjs';
 import { createWindow, loadUi, registerDesktopIpc, registerUiProtocol } from './window.cjs';
 import { registerTerminalIpc } from './terminal-ipc.cjs';
+import { registerProjectIpc } from './project-ipc.cjs';
 import { registerWorkspaceIpc } from './workspace-ipc.cjs';
+import { configureStorage, installerStartup } from './installation.cjs';
 
 let mainWindow: BrowserWindow | null = null;
 const terminalLab = process.argv.includes('--terminal-lab');
@@ -25,11 +27,19 @@ function openWindow(terminal: ReturnType<typeof registerTerminalIpc>, workspace:
     });
 }
 
-void app.whenReady().then(() => {
+if (!installerStartup()) {
+const storageReady = configureStorage();
+void app.whenReady().then(async () => {
+    await storageReady;
     registerUiProtocol();
     registerDesktopIpc(() => mainWindow);
-    const terminal = registerTerminalIpc();
-    const workspace = registerWorkspaceIpc(app.getPath('userData'), () => terminalLab ? null : mainWindow);
+    let refresh = () => {};
+    const projects = registerProjectIpc(app.getPath('userData'), () => terminalLab ? null : mainWindow);
+    const terminal = registerTerminalIpc(undefined, () => refresh(), projects.terminalDirectory);
+    const workspace = registerWorkspaceIpc(app.getPath('userData'), () => terminalLab ? null : mainWindow,
+        snapshot => mainWindow ? terminal.snapshot(mainWindow.webContents, snapshot) : snapshot,
+        { loaded: projects.workspaceLoaded, beforeClose: projects.drain });
+    refresh = workspace.refresh;
     app.on('before-quit', event => {
         if (mainWindow && !terminalLab) { event.preventDefault(); quitting = true; mainWindow.close(); return; }
         terminal.closeAll();
@@ -50,3 +60,4 @@ else app.on('second-instance', () => {
     if (mainWindow?.isMinimized()) mainWindow.restore();
     mainWindow?.focus();
 });
+}

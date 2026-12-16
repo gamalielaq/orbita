@@ -1,0 +1,31 @@
+// Consumer-owned adapter. Orbita UI never imports this file, these fonts or these tokens.
+.orbita-ui-theme {
+  --oui-surface: var(--orbita-surface-container);
+  --oui-panel-surface: var(--orbita-surface-container);
+  --oui-panel-header-surface: var(--orbita-surface-container-high);
+  --oui-text: var(--orbita-on-surface);
+  --oui-text-muted: var(--orbita-on-surface-variant);
+  --oui-border: var(--orbita-outline-variant);
+  --oui-focus: var(--orbita-accent);
+  --oui-font-family: 'Geist', sans-serif;
+  --oui-font-size: 12px;
+  --oui-line-height: 18px;
+  --oui-focus-width: 1px;
+  --oui-panel-width: 320px;
+  --oui-panel-gap: 16px;
+  --oui-panel-max-height: 560px;
+  --oui-panel-radius: var(--orbita-radius-md);
+  --oui-panel-docked-border-width: 0 1px 0 0;
+  --oui-panel-header-padding: 8px 12px;
+  --oui-panel-body-padding: 8px;
+  --oui-panel-shadow: 0 25px 50px -12px rgb(0 0 0 / .5);
+  --oui-control-size: 24px;
+  --oui-control-hover: var(--orbita-surface-container-highest);
+  --oui-control-active-color: var(--orbita-accent);
+  --oui-icon-size: 16px;
+  --oui-resize-color: color-mix(in srgb, var(--orbita-accent) 40%, transparent);
+}
+// Stitch's pinned variant has a quiet header and only the canvas-side frame border.
+.shell-content.has-docked-panel .orbita-ui-theme {
+  --oui-panel-header-surface: var(--orbita-surface-container);
+}

@@ -1,0 +1,10 @@
+{
+  "directory": "D:\\DESK\\dist\\phase-12-validation\\electron-package\\Orbita-win32-x64",
+  "comparedRuntimeFiles": 29,
+  "runtimeMatchesCurrentBuild": true,
+  "rendererMatchesCurrentBuild": true,
+  "projectCoreAndIpcIncluded": true,
+  "rendererIncludesFeatureAndOrbitaUi": true,
+  "developmentPayloadExcluded": true,
+  "installerAndInstallationUnchanged": true
+}

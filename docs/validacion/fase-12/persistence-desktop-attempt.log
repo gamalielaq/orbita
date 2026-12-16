@@ -1,0 +1,21 @@
+
+> workspace-espacial@0.1.0 test:persistence:desktop
+> node tests/workspace-persistence-runner.cjs
+
+
+Proceso 1: cuatro PTY, dos directorios, perfiles, posiciones y guardado automático; cierre con cámara pendiente.
+D:\DESK\tests\workspace-persistence-runner.cjs:16
+    if (run.status !== 0) throw new Error(`Falló la etapa ${stage}: ${run.status}`);
+                          ^
+
+Error: Falló la etapa write: 3221226505
+    at Object.<anonymous> (D:\DESK\tests\workspace-persistence-runner.cjs:16:33)
+    at Module._compile (node:internal/modules/cjs/loader:1871:14)
+    at Object..js (node:internal/modules/cjs/loader:2002:10)
+    at Module.load (node:internal/modules/cjs/loader:1594:32)
+    at Module._load (node:internal/modules/cjs/loader:1396:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:255:19)
+    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:154:5)
+    at node:internal/main/run_main_module:33:47
+
+Node.js v24.18.0

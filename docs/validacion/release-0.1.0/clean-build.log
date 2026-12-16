@@ -1,0 +1,55 @@
+npm warn deprecated inflight@1.0.6: This module is not supported, and leaks memory. Do not use it. Check out lru-cache if you want a good and tested way to coalesce async requests by a key value, which is much more comprehensive and powerful.
+npm warn deprecated rimraf@2.6.3: Rimraf versions prior to v4 are no longer supported
+npm warn deprecated dts-resolver@3.0.0: Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration
+npm warn deprecated glob@7.2.3: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+npm warn deprecated glob@7.2.3: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+
+added 446 packages, and audited 447 packages in 3m
+
+123 packages are looking for funding
+  run `npm fund` for details
+
+7 vulnerabilities (6 moderate, 1 high)
+
+To address issues that do not require attention, run:
+  npm audit fix
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+
+> workspace-espacial@0.1.0 build
+> npm run build:renderer && npm run build:desktop
+
+
+> workspace-espacial@0.1.0 build:renderer
+> ng build
+
+❯ Building...
+✔ Building...
+Initial chunk files | Names         |  Raw size | Estimated transfer size
+main-T2IWL5XI.js    | main          | 558.49 kB |               132.71 kB
+styles-IU4CPRO2.css | styles        |  55.54 kB |                 8.09 kB
+
+                    | Initial total | 614.03 kB |               140.80 kB
+
+Application bundle generation complete. [12.995 seconds] - 2026-12-16T04:54:47.691Z
+
+Output location: C:\Users\ACER\AppData\Local\Temp\orbita-clean-build-HoNU5R\dist\renderer
+
+
+> workspace-espacial@0.1.0 build:desktop
+> tsc -p tsconfig.desktop.json && tsc -p tsconfig.preload.json
+
+
+> workspace-espacial@0.1.0 build:desktop
+> tsc -p tsconfig.desktop.json && tsc -p tsconfig.preload.json
+
+
+> workspace-espacial@0.1.0 test:terminal
+> electron dist/desktop/tests/terminal-desktop.cjs
+
+Downloading Electron binary...
+
+Terminal: cuatro PTY, prompt, aislamiento, resize, ANSI, carga, ciclo de vida e interfaz real en Electron 45.7.0 (ABI 150).

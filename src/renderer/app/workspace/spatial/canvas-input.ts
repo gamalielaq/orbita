@@ -31,7 +31,7 @@ export function bindCanvasInput(viewport: HTMLElement, background: HTMLElement, 
   viewport.addEventListener('pointerdown', (event) => {
     const optedIn = event.target !== background && space && event.button === 0 && event.target instanceof Element &&
       event.target.closest('[data-canvas-pan-surface]') !== null;
-    if (drag || camera.locked?.() || (event.target !== background && !optedIn) || (event.button !== 0 && event.button !== 1)) return;
+    if (event.defaultPrevented || drag || camera.locked?.() || (event.target !== background && !optedIn) || (event.button !== 0 && event.button !== 1)) return;
     event.preventDefault();
     viewport.focus({ preventScroll: true });
     viewport.setPointerCapture(event.pointerId);

@@ -1,0 +1,10 @@
+{
+    "ProductName":  "Órbita",
+    "ProductVersion":  "0.1.0",
+    "ApplicationSignature":  "NotSigned",
+    "InstallerSignature":  "NotSigned",
+    "OS":  "Microsoft Windows 10 Home Single Language",
+    "OSVersion":  "10.0.19045",
+    "OSArchitecture":  "64 bits",
+    "Elevated":  false
+}

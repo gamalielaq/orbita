@@ -2,6 +2,10 @@
 
 Implementación inicial de [F11.1](../especificaciones/fase-11.1.md). Las trece plantillas de `docs/template/` y `rbita_design_system.md` son referencias oficiales, no inspiración. No se modifican los originales.
 
+## Evolución F12
+
+[Proyectos locales](proyectos-locales.md) sustituye el placeholder por ProjectWorkspace/List/Editor reales del consumidor. El selector del header abre el mismo panel y muestra la selección activa. Se adaptan Floating Project Navigation/Add & Create Project y patrones de panel anclado/default workspace; `workspace_switcher_create` no habilita múltiples workspaces. Formularios dentro del panel, sin modal nuevo ni creación de archivos. Search/confirmación son HTML nativo. La librería sigue genérica, 0.1.0, y Shell coordina sin contener filesystem o reglas de registro. Los apartados siguientes describen la base histórica F11.1/11.2.
+
 ## Límites y composición
 
 ```text
@@ -20,6 +24,12 @@ El shell organiza y emite acciones, no implementa proyectos, Git, agentes o auto
 `SpatialWorkspace` permanece montado al mostrar la bienvenida: se vuelve inerte y transparente, pero conserva tamaño, ventanas y PTY. No se emplea `@if` para sustituirlo. Los únicos métodos nuevos de coordinación son abrir terminal, enfocar/restablecer viewport y consultar nombre/conteo. Los callbacks de disponibilidad anuncian explícitamente funciones futuras sin simular éxito.
 
 La vista aún posee su PTY, como antes de esta fase. Una futura separación de sesiones y vistas deberá tratarse como trabajo funcional independiente, no ocultarse dentro de la migración visual.
+
+## Primer consumidor de Orbita UI
+
+Application Shell incorpora `ContextualPanel` e `IconButton` desde la API pública del paquete compilado `orbita-ui`. El panel Projects inicial de presentación se abre desde el rail, flota, se ancla y se cierra; F12 añade sus operaciones mediante contenido proyectado de `features/projects`. El Shell reserva la columna anclada y mantiene el workspace montado; la librería no conoce cámara ni PTYS. La cabecera se personaliza mediante template y el tema mediante `styles/themes/_orbita-ui.scss`, sin trasladar Warm Graphite o Material Symbols al paquete neutro.
+
+El contenido permanece montado entre modos. No se migran DirectoryPicker, portapapeles o SpatialWindowFrame. Detalle, reglas de incorporación y resultados en [Orbita UI](orbita-ui.md). Las referencias Floating Project Navigation y Pinned Project & Git Worktree guían únicamente este marco visual; su contenido de negocio continúa pendiente.
 
 ## Estilos y fuente de verdad
 

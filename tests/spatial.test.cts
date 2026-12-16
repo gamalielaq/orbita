@@ -2,13 +2,29 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { bindCanvasInput } from '../src/renderer/app/workspace/spatial/canvas-input.js';
 import { clientToScreen, fitCamera, INITIAL_CAMERA, panCamera, screenToWorld, wheelPixels, worldToScreen, zoomAt, ZOOM_LIMITS, type Camera, type ScreenPoint } from '../src/renderer/app/workspace/spatial/camera.js';
-import { openingRect, resizeWindow, type ResizeEdge } from '../src/renderer/app/workspace/windows/window-geometry.js';
+import { openingRect, outsideResizeEdge, resizeWindow, type ResizeEdge } from '../src/renderer/app/workspace/windows/window-geometry.js';
 import { SpatialWindowManager } from '../src/renderer/app/workspace/windows/window-manager.js';
 
 function near(actual: ScreenPoint, expected: ScreenPoint): void {
   assert.ok(Math.abs(actual.x - expected.x) < 1e-8 && Math.abs(actual.y - expected.y) < 1e-8,
     `${JSON.stringify(actual)} ≈ ${JSON.stringify(expected)}`);
 }
+
+test('resize exterior conserva siete píxeles de pantalla en ocho direcciones a cualquier zoom', () => {
+  for (const scale of [0.1, 0.5, 1, 1.25, 4]) {
+    const rect = { x: 100, y: 80, width: 800 * scale, height: 420 * scale };
+    const right = rect.x + rect.width, bottom = rect.y + rect.height;
+    const points: Record<ResizeEdge, ScreenPoint> = {
+      n: { x: rect.x + rect.width / 2, y: rect.y - 6 }, s: { x: rect.x + rect.width / 2, y: bottom + 6 },
+      w: { x: rect.x - 6, y: rect.y + rect.height / 2 }, e: { x: right + 6, y: rect.y + rect.height / 2 },
+      nw: { x: rect.x - 6, y: rect.y - 6 }, ne: { x: right + 6, y: rect.y - 6 },
+      sw: { x: rect.x - 6, y: bottom + 6 }, se: { x: right + 6, y: bottom + 6 },
+    };
+    for (const edge of Object.keys(points) as ResizeEdge[]) assert.equal(outsideResizeEdge(rect, points[edge]), edge);
+    assert.equal(outsideResizeEdge(rect, { x: rect.x + 1, y: rect.y + 1 }), undefined, 'no captura el contenido');
+    assert.equal(outsideResizeEdge(rect, { x: rect.x - 8, y: rect.y }), undefined, 'no invade el fondo más allá del margen');
+  }
+});
 
 test('convierte posiciones negativas y compensa el origen del viewport', () => {
   const world = { x: -480.5, y: 27 };

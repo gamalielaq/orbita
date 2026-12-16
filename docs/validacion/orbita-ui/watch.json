@@ -1,0 +1,6 @@
+{
+  "isolatedOutput": "dist/orbita-ui-validation/watch-output",
+  "initialBuild": true,
+  "sourceChangeRebuilt": true,
+  "sourceRestoredAndRebuilt": true
+}

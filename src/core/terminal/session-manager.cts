@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { IDisposable, IPty } from 'node-pty';
 import { resolveWindowsShell, TerminalFault } from './windows-shell.cjs';
+import { CwdTracker } from './cwd-tracker.cjs';
 import { PowerShellDirectory } from './powershell-directory.cjs';
 import type { CreateTerminal, TerminalData, TerminalErrorEvent, TerminalExit, TerminalExitEvent, TerminalSize, TerminalState } from '../../shared/terminal-api.js';
 
@@ -18,6 +19,7 @@ export interface TerminalSink {
 
 interface Session {
     state: TerminalState;
+    readonly cwdTracker: CwdTracker;
     pty?: IPty;
     directory?: PowerShellDirectory;
     subscriptions: IDisposable[];
@@ -32,6 +34,7 @@ interface Session {
 }
 
 export class TerminalSessionManager {
+    constructor(private readonly cwdChanged: () => void = () => {}) {}
     private readonly sessions = new Map<string, Session>();
     get size(): number { return this.sessions.size; }
 
@@ -48,12 +51,12 @@ export class TerminalSessionManager {
         let pty: IPty;
         try {
             const { spawn }: typeof import('node-pty') = require('node-pty');
-            pty = spawn(shell.executable, directory?.args ?? shell.args, {
+            pty = spawn(shell.executable, directory?.argsFor(shell.cwd) ?? shell.args, {
                 cwd: shell.cwd, cols: state.cols, rows: state.rows,
-                env: { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor' }, name: 'xterm-256color', useConptyDll: true
+                env: { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor', ...(shell.profile === 'cmd' ? { PROMPT: '$E]9;9;$P$E\\' + (process.env.PROMPT ?? '$P$G') } : {}) }, name: 'xterm-256color', useConptyDll: true
             });
         } catch { directory?.dispose(); throw new TerminalFault('PTY_FAILURE', 'No se pudo iniciar la pseudoterminal.'); }
-        const session: Session = { state, pty, directory, pending: '', paused: false, sequence: 0, subscriptions: [] };
+        const session: Session = { state, pty, directory, cwdTracker: new CwdTracker(), pending: '', paused: false, sequence: 0, subscriptions: [] };
         this.sessions.set(state.id, session);
         session.subscriptions.push(pty.onData(data => this.receive(session, data)), pty.onExit(({ exitCode, signal }) => {
             this.finish(session, { exitCode, signal, reason: 'natural' }, false);
@@ -119,6 +122,11 @@ export class TerminalSessionManager {
 
     private receive(session: Session, data: string): void {
         if (!session.pty) return;
+        const cwd = session.cwdTracker.accept(data);
+        if (cwd && cwd !== session.state.cwd) {
+            session.state = { ...session.state, cwd };
+            this.cwdChanged();
+        }
         if (session.pending.length + data.length > MAX_PENDING) {
             session.overflow = true;
             this.finish(session, { exitCode: null, reason: 'overflow' }, true);

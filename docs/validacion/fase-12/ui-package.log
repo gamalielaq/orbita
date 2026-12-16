@@ -1,0 +1,57 @@
+
+> workspace-espacial@0.1.0 test:ui:package
+> npm run pack:ui && node scripts/verify-ui-package.cjs
+
+
+> workspace-espacial@0.1.0 pack:ui
+> npm run build:ui && npm pack ./dist/orbita-ui --pack-destination ./dist
+
+
+> workspace-espacial@0.1.0 build:ui
+> ng build orbita-ui --configuration production
+
+❯ Building...
+✔ Building...
+Compiling orbita-ui...
+Library bundle generation complete. [7.338 seconds] - 2026-12-16T21:09:42.633Z
+Output location: D:/DESK/dist/orbita-ui
+
+npm notice
+npm notice package: orbita-ui@0.1.0
+npm notice Tarball Contents
+npm notice 1.1kB CHANGELOG.md
+npm notice 7.0kB README.md
+npm notice 5.6kB docs/contextual-panel.md
+npm notice 1.9kB docs/icon-button.md
+npm notice 4.6kB docs/tokens.md
+npm notice 28.0kB fesm2022/orbita-ui.mjs
+npm notice 24.1kB fesm2022/orbita-ui.mjs.map
+npm notice 767B package.json
+npm notice 1.4kB styles/neutral.css
+npm notice 4.7kB types/orbita-ui.d.ts
+npm notice Tarball Details
+npm notice name: orbita-ui
+npm notice version: 0.1.0
+npm notice filename: orbita-ui-0.1.0.tgz
+npm notice package size: 21.6 kB
+npm notice unpacked size: 79.1 kB
+npm notice shasum: 6a963733b021680d8baf227f3246c9a7acf3d5c3
+npm notice integrity: sha512-Xd6brogB3k9uq[...]C4RFbRc8mchRw==
+npm notice total files: 10
+npm notice
+orbita-ui-0.1.0.tgz
+
+up to date in 1s
+❯ Building...
+✔ Building...
+Initial chunk files | Names         |  Raw size | Estimated transfer size
+main.js             | main          | 147.56 kB |                43.40 kB
+styles.css          | styles        |   1.06 kB |               338 bytes
+
+                    | Initial total | 148.62 kB |                43.74 kB
+
+Application bundle generation complete. [7.176 seconds] - 2026-12-16T21:09:58.136Z
+
+Output location: D:\DESK\dist\orbita-ui-consumer
+
+PASS local npm pack consumer and package boundaries.

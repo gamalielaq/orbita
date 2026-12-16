@@ -1,11 +1,28 @@
 <span class="sr-only" role="status">{{ status() }}</span>
-<orbita-shell-header [workspaceName]="workspace()?.workspaceName() ?? 'Principal'" [welcome]="welcome()" [windowCount]="workspace()?.terminalCount() ?? 0" [version]="status()" [persistence]="persistence()"
+<orbita-shell-header [activeProjectName]="activeProjectName()" [projectsEnabled]="projectPanelSupported" (projectsRequested)="toggleProjects()" [workspaceName]="workspace()?.workspaceName() ?? 'Principal'" [welcome]="welcome()" [windowCount]="workspace()?.terminalCount() ?? 0" [version]="status()" [persistence]="persistence()"
   (dismissWelcome)="dismissWelcome()" (showWelcome)="showWelcome()" (pending)="unavailable($event)" />
-<orbita-navigation-rail [welcome]="welcome()" (pending)="unavailable($event)" (resetViewport)="workspace()?.resetViewport()" />
-<div class="shell-content">
+<orbita-navigation-rail [welcome]="welcome()" [projectsOpen]="panelMode() !== 'hidden'" [projectsEnabled]="projectPanelSupported" (projectsRequested)="toggleProjects()" (pending)="unavailable($event)" (resetViewport)="workspace()?.resetViewport()" />
+<div #shellContent class="shell-content" [class.has-docked-panel]="panelMode() === 'docked'" [style.--shell-panel-width.px]="panelWidth() ?? 320">
+  @if (projectPanelSupported) {
+  <div class="shell-panel-slot orbita-ui-theme">
+    <oui-contextual-panel #projectPanel id="orbita-project-panel" label="Projects" [mode]="panelMode()" (modeChange)="changePanelMode($event)" [(width)]="panelWidth" [minWidth]="panelMode() === 'docked' ? panelDockMinWidth() : 200" [maxWidth]="panelMode() === 'docked' ? panelDockMaxWidth() : 640" [boundary]="shellContent" [headerTemplate]="projectHeader">
+      <orbita-projects-workspace (terminalRequested)="openProjectTerminal($event)" />
+    </oui-contextual-panel>
+  </div>
+  <ng-template #projectHeader let-label="label" let-mode="mode" let-close="close" let-toggleDock="toggleDock">
+    <div class="project-panel-header orbita-chrome">
+      <div class="project-panel-heading"><span class="material-symbols-outlined" aria-hidden="true">folder_open</span><h2>{{ label }}</h2></div>
+      <div class="project-panel-actions">
+        <button ouiIconButton label="Add project" [disabled]="!projects.writable() || projects.busy() || !!projects.draft()" (click)="projects.edit(null)"><span class="material-symbols-outlined" aria-hidden="true">add</span></button>
+        <button ouiIconButton [label]="mode === 'docked' ? 'Unpin panel' : 'Pin panel'" [attr.aria-pressed]="mode === 'docked'" (click)="toggleDock()"><span class="material-symbols-outlined" aria-hidden="true">push_pin</span></button>
+        <button ouiIconButton label="Close panel" (click)="close()"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+      </div>
+    </div>
+  </ng-template>
+  }
   <!-- Never destroy this subtree when showing welcome: views currently own their PTY. -->
   <div class="shell-workspace-layer" [class.is-covered]="welcome()" [attr.inert]="welcome() ? '' : null" [attr.aria-hidden]="welcome() ? 'true' : null">
-    <spatial-workspace (unavailable)="unavailable($event)" />
+    <spatial-workspace [projectAssociations]="projectAssociations()" (associationCleared)="projects.forget($event)" (unavailable)="unavailable($event)" />
   </div>
   @if (welcome()) {
     <orbita-welcome (dismissed)="dismissWelcome()" (openTerminal)="dismissWelcome(true)" (pending)="unavailable($event)" />

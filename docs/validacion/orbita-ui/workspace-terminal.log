@@ -1,0 +1,6 @@
+
+> workspace-espacial@0.1.0 test:workspace-terminal
+> electron dist/desktop/tests/workspace-terminal-desktop.cjs
+
+
+Workspace: cuatro PTY reales, foco, salida fuera de vista, resize, cwd, cierres y recarga (DPR 1). Electron agregado (sin shells): base 336 MiB / 0.0 % CPU; cuatro vistas en uso 483 MiB / 10.6 % CPU.

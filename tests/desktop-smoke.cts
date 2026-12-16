@@ -51,11 +51,14 @@ async function run(): Promise<void> {
     process: typeof process,
     ipcRenderer: typeof ipcRenderer,
     capabilities: Object.keys(window.desktop),
+    clipboardCapabilities: Object.keys(window.desktop.clipboard),
+    projectPanelOmitted: document.querySelector('oui-contextual-panel') === null,
     popupBlocked: window.open('about:blank') === null,
   })`);
   assert.deepEqual(surface, {
     require: 'undefined', process: 'undefined', ipcRenderer: 'undefined',
-    capabilities: ['getVersion', 'terminal', 'workspace'], popupBlocked: true,
+    capabilities: ['getVersion', 'clipboard', 'terminal', 'projects', 'workspace'],
+    clipboardCapabilities: ['readText', 'writeText'], projectPanelOmitted: true, popupBlocked: true,
   });
 
   window.show();

@@ -2,6 +2,16 @@
 
 Fundamentos, especificaciones y resultados del MVP 01 de Órbita. La [Fase 08](especificaciones/fase-08.md) documenta las correcciones, mediciones y validaciones pendientes; la [Fase 08.1](especificaciones/fase-08.1.md), la navegación visual de directorios y sus límites de validación.
 
+Fase 12, proyectos locales: [uso/alcance](especificaciones/fase-12.md) · [arquitectura y componentes](arquitectura/proyectos-locales.md) · [validación y límites](validacion/fase-12/README.md).
+
+Orbita UI: [arquitectura y procedimiento de incorporación](arquitectura/orbita-ui.md) · [librería y catálogo](../projects/orbita-ui/README.md) · [validación](validacion/orbita-ui/README.md).
+
+Instalación local Windows v0.1.0: [Fase 09 y comandos](especificaciones/fase-09.md) · [artefactos, pruebas y limitaciones](validacion/release-0.1.0/README.md).
+
+Ajustes previos al empaquetado: [informe de terminales y limitaciones](especificaciones/ajustes-terminales-finales.md) · [capturas comparativas](validacion/terminal-usability/README.md).
+
+Portapapeles de terminal: [incidencia, corrección y pruebas en Windows instalado](especificaciones/portapapeles-terminal.md).
+
 | Sección | Documento |
 | --- | --- |
 | Producto | [Visión y alcance del MVP](producto/mvp-01.md) |

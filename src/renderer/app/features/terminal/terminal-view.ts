@@ -1,4 +1,4 @@
-import { afterNextRender, Component, DestroyRef, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import type { TerminalSize, TerminalState } from '../../../../shared/terminal-api';
@@ -7,21 +7,39 @@ import { TerminalService } from './terminal.service';
 import { DirectoryPicker } from './directory-picker';
 import type { DirectoryListing } from '../../../../shared/directory-api';
 import type { TerminalResult } from '../../../../shared/terminal-api';
+import { bindTerminalClipboard } from './terminal-clipboard';
+
+const TERMINAL_FONT = 'Geist Mono, monospace';
+const TERMINAL_FONT_SIZE = 12;
+const TERMINAL_LINE_HEIGHT = 18;
+
+function calibrateTerminalLineHeight(terminal: Terminal, host: HTMLElement): void {
+    const scale = host.ownerDocument.defaultView?.devicePixelRatio ?? 1;
+    // Re-measure after the local font loads, using xterm's own metrics at a ratio of 1.
+    terminal.options.fontFamily = '"Geist Mono", monospace';
+    const measured = Math.round((terminal.element?.offsetHeight ?? 0) * scale / terminal.rows);
+    terminal.options.lineHeight = measured ? (Math.round(TERMINAL_LINE_HEIGHT * scale) + 0.01) / measured : 1.125;
+}
 
 @Component({
     selector: 'orbita-terminal-view',
     standalone: true,
     imports: [DirectoryPicker],
     template: `<div class="terminal-view-surface">
-      <div class="terminal-emulator" #surface></div>
+      <div class="terminal-emulator" #surface (contextmenu)="openClipboardMenu($event)"></div>
+      <div class="terminal-clipboard-menu" #clipboardMenu popover="auto" role="group" aria-label="Portapapeles de la terminal">
+        <button type="button" [disabled]="!canCopy()" (click)="useClipboard('copy')"><span class="material-symbols-outlined" aria-hidden="true">content_copy</span>Copiar<kbd>Ctrl+Shift+C</kbd></button>
+        <button type="button" [disabled]="session()?.status !== 'running'" (click)="useClipboard('paste')" autofocus><span class="material-symbols-outlined" aria-hidden="true">content_paste</span>Pegar<kbd>Ctrl+V</kbd></button>
+      </div>
+      <p class="terminal-clipboard-notice" role="status" [hidden]="!clipboardNotice()">{{ clipboardNotice() }}</p>
       @if (directoryPrompt(); as prompt) {
         @if (directoryPosition(); as position) {
           <orbita-directory-picker [cwd]="prompt.cwd" [offset]="position.top" [rowHeight]="position.row" [surfaceHeight]="position.height"
-            [list]="listDirectories" [change]="changeDirectory" (closed)="focus()" />
+            [list]="listDirectories" [change]="changeDirectory" [recent]="recentDirectories()" (closed)="focus()" />
         }
       }
     </div>
-    <div><p class="terminal-view-status" role="status" [title]="session()?.cwd ?? cwd() ?? ''">{{ status() }}</p>
+    <div><p class="terminal-view-status" [class.in-header]="windowId() && !failed() && session()?.status !== 'exited'" role="status" [title]="session()?.cwd ?? cwd() ?? ''">{{ status() }}</p>
     @if (failed() && windowId()) {
       <div class="terminal-repair">
         <select class="terminal-profile" aria-label="Shell de esta terminal" [value]="repairProfile()" (change)="changeProfile($event)">
@@ -37,11 +55,17 @@ import type { TerminalResult } from '../../../../shared/terminal-api';
 })
 export class TerminalView {
     readonly windowId = input<string>();
+    readonly projectId = input<string>();
     readonly cwd = input<string>();
     readonly profile = input<SavedTerminal['profile']>('auto');
     readonly configurationChange = output<SavedTerminal>();
     readonly canAutoFocus = input<(id: string) => boolean>();
     private readonly surface = viewChild.required<ElementRef<HTMLElement>>('surface');
+    private readonly clipboardMenu = viewChild.required<ElementRef<HTMLElement>>('clipboardMenu');
+    protected readonly canCopy = signal(false);
+    protected readonly clipboardNotice = signal('');
+    private clipboardActions?: ReturnType<typeof bindTerminalClipboard>;
+    private noticeTimer?: ReturnType<typeof setTimeout>;
     private readonly service = inject(TerminalService);
     protected readonly status = signal('Iniciando terminal…');
     protected readonly session = signal<TerminalState | null>(null);
@@ -51,6 +75,13 @@ export class TerminalView {
     protected readonly repairCwd = signal<string | null>(null);
     private focusTerminal?: () => void;
     private terminalElement?: HTMLElement;
+    protected readonly recentDirectories = signal<readonly string[]>([]);
+    readonly headerState = computed(() => {
+        const shell = this.session()?.profile;
+        const running = this.session()?.status === 'running' && this.status().startsWith('En ejecución');
+        const status = running ? 'En ejecución' : this.failed() ? 'Error' : this.session()?.status === 'exited' ? 'Finalizada' : this.session() ? 'En curso' : 'Iniciando';
+        return { icon: 'terminal', label: shell === 'cmd' ? 'CMD' : shell === 'pwsh' ? 'PowerShell 7' : shell === 'powershell' ? 'PowerShell' : undefined, status, running };
+    });
     protected readonly directoryPrompt = signal<{ cwd: string; epoch: string } | null>(null);
     protected readonly directoryPosition = signal<{ top: number; row: number; height: number } | null>(null);
     private navigate?: (path: string, epoch: string) => Promise<TerminalResult<void>>;
@@ -59,9 +90,11 @@ export class TerminalView {
         const api = this.service.api;
         return id && api ? api.listDirectories(id, path, search) : Promise.resolve(this.navigationUnavailable());
     };
-    protected readonly changeDirectory = (path: string): Promise<TerminalResult<void>> => {
+    protected readonly changeDirectory = async (path: string): Promise<TerminalResult<void>> => {
         const prompt = this.directoryPrompt();
-        return prompt && this.navigate ? this.navigate(path, prompt.epoch) : Promise.resolve(this.navigationUnavailable());
+        const result = prompt && this.navigate ? await this.navigate(path, prompt.epoch) : this.navigationUnavailable();
+        if (result.ok) this.recentDirectories.update(paths => [path, ...paths.filter(entry => entry.toLowerCase() !== path.toLowerCase())].slice(0, 8));
+        return result;
     };
     private navigationUnavailable(): { ok: false; error: { code: 'PROMPT_NOT_READY'; message: string } } {
         return { ok: false, error: { code: 'PROMPT_NOT_READY', message: 'Vuelve a un prompt libre de PowerShell.' } };
@@ -76,8 +109,33 @@ export class TerminalView {
     protected focusOnChrome(event: PointerEvent): void {
         // xterm handles pointer input inside its own DOM, including selection and mouse reporting.
         if (event.button !== 0 || !(event.target instanceof Node) || this.terminalElement?.contains(event.target) ||
-            (event.target instanceof Element && event.target.closest('.terminal-repair, orbita-directory-picker'))) return;
+            (event.target instanceof Element && event.target.closest('.terminal-repair, .terminal-clipboard-menu, orbita-directory-picker'))) return;
         if (this.focus()) event.preventDefault();
+    }
+
+    protected openClipboardMenu(event: MouseEvent): void {
+        if (!this.clipboardActions || !this.terminalElement?.contains(event.target as Node)) return;
+        event.preventDefault();
+        this.focus();
+        const menu = this.clipboardMenu().nativeElement;
+        menu.showPopover();
+        const bounds = menu.getBoundingClientRect();
+        const anchor = event.detail === 0 && event.clientX === 0 && event.clientY === 0
+            ? this.surface().nativeElement.getBoundingClientRect() : { left: event.clientX, top: event.clientY };
+        menu.style.left = `${Math.max(8, Math.min(anchor.left, innerWidth - bounds.width - 8))}px`;
+        menu.style.top = `${Math.max(8, Math.min(anchor.top, innerHeight - bounds.height - 8))}px`;
+    }
+
+    protected useClipboard(action: 'copy' | 'paste'): void {
+        this.clipboardMenu().nativeElement.hidePopover();
+        this.focus();
+        void this.clipboardActions?.[action]();
+    }
+
+    private showClipboardNotice(message: string): void {
+        clearTimeout(this.noticeTimer);
+        this.clipboardNotice.set(message);
+        if (message) this.noticeTimer = setTimeout(() => this.clipboardNotice.set(''), 5000);
     }
 
     protected changeProfile(event: Event): void {
@@ -99,16 +157,20 @@ export class TerminalView {
         const destroy = inject(DestroyRef);
         afterNextRender(() => {
             const api = this.service.api;
-            if (!api) { this.status.set('El puente de terminal no está disponible.'); return; }
+            const clipboard = window.desktop?.clipboard;
+            if (!api || !clipboard) { this.status.set('El puente de terminal no está disponible.'); return; }
             const host = this.surface().nativeElement;
             const initialFocus = host.ownerDocument.activeElement;
             const windowId = this.windowId();
             const frame = windowId ? host.closest('spatial-window-frame') : null;
             const readTheme = () => {
                 const styles = getComputedStyle(host);
-                return { background: styles.getPropertyValue('--orbita-surface-container-low').trim(), foreground: styles.getPropertyValue('--orbita-on-surface').trim() };
+                const background = styles.getPropertyValue('--orbita-surface-container-low').trim();
+                return { background, foreground: styles.getPropertyValue('--orbita-on-surface').trim(),
+                    cursor: styles.getPropertyValue('--orbita-accent').trim(), cursorAccent: background };
             };
-            const terminal = new Terminal({ scrollback: 2000, fontFamily: 'Geist Mono, monospace', fontSize: 12, lineHeight: 1.5, theme: readTheme() });
+            const terminal = new Terminal({ scrollback: 2000, fontFamily: TERMINAL_FONT, fontSize: TERMINAL_FONT_SIZE,
+                fontWeight: 400, letterSpacing: 0, lineHeight: 1, cursorStyle: 'block', theme: readTheme() });
             const themeObserver = new MutationObserver(() => { terminal.options.theme = readTheme(); });
             themeObserver.observe(host.ownerDocument.documentElement, { attributes: true, attributeFilter: ['class'] });
             const fit = new FitAddon();
@@ -152,6 +214,7 @@ export class TerminalView {
                     const bytes = Uint8Array.from(atob(match[2]), char => char.charCodeAt(0));
                     const cwd = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
                     if (!/^[A-Za-z]:\\[^\u0000-\u001f]*$/.test(cwd)) { clearPrompt(); return true; }
+                    this.clipboardActions?.resetApplication();
                     promptMarker?.dispose();
                     const buffer = terminal.buffer.active;
                     const cursor = buffer.baseY + buffer.cursorY;
@@ -221,34 +284,23 @@ export class TerminalView {
                 } catch { error(); }
                 finally { writing = false; }
             };
-            const input = terminal.onData(data => {
+            const acceptInput = (data: string) => {
                 if (inputState === 'closed') return;
                 if (/[\r\n]/.test(data)) clearPrompt();
                 if (pendingInput.length + data.length > 64 * 1024) { this.status.set('Entrada demasiado grande; divide el texto antes de pegar.'); return; }
                 pendingInput += data;
                 void write();
-            });
-            terminal.attachCustomKeyEventHandler(event => {
-                if (event.type !== 'keydown' || !event.ctrlKey || event.altKey || event.metaKey) return true;
-                const key = event.key.toLowerCase();
-                if (key === 'c' && (event.shiftKey || terminal.hasSelection())) {
-                    event.preventDefault();
-                    if (terminal.hasSelection()) {
-                        const clipboard = navigator.clipboard;
-                        if (clipboard) void clipboard.writeText(terminal.getSelection()).catch(error);
-                        else error();
+            };
+            const selection = terminal.onSelectionChange(() => this.canCopy.set(terminal.hasSelection()));
+            this.clipboardActions = bindTerminalClipboard(terminal, host, clipboard,
+                () => !disposed && inputState === 'ready', message => this.showClipboardNotice(message), async text => {
+                    const prompt = this.directoryPrompt();
+                    if (!integration || !prompt || !id || pendingInput || writing) {
+                        return 'El programa activo no permite pegar saltos de línea o tabulaciones de forma segura.';
                     }
-                    return false;
-                }
-                if (key === 'v' && event.shiftKey) {
-                    event.preventDefault();
-                    const clipboard = navigator.clipboard;
-                    if (clipboard) void clipboard.readText().then(text => { if (!disposed) terminal.paste(text); }).catch(error);
-                    else error();
-                    return false;
-                }
-                return true;
-            });
+                    const result = await api.insertPowerShellPaste(id, text, prompt.epoch);
+                    return result.ok ? undefined : result.error.message;
+                }, acceptInput);
 
             const start = async () => {
                 const profile = this.profile();
@@ -258,8 +310,9 @@ export class TerminalView {
                 await host.ownerDocument.fonts.load('400 12px "Geist Mono"');
                 await host.ownerDocument.fonts.ready;
                 if (disposed) return;
+                calibrateTerminalLineHeight(terminal, host);
                 size = fitSize();
-                const result = await api.createSession({ ...size, cwd: this.cwd(), profile: profile === 'auto' ? undefined : profile, directoryNavigation: !!windowId });
+                const result = await api.createSession({ ...size, cwd: this.projectId() ? undefined : this.cwd(), projectId: this.projectId(), profile: profile === 'auto' ? undefined : profile, directoryNavigation: !!windowId, windowId });
                 if (!result.ok) { closeInput(); if (!disposed) { this.status.set(result.error.message); this.failed.set(true); } return; }
                 const key = result.value.id;
                 if (disposed) { await api.closeSession(key); return; }
@@ -306,6 +359,10 @@ export class TerminalView {
                 closeInput();
                 this.focusTerminal = undefined;
                 this.terminalElement = undefined;
+                clearTimeout(this.noticeTimer);
+                selection.dispose();
+                this.clipboardActions?.dispose();
+                this.clipboardActions = undefined;
                 this.navigate = undefined;
                 clearPrompt();
                 if (positionFrame) cancelAnimationFrame(positionFrame);
@@ -314,7 +371,7 @@ export class TerminalView {
                 observer.disconnect();
                 themeObserver.disconnect();
                 if (resizeFrame) cancelAnimationFrame(resizeFrame);
-                input.dispose(); stop?.(); terminal.dispose();
+                stop?.(); terminal.dispose();
                 if (id) void api.closeSession(id).catch(() => { });
             });
             void start().catch(() => {

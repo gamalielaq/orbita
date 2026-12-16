@@ -1,0 +1,22 @@
+:host {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  inline-size: var(--oui-control-size, 32px);
+  block-size: var(--oui-control-size, 32px);
+  padding: 0;
+  border: var(--oui-control-border-width, 0px) solid var(--oui-border, #d1d5db);
+  border-radius: var(--oui-control-radius, 4px);
+  background: var(--oui-control-background, transparent);
+  color: var(--oui-control-color, var(--oui-text-muted, #4b5563));
+  font-family: var(--oui-font-family, inherit);
+  font-size: var(--oui-icon-size, 16px);
+  line-height: 1;
+  cursor: pointer;
+}
+:host(:hover:not(:disabled)) { background: var(--oui-control-hover, #f3f4f6); color: var(--oui-text, #111827); }
+:host(:focus-visible) { outline: var(--oui-focus-width, 2px) solid var(--oui-focus, #2563eb); outline-offset: 2px; }
+:host(:disabled) { opacity: var(--oui-disabled-opacity, .45); cursor: default; }
+:host([aria-pressed='true']) { color: var(--oui-control-active-color, var(--oui-focus, #2563eb)); }

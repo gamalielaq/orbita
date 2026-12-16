@@ -1,0 +1,37 @@
+// Application-owned Stitch adaptation: no project styles enter Orbita UI.
+.projects-workspace {
+  color: var(--orbita-on-surface);
+  font: 12px/18px 'Geist', sans-serif;
+  min-width: 0;
+  input { min-width: 0; color: inherit; border: 1px solid var(--orbita-outline-variant); border-radius: 4px; background: var(--orbita-surface-container-low); padding: 7px 8px; font: inherit; }
+  button { font: inherit; border-radius: 4px; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button:focus-visible, input:focus-visible { outline: 1px solid var(--orbita-accent); outline-offset: 2px; }
+  button:not([ouiIconButton]) { padding: 5px 8px; }
+  .material-symbols-outlined { font-size: 16px; flex-shrink: 0; }
+  .project-primary { background: var(--orbita-accent); color: #0c0f0a; font-weight: 600; }
+}
+.project-search { display: flex; align-items: center; gap: 8px; padding: 3px 8px; border: 1px solid var(--orbita-outline-variant); background: var(--orbita-surface-container-low); border-radius: 4px; color: var(--orbita-on-surface-variant); input { flex: 1; width: 100%; border: 0; background: transparent; padding: 4px 0; } }
+.project-section-heading { display: flex; justify-content: space-between; padding: 16px 8px 8px; color: var(--orbita-on-surface-variant); font-size: 11px; }
+.project-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.project-card { min-width: 0; border: 1px solid transparent; border-radius: 6px; padding: 4px; background: var(--orbita-surface-container-low); }
+.project-card.is-active { border-color: color-mix(in srgb, var(--orbita-accent) 45%, transparent); background: color-mix(in srgb, var(--orbita-accent) 6%, var(--orbita-surface-container-low)); }
+.project-select { display: flex; align-items: flex-start; gap: 8px; width: 100%; text-align: left; }
+.project-summary { display: grid; flex: 1; min-width: 0; strong { overflow-wrap: anywhere; font-size: 13px; font-weight: 500; } }
+.project-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 11px/16px 'Geist Mono', monospace; color: var(--orbita-on-surface-variant); }
+.project-folder, .project-active-mark { color: var(--orbita-accent); }
+.project-active-mark { font-size: 8px; }
+.project-metadata { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 4px 8px; font-size: 11px; color: var(--orbita-on-surface-variant); }
+.project-warning { color: var(--orbita-accent); }
+.project-row-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; padding: 4px; }
+.project-terminal, .project-directory-button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--orbita-outline-variant); }
+.project-terminal { margin-right: auto; }
+.project-clear-active { margin-top: 12px; color: var(--orbita-on-surface-variant); }
+.project-empty { padding: 24px 12px; text-align: center; color: var(--orbita-on-surface-variant); h3 { margin: 8px 0; color: var(--orbita-on-surface); font-weight: 500; } p { margin: 8px 0 16px; } }
+.project-editor-intro { padding: 12px 8px; h3 { font: 500 14px/20px 'Sora', sans-serif; margin: 8px 0; } p { color: var(--orbita-on-surface-variant); } > .material-symbols-outlined { color: var(--orbita-accent); font-size: 24px; } }
+.project-editor fieldset { display: flex; flex-direction: column; gap: 8px; border: 0; margin: 0; padding: 8px; min-width: 0; label { font-size: 11px; color: var(--orbita-on-surface-variant); } input[readonly] { font-family: 'Geist Mono', monospace; font-size: 11px; } }
+.project-form-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; padding-top: 16px; border-top: 1px solid var(--orbita-outline-variant); }
+.project-help, .project-storage-notice { color: var(--orbita-on-surface-variant); font-size: 11px; }
+.project-error, .project-storage-notice { padding: 8px; overflow-wrap: anywhere; border: 1px solid var(--orbita-outline-variant); border-radius: 4px; }
+.project-error { color: var(--orbita-accent); }
+.project-remove-confirmation { margin: 8px; padding: 8px; border: 1px solid var(--orbita-outline-variant); border-radius: 4px; p { margin: 0 0 8px; } button { margin: 2px; border: 1px solid var(--orbita-outline-variant); } }

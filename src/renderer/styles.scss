@@ -1,5 +1,6 @@
 @use 'styles/design-system/fonts';
 @use 'styles/design-system/base';
+@use 'styles/themes/orbita-ui';
 @use 'app/features/welcome/welcome';
 @use 'app/app';
 @use 'app/layout/application-shell/shell';
@@ -7,6 +8,7 @@
 @use 'app/workspace/windows/spatial-window';
 @use '@xterm/xterm/css/xterm.css';
 @use 'app/features/terminal/terminal';
+@use 'app/features/projects/projects';
 
 :root {
   --color-background: var(--orbita-background);

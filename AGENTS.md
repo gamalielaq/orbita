@@ -9,3 +9,22 @@
 - El motor espacial solo conoce geometría y cámara; el gestor de ventanas solo conoce marcos, foco y orden. Pan, zoom y visibilidad no deben recrear ni cerrar una PTY. No guardes comandos, salida, variables de entorno, secretos ni identificadores de procesos en el layout.
 - Prefiere APIs de plataforma y dependencias existentes. Justifica nuevas dependencias y cambios en versiones, build, IPC o persistencia. Mantén el lockfile reproducible cuando exista y actualiza documentación y decisiones al cambiar el comportamiento.
 - Verifica los criterios de la fase activa y registra comandos, entorno, resultados y límites. No declares soporte de una plataforma sin prueba en esa plataforma. Distingue compatibilidad documental de compatibilidad ejecutada.
+
+## Orbita UI — reglas permanentes
+
+1. Antes de crear un componente visual, revisa la API pública, el catálogo y la documentación de `projects/orbita-ui`; reutiliza una solución existente si satisface la necesidad.
+2. Mantén los componentes genéricos independientes de Electron, Node de runtime UI y toda lógica/estado de negocio. Consume la librería mediante `orbita-ui`, sin deep imports a archivos internos.
+3. Configura la identidad visual desde la aplicación consumidora mediante tokens CSS y proyección/templates. Los defaults del paquete deben ser neutros; no introducir fuentes, Tailwind o iconos de marca como requisitos.
+4. No dupliques componentes ni comportamientos existentes. Antes de extraer, separa las dependencias de dominio y valida los consumidores anteriores.
+5. No incorpores componentes especulativos sin una necesidad real. Mantén detalles privados hasta justificar una API reutilizable.
+6. Toda incorporación o modificación de API pública —incluidos tokens, slots, foco y comportamiento— debe actualizar documentación de componente, README/CHANGELOG y pruebas. Documenta defaults y personalización global, por contenedor y por instancia.
+7. Evalúa compatibilidad antes de cambios que afecten a otros consumidores, incluidos peers Angular y empaquetado APF. Construye la librería y valida su consumo desde `npm pack`; no publiques sin aprobación explícita.
+
+Consulta `docs/arquitectura/orbita-ui.md` para el procedimiento de incorporación/reutilización, las fronteras de responsabilidad y el flujo watch. No desmontes contenido proyectado ni vistas de terminal para cambiar únicamente el estado de un panel.
+
+## Proyectos locales — F12
+
+- Consulta `docs/especificaciones/fase-12.md` y `docs/arquitectura/proyectos-locales.md`. Project es un registro estable, no un repositorio ni una sesión. No introducir ramas/worktrees, múltiples workspaces, IA, scaffolding o borrado de carpetas sin nueva aprobación.
+- Registrar, seleccionar, editar, relocalizar y quitar no envía entrada ni altera sesiones existentes. La asociación de marco describe origen; el cwd confirmado pertenece a la terminal. Metadatos/asociaciones no sustituyen las configuraciones que controlan la identidad de las vistas.
+- Mantén `workspace.json` esquema 1 y `projects.json` versionado separado, con recuperación conservadora y sin IDs de PTY/proceso. No sobrescribas corrupción/versiones futuras o cambios externos. Reconciliar asociaciones no autoriza cerrar ni crear PTYS.
+- El renderer solicita altas/relocalizaciones con selección nativa temporal y terminales por ProjectId; Main verifica propósito, propietario, generación y datos. Valida el cwd real al primer prompt, no solo el DTO de creación. Git es detección pasiva de metadatos, sin ejecutar código del proyecto.

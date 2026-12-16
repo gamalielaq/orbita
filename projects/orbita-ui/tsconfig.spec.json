@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.lib.json",
+  "compilerOptions": { "outDir": "../../out-tsc/orbita-ui", "types": ["vitest/globals"] },
+  "angularCompilerOptions": { "compilationMode": "full" },
+  "include": ["src/**/*.ts"],
+  "exclude": []
+}

@@ -14,6 +14,7 @@ export interface WorldInteraction {
 })
 export class WorkspaceViewport {
   readonly worldBounds = input<readonly WorldRect[]>([]);
+  readonly outsideResize = input<(point: ScreenPoint, camera: Camera, start?: PointerEvent) => string | undefined>();
   readonly fitMargin = input(FIT_MARGIN);
   private readonly viewport = viewChild.required<ElementRef<HTMLElement>>('viewport');
   private readonly background = viewChild.required<ElementRef<HTMLElement>>('background');
@@ -41,6 +42,18 @@ export class WorkspaceViewport {
   constructor() {
     const destroy = inject(DestroyRef);
     afterNextRender(() => {
+      const viewport = this.viewport().nativeElement;
+      const background = this.background().nativeElement;
+      const listeners = new AbortController();
+      const outside = (event: PointerEvent, start: boolean) => {
+        if (event.target !== background || this.windowGesture() || viewport.classList.contains('is-panning') ||
+            viewport.classList.contains('is-space-pan') || (start ? event.button !== 0 : !!event.buttons)) return;
+        const { left: x, top: y } = viewport.getBoundingClientRect();
+        return this.outsideResize()?.(clientToScreen({ x: event.clientX, y: event.clientY }, { x, y }), this.visible(), start ? event : undefined);
+      };
+      viewport.addEventListener('pointerdown', event => { outside(event, true); }, { capture: true, signal: listeners.signal });
+      viewport.addEventListener('pointermove', event => { background.style.cursor = outside(event, false) ?? ''; }, { signal: listeners.signal });
+      viewport.addEventListener('pointerleave', () => { background.style.cursor = ''; }, { signal: listeners.signal });
       const unbind = bindCanvasInput(this.viewport().nativeElement, this.background().nativeElement, {
         read: () => this.current,
         write: (camera) => this.update(camera),
@@ -48,6 +61,7 @@ export class WorkspaceViewport {
         limits: ZOOM_LIMITS,
       });
       destroy.onDestroy(() => {
+        listeners.abort();
         unbind();
         if (this.frame !== null) cancelAnimationFrame(this.frame);
       });
