@@ -1,0 +1,76 @@
+{
+  "platform": "win32",
+  "versions": {
+    "node": "24.23.0",
+    "acorn": "8.19.0",
+    "ada": "4.0.0",
+    "amaro": "1.1.11",
+    "ares": "1.34.9",
+    "brotli": "1.2.0",
+    "cldr": "48.0",
+    "icu": "78.2",
+    "llhttp": "9.4.4",
+    "merve": "1.2.2",
+    "modules": "150",
+    "napi": "10",
+    "nbytes": "0.1.4",
+    "ncrypto": "0.0.1",
+    "nghttp2": "1.71.0",
+    "nghttp3": "",
+    "ngtcp2": "",
+    "openssl": "0.0.0",
+    "simdjson": "5.1.1",
+    "simdutf": "7.7.0",
+    "sqlite": "3.54.1",
+    "tz": "2026e",
+    "undici": "7.30.2",
+    "unicode": "17.0",
+    "uv": "1.52.1",
+    "uvwasi": "0.0.23",
+    "v8": "15.6.75.95-electron.18c05e8c3054c304",
+    "zlib": "1.3.2.1-motley",
+    "zstd": "1.6.0",
+    "electron": "45.7.0",
+    "chrome": "156.0.8078.129"
+  },
+  "dpr": "1",
+  "results": {
+    "default_workspace": {
+      "full": {
+        "width": 1440,
+        "height": 900,
+        "changedPixels": 163219,
+        "changedPercent": 12.594058641975309,
+        "meanMaxChannelDelta": 9.525774691358025
+      },
+      "note": "Spatial content is live, not the mock terminals from Stitch."
+    },
+    "first_time_experience": {
+      "full": {
+        "width": 1440,
+        "height": 900,
+        "changedPixels": 2641,
+        "changedPercent": 0.20378086419753086,
+        "meanMaxChannelDelta": 0.22563966049382717
+      },
+      "welcomeBlock": {
+        "width": 640,
+        "height": 380,
+        "changedPixels": 1699,
+        "changedPercent": 0.6986019736842105,
+        "meanMaxChannelDelta": 0.7591652960526316
+      },
+      "unchangedContentPixels": 0
+    }
+  },
+  "sourceHashes": {
+    "default_workspace": "3bec6f8ca8f174e08075a0591342f36f76ebbf839ecdfbd597b280ec3e6fda91",
+    "first_time_experience": "c452d62739bd43d9a3351aa67ed4d92855b23cbab862f230f1a632f37024acd6"
+  },
+  "adaptations": [
+    "viewport instead of 1024px minimum",
+    "native Windows caption controls",
+    "real metadata instead of mock accounts/agents",
+    "local shell instead of zsh"
+  ]
+}

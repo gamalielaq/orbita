@@ -7,6 +7,7 @@
   @if (!worldBounds().length) {
     <p class="canvas-empty">Aún no hay elementos en este espacio.</p>
   }
+  <ng-content select="[workspace-toolbar]" />
   <div class="canvas-controls" role="group" aria-label="Navegación del lienzo">
     <ng-content select="[workspace-action]" />
     <fieldset [disabled]="windowGesture()" class="canvas-camera-actions" aria-label="Cámara">

@@ -46,6 +46,7 @@ async function run() {
     return [chosen, null, join(chosen, 'ya no existe')][picks++] ?? null;
   });
   const contents = window.webContents;
+  contents.setBackgroundThrottling(false);
   terminal.allow(contents, 'workspace');
   const errors: string[] = [];
   contents.on('console-message', event => { if (event.level === 'error') { errors.push(event.message); console.error(event.message); } });
@@ -170,7 +171,7 @@ async function run() {
     await type('06');
     key('Enter');
     const hasLine = async (id: string, expected: string) => (await read(id)).split('\n').some(line => line.trim() === expected);
-    await until(() => hasLine(active, 'tecla06'), 'escritura, Espacio, Backspace, flechas y Enter en xterm');
+    await until(() => hasLine(active, 'tecla06'), 'escritura, Espacio, Backspace, flechas y Enter en xterm').catch(async error => { console.error(await read(active)); throw error; });
     key('Up'); key('Down'); key('Up'); key('Enter');
     await until(async () => (await read(active)).split('\n').filter(line => line.trim() === 'tecla06').length >= 2, 'flechas de historial');
     await type('get-locatio'); key('Tab');

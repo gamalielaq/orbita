@@ -104,7 +104,13 @@ export class TerminalView {
             const initialFocus = host.ownerDocument.activeElement;
             const windowId = this.windowId();
             const frame = windowId ? host.closest('spatial-window-frame') : null;
-            const terminal = new Terminal({ scrollback: 2000, fontSize: 13, theme: { background: '#101216', foreground: '#edf0f5' } });
+            const readTheme = () => {
+                const styles = getComputedStyle(host);
+                return { background: styles.getPropertyValue('--orbita-surface-container-low').trim(), foreground: styles.getPropertyValue('--orbita-on-surface').trim() };
+            };
+            const terminal = new Terminal({ scrollback: 2000, fontFamily: 'Geist Mono, monospace', fontSize: 12, lineHeight: 1.5, theme: readTheme() });
+            const themeObserver = new MutationObserver(() => { terminal.options.theme = readTheme(); });
+            themeObserver.observe(host.ownerDocument.documentElement, { attributes: true, attributeFilter: ['class'] });
             const fit = new FitAddon();
             let id: string | undefined;
             let stop: (() => void) | undefined;
@@ -122,6 +128,7 @@ export class TerminalView {
             terminal.open(host);
             let integration = false;
             let promptMarker: ReturnType<Terminal['registerMarker']> | undefined;
+            let promptLine = -1;
             let positionFrame = 0;
             const positionPrompt = () => {
                 if (!this.directoryPrompt() || positionFrame || disposed) return;
@@ -129,14 +136,14 @@ export class TerminalView {
                     positionFrame = 0;
                     const buffer = terminal.buffer.active;
                     const row = (terminal.element?.offsetHeight ?? 0) / terminal.rows;
-                    const line = (promptMarker?.line ?? -1) - buffer.viewportY;
+                    const line = (promptMarker && !promptMarker.isDisposed ? promptMarker.line : promptLine) - buffer.viewportY;
                     const height = host.clientHeight;
-                    const next = buffer.type === 'normal' && !promptMarker?.isDisposed && line >= 0 && line < terminal.rows && row > 0 && height > 0
+                    const next = buffer.type === 'normal' && line >= 0 && line < terminal.rows && row > 0 && height > 0
                         ? { top: line * row, row, height } : null;
                     this.directoryPosition.update(previous => previous?.top === next?.top && previous?.row === next?.row && previous?.height === next?.height ? previous : next);
                 });
             };
-            const clearPrompt = () => { promptMarker?.dispose(); promptMarker = undefined; this.directoryPrompt.set(null); this.directoryPosition.set(null); };
+            const clearPrompt = () => { promptMarker?.dispose(); promptMarker = undefined; promptLine = -1; this.directoryPrompt.set(null); this.directoryPosition.set(null); };
             const promptHandler = terminal.parser.registerOscHandler(9781, payload => {
                 if (!integration) return false;
                 const match = /^([0-9a-f]{32});([A-Za-z0-9+/=]{1,16384})$/.exec(payload);
@@ -146,13 +153,16 @@ export class TerminalView {
                     const cwd = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
                     if (!/^[A-Za-z]:\\[^\u0000-\u001f]*$/.test(cwd)) { clearPrompt(); return true; }
                     promptMarker?.dispose();
-                    promptMarker = terminal.registerMarker(-1);
+                    const buffer = terminal.buffer.active;
+                    const cursor = buffer.baseY + buffer.cursorY;
+                    promptLine = Math.max(0, cursor - 1);
+                    promptMarker = terminal.registerMarker(promptLine - cursor);
                     this.directoryPrompt.set({ cwd, epoch: match[1] });
                     positionPrompt();
                 } catch { clearPrompt(); }
                 return true;
             });
-            const promptListeners = [terminal.onScroll(positionPrompt), terminal.onResize(positionPrompt), terminal.buffer.onBufferChange(positionPrompt)];
+            const promptListeners = [terminal.onWriteParsed(positionPrompt), terminal.onScroll(positionPrompt), terminal.onResize(positionPrompt), terminal.buffer.onBufferChange(positionPrompt)];
             this.navigate = (path, epoch) => id && inputState === 'ready' && !pendingInput && !writing
                 ? api.changeDirectory(id, path, epoch) : Promise.resolve(this.navigationUnavailable());
             this.terminalElement = terminal.element;
@@ -244,6 +254,10 @@ export class TerminalView {
                 const profile = this.profile();
                 this.repairProfile.set(profile);
                 this.repairCwd.set(this.cwd() ?? null);
+                // Use the packaged font's final metrics for the initial PTY grid.
+                await host.ownerDocument.fonts.load('400 12px "Geist Mono"');
+                await host.ownerDocument.fonts.ready;
+                if (disposed) return;
                 size = fitSize();
                 const result = await api.createSession({ ...size, cwd: this.cwd(), profile: profile === 'auto' ? undefined : profile, directoryNavigation: !!windowId });
                 if (!result.ok) { closeInput(); if (!disposed) { this.status.set(result.error.message); this.failed.set(true); } return; }
@@ -298,6 +312,7 @@ export class TerminalView {
                 promptHandler.dispose();
                 for (const listener of promptListeners) listener.dispose();
                 observer.disconnect();
+                themeObserver.disconnect();
                 if (resizeFrame) cancelAnimationFrame(resizeFrame);
                 input.dispose(); stop?.(); terminal.dispose();
                 if (id) void api.closeSession(id).catch(() => { });

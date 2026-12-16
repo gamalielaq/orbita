@@ -1,4 +1,7 @@
 import { app, type BrowserWindow } from 'electron';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { WORKSPACE_FILENAME } from '../core/persistence/workspace-store.cjs';
 import { createWindow, loadUi, registerDesktopIpc, registerUiProtocol } from './window.cjs';
 import { registerTerminalIpc } from './terminal-ipc.cjs';
 import { registerWorkspaceIpc } from './workspace-ipc.cjs';
@@ -11,7 +14,9 @@ function openWindow(terminal: ReturnType<typeof registerTerminalIpc>, workspace:
     const window = createWindow();
     mainWindow = window;
     window.on('closed', () => { mainWindow = null; });
-    const mode = terminalLab ? 'lab' : 'workspace';
+    const layoutPath = join(app.getPath('userData'), WORKSPACE_FILENAME);
+    const firstStart = !existsSync(layoutPath) && !existsSync(`${layoutPath}.bak`);
+    const mode = terminalLab ? 'lab' : process.argv.includes('--welcome') || (firstStart && !process.argv.includes('--workspace')) ? 'welcome' : 'workspace';
     terminal.allow(window.webContents, mode);
     if (!terminalLab) workspace.protectClose(window);
     void loadUi(window, mode).catch((error: unknown) => {

@@ -15,6 +15,7 @@
             "index": "src/renderer/index.html",
             "tsConfig": "tsconfig.renderer.json",
             "styles": ["src/renderer/styles.scss"],
+            "assets": [{ "glob": "**/*", "input": "src/renderer/assets", "output": "assets" }],
             "outputPath": "dist/renderer",
             "outputHashing": "all",
             "optimization": {

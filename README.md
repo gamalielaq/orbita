@@ -14,6 +14,8 @@ npm.cmd start
 
 Pulsa **+ Terminal** para abrir una shell real. Usa **Directorio…** para elegir dónde abrir las terminales siguientes; por defecto se usa tu directorio personal. Arrastra el título para mover la ventana o sus bordes para redimensionarla. Arrastra el fondo para desplazarte, haz zoom con la rueda sobre el fondo y pulsa **Encuadrar** para recuperar todas las ventanas. Dentro de una terminal, la rueda desplaza su historial. Electron puede descargar su binario en la primera ejecución.
 
+En PowerShell compatible, los segmentos de ruta sobre el prompt abren un selector de carpetas y unidades con filtro. Explorar no cambia el directorio: pulsa **Ir a esta carpeta** para confirmarlo. Escape cierra el selector. La navegación requiere un prompt vacío confirmado por el shell y no envía comandos a procesos activos. Consulta el [estado y límites de Fase 08.1](docs/especificaciones/fase-08.1.md).
+
 ## Verificar
 
 ```powershell
@@ -23,6 +25,7 @@ npm.cmd run test:desktop
 npm.cmd run test:terminal
 npm.cmd run test:terminal:portable
 npm.cmd run test:workspace-terminal
+npm.cmd run test:directories
 npm.cmd run test:persistence
 npm.cmd run test:persistence:desktop
 npm.cmd run test:benchmark

@@ -2,7 +2,7 @@
 
 Las fases se consideran aceptadas con evidencia del criterio indicado. Registrar versión, plataforma, comprobaciones ejecutadas y pendientes. Consultar los [requisitos del MVP](requisitos-mvp.md) para el detalle de pruebas.
 
-**Estado:** fases 00–[07](fase-07.md), incluida [04.1](fase-04.1.md), implementadas. [Fase 08](fase-08.md) con correcciones verificadas y validación prolongada pendiente. La Fase 09 no se ha iniciado.
+**Estado:** fases 00–[07](fase-07.md), incluida [04.1](fase-04.1.md), implementadas. [Fase 08](fase-08.md) con correcciones verificadas y validación prolongada pendiente. [Fase 08.1](fase-08.1.md) implementada con validación automatizada ampliada; aceptación manual y seguimiento de intermitencias del arranque pendientes. La Fase 09 no se ha iniciado.
 
 | Fase | Entregable y criterio de aceptación |
 | --- | --- |
@@ -16,6 +16,7 @@ Las fases se consideran aceptadas con evidencia del criterio indicado. Registrar
 | 06 · Integración con el workspace | Cuatro ventanas xterm.js independientes. Verificar RF-04 y RF-05, foco, cancelación de suscripciones y ajuste de cuadrícula solo al redimensionar, incluido un escenario con DPI escalado. |
 | 07 · Persistencia | RF-06 y RNF-04: primer arranque, guardado/restauración, respaldo, corrupción, versiones incompatibles y fallo de escritura. Restaurar marcos y abrir PTY nuevas con la configuración guardada, sin repetir comandos. |
 | 08 · Estabilidad, seguridad y rendimiento | Evidencia de RNF-01 a RNF-06 donde aplique a la app: aislamiento, CSP, IPC negativo, carga, ciclos de cierre, límites de memoria por colas y gestión de foco. Documentar equipo, mediciones y casos pendientes; una regresión crítica impide cerrar la fase. |
+| 08.1 · Navegación visual de directorios | Breadcrumbs sobre el prompt real, selector contextual, sincronización con PowerShell y cambio seguro solo desde un prompt vacío confirmado por el shell. Verificar rutas especiales, independencia, errores, foco y gestos espaciales en Electron; registrar límites e intermitencias sin declarar cierre antes de su aceptación. |
 | 09 · Instalador | RF-07: generar `Setup.exe`, registrar firma o estado de firma y ejecutar prueba en Windows x64 limpio: instalar como usuario estándar, arrancar, usar cuatro PTY, verificar layout al reabrir y desinstalar. |
 
 ## Propuesta para ejecutar la Fase 01, tras aprobación

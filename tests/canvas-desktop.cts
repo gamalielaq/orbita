@@ -65,6 +65,7 @@ export async function verifyCanvas(contents: WebContents): Promise<void> {
       modifiers: type === 'mouseMove' ? [button === 'left' ? 'leftbuttondown' : 'middlebuttondown'] : [] });
   const waitForCapture = async () => {
     for (let attempt = 0; attempt < 24; attempt++) if ((await snapshot()).panning) return;
+    console.error(await contents.executeJavaScript(`({point:[${x},${y}],hit:document.elementFromPoint(${x},${y})?.className,focus:document.activeElement?.className})`));
     assert.fail('El fondo no capturó el puntero.');
   };
   send('mouseDown', 'left');

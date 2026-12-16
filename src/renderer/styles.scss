@@ -1,3 +1,6 @@
+@use 'styles/design-system/fonts';
+@use 'styles/design-system/base';
+@use 'app/features/welcome/welcome';
 @use 'app/app';
 @use 'app/layout/application-shell/shell';
 @use 'app/workspace/viewport/workspace-viewport';
@@ -6,33 +9,31 @@
 @use 'app/features/terminal/terminal';
 
 :root {
-  color-scheme: dark;
-  --color-background: #101216;
-  --color-surface: #171a20;
-  --color-surface-raised: #1e222a;
-  --color-border: #303640;
-  --color-text: #edf0f5;
-  --color-text-muted: #a6afbf;
-  --color-accent: #a9b5ff;
-  --color-accent-surface: #282f4a;
-  --color-focus: #b5bfff;
-  --color-grid: var(--color-border);
+  --color-background: var(--orbita-background);
+  --color-surface: var(--orbita-surface-container-low);
+  --color-surface-raised: var(--orbita-surface-container);
+  --color-border: var(--orbita-outline-variant);
+  --color-text: var(--orbita-on-surface);
+  --color-text-muted: var(--orbita-on-surface-variant);
+  --color-accent: var(--orbita-accent);
+  --color-accent-surface: var(--orbita-surface-container-high);
+  --color-focus: var(--orbita-accent);
+  --color-grid: rgba(142, 145, 147, 0.14);
 
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
   --space-6: 24px;
-  --radius: 8px;
-  --title-height: 40px;
-  --tabs-height: 38px;
-  --activity-width: 56px;
+  --radius: var(--orbita-radius-md);
+  --title-height: var(--orbita-space-topbar);
+  --activity-width: var(--orbita-space-rail);
   --status-height: 28px;
   --icon-size: 16px;
   --tile-size: 32px;
   --grid-step: 24px;
-  --font-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: ui-monospace, Consolas, monospace;
+  --font-sans: 'Geist', sans-serif;
+  --font-mono: 'Geist Mono', monospace;
   --font-small: 0.75rem;
   --font-label: 0.8125rem;
   --font-heading: 1.375rem;
@@ -53,3 +54,7 @@ body {
   color: var(--color-text);
   font: var(--font-label)/1.5 var(--font-sans);
 }
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;

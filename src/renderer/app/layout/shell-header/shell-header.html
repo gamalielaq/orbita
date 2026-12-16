@@ -1,0 +1,65 @@
+<header class="shell-title h-topbar shrink-0 flex items-center justify-between px-md border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest z-30">
+      <div class="flex items-center gap-md">
+        <!-- Native Desktop Window Controls -->
+        <div class="shell-brand-spacer" aria-hidden="true"></div>
+
+        <!-- Órbita Identity -->
+        <button type="button" class="flex items-center gap-sm" aria-label="Show welcome" title="Show welcome" (click)="showWelcome.emit()">
+          <svg class="w-4 h-4 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <circle cx="12" cy="12" r="3.5"></circle>
+            <ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(-24 12 12)"></ellipse>
+          </svg>
+          <span class="font-headline text-title-sm text-light-on-surface dark:text-dark-on-surface tracking-tight">Órbita</span>
+        </button>
+
+        <span class="text-light-outline-variant dark:text-dark-outline-variant">/</span>
+
+        @if (welcome()) {
+<span class="font-label text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant">New Workspace</span>
+} @else {
+<!-- Workspace Selector -->
+        <button type="button" (click)="pending.emit('Multiple workspaces')" aria-disabled="true" title="Not available yet" class="inline-flex items-center gap-xs px-sm py-xs rounded hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change">
+          <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">{{ workspaceName() }}</span>
+          <span class="material-symbols-outlined text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">unfold_more</span>
+        </button>
+
+        <div class="h-3.5 w-px bg-light-outline-variant dark:bg-dark-outline-variant"></div>
+
+        <!-- Quick Project Switcher -->
+        <button type="button" (click)="pending.emit('Projects')" aria-disabled="true" title="Not available yet" class="inline-flex items-center gap-xs px-sm py-xs rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change">
+          <span class="w-1.5 h-1.5 rounded-full bg-accent" aria-hidden="true"></span>
+          <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">Local directory</span>
+          <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">local</span>
+          <span class="material-symbols-outlined text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">expand_more</span>
+        </button>
+      }
+      </div>
+
+     
+@if (welcome()) {
+<div class="flex items-center gap-md"><button type="button" (click)="dismissWelcome.emit()" class="px-sm py-xs rounded hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Skip setup</button></div>
+} @else {
+<!-- Global Search / Command Palette -->
+      <div class="shell-search flex items-center">
+        <button type="button" (click)="pending.emit('Command palette')" aria-disabled="true" title="Not available yet" class="w-72 flex items-center justify-between px-md py-xs rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+          <span class="inline-flex items-center gap-sm">
+            <span class="material-symbols-outlined text-body-sm">search</span>
+            <span class="font-body text-body-sm">Search workspaces, files, commands…</span>
+          </span>
+          <kbd class="font-mono text-mono-sm">⌘K</kbd>
+        </button>
+      </div>
+
+      <!-- Discreet Status + Focus + Avatar -->
+      <div class="flex items-center gap-md">
+        <orbita-shell-status [version]="version()" [message]="persistence()" [count]="windowCount()" />
+        <button type="button" (click)="pending.emit('Focus mode')" aria-disabled="true" title="Not available yet" class="inline-flex items-center gap-xs px-sm py-xs rounded hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <span class="material-symbols-outlined text-body-md">fullscreen</span>
+          <kbd class="font-mono text-mono-sm">⌘\</kbd>
+        </button>
+        <button type="button" (click)="pending.emit('User profile')" aria-disabled="true" title="Not available yet" aria-label="User profile" class="w-6 h-6 rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
+          O
+        </button>
+      </div>
+}
+    </header>

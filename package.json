@@ -13,6 +13,9 @@
     "build:desktop": "tsc -p tsconfig.desktop.json && tsc -p tsconfig.preload.json",
     "start": "electron .",
     "start:terminal": "electron . --terminal-lab",
+    "start:welcome": "electron . --welcome",
+    "start:workspace": "electron . --workspace",
+    "test:visual": "electron dist/desktop/tests/visual-desktop.cjs",
     "test:desktop": "electron dist/desktop/tests/desktop-smoke.cjs",
     "test:terminal": "electron dist/desktop/tests/terminal-desktop.cjs",
     "test:workspace-terminal": "electron dist/desktop/tests/workspace-terminal-desktop.cjs",
@@ -40,6 +43,8 @@
     "@angular/compiler-cli": "22.3.3",
     "@types/node": "24.19.5",
     "electron": "45.7.0",
+    "postcss": "8.5.35",
+    "tailwindcss": "3.4.17",
     "typescript": "6.0.3"
   }
 }

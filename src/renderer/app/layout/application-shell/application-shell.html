@@ -1,40 +1,25 @@
-<header class="shell-title">
-  <span class="shell-mark" aria-hidden="true">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-      <path d="M4 5h7v6H4zm9 8h7v6h-7zm1-8h6m0 0v5M4 14v5m0 0h6" />
-    </svg>
-  </span>
-  <span class="shell-name">Workspace espacial</span>
-</header>
-
-<div class="shell-tabs" role="group" aria-label="Espacios de trabajo">
-  <span class="shell-current-workspace" aria-current="true">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-      <rect x="4" y="4" width="16" height="16" rx="3" />
-      <path d="M4 10h16" />
-    </svg>
-    Principal
-  </span>
-</div>
-
-<aside class="shell-activity" aria-label="Barra de actividad">
-  <div class="shell-activity-current">
-    <span class="shell-activity-icon" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-        <rect x="4" y="4" width="6" height="6" rx="1" />
-        <rect x="14" y="4" width="6" height="6" rx="1" />
-        <rect x="4" y="14" width="6" height="6" rx="1" />
-        <rect x="14" y="14" width="6" height="6" rx="1" />
-      </svg>
-    </span>
-    <span>Espacio</span>
+<span class="sr-only" role="status">{{ status() }}</span>
+<orbita-shell-header [workspaceName]="workspace()?.workspaceName() ?? 'Principal'" [welcome]="welcome()" [windowCount]="workspace()?.terminalCount() ?? 0" [version]="status()" [persistence]="persistence()"
+  (dismissWelcome)="dismissWelcome()" (showWelcome)="showWelcome()" (pending)="unavailable($event)" />
+<orbita-navigation-rail [welcome]="welcome()" (pending)="unavailable($event)" (resetViewport)="workspace()?.resetViewport()" />
+<div class="shell-content">
+  <!-- Never destroy this subtree when showing welcome: views currently own their PTY. -->
+  <div class="shell-workspace-layer" [class.is-covered]="welcome()" [attr.inert]="welcome() ? '' : null" [attr.aria-hidden]="welcome() ? 'true' : null">
+    <spatial-workspace (unavailable)="unavailable($event)" />
   </div>
-</aside>
-
-<spatial-workspace />
-
-<footer class="shell-status" aria-label="Barra de estado">
-  <span class="shell-status-context">Espacio principal</span>
-  <span class="shell-status-version" role="status">{{ status() }}</span>
-  @if (persistence(); as message) { <span class="shell-status-version" aria-live="polite" [title]="message">{{ message }}</span> }
-</footer>
+  @if (welcome()) {
+    <orbita-welcome (dismissed)="dismissWelcome()" (openTerminal)="dismissWelcome(true)" (pending)="unavailable($event)" />
+  } @else {
+    <div class="shell-assistant absolute bottom-lg left-1/2 -translate-x-1/2 z-30 orbita-chrome">
+      <button type="button" aria-disabled="true" title="Not available yet" (click)="unavailable('Órbita Assistant')" class="flex items-center gap-md px-md py-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant shadow-lg hover:border-accent/60 transition-colors duration-state-change">
+        <span class="material-symbols-outlined text-title-md text-accent" aria-hidden="true">auto_awesome</span>
+        <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant pr-xl">Ask Órbita Assistant…</span>
+        <span class="px-xs py-0.5 rounded-sm bg-light-surface-container-high dark:bg-dark-surface-container-high font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Not connected</span>
+        <kbd class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">⌘J</kbd>
+      </button>
+    </div>
+  }
+</div>
+@if (notice()) {
+  <div class="shell-notice orbita-chrome" role="status">{{ notice() }} <button type="button" aria-label="Dismiss notice" (click)="notice.set('')">×</button></div>
+}

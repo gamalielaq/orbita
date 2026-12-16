@@ -63,6 +63,8 @@ export class WorkspaceViewport {
     });
   }
 
+  focus(): void { this.viewport().nativeElement.focus({ preventScroll: true }); }
+  resetViewport(): void { this.resetCamera(); }
   snapshotCamera(): Camera { return this.current; }
 
   restoreCamera(camera: Camera): void {

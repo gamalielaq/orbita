@@ -17,6 +17,10 @@ Base de diseño de Fase 00 y decisiones posteriores. Los estados distinguen el d
 | ADR-011 | Adoptada en F07 | Guardar el layout versionado bajo `userData`, con una copia anterior y reemplazos por renombrado. Restaurar nuevas PTY con la configuración de arranque. | Una copia recuperada de un principal corrupto se abre sin escritura. Main solicita el último estado antes de cerrar y aplica un plazo de cuatro segundos. |
 | ADR-012 | Adoptada en F08 | Negar permisos de Electron por defecto y admitir portapapeles de texto solo en la vista local autorizada. Acotar solicitudes pendientes de PTY y guardado. | Se conserva el puente mínimo. La política y la compatibilidad del binario nativo deben revalidarse al empaquetar. |
 
+## Navegación de directorios — ADR-013
+
+Implementada en [F08.1](../especificaciones/fase-08.1.md), con aceptación manual pendiente. Se conserva la integración PowerShell existente: OSC 9781 para ruta y anclaje visual con APIs públicas de xterm.js; buzón temporal por sesión para cambios literales confirmados en `PowerShell.OnIdle`, con PSReadLine vacío, época de prompt y vencimiento. No se inyectan comandos ni se usa el texto del prompt como autorización. El selector es un overlay dentro de la terminal y no redimensiona la PTY. Sus callbacks tipados permiten futura reutilización sin trasladarlo aún a `shared`. No cambian dependencias, canales IPC, versiones ni persistencia en esta continuación. El cwd visual no reemplaza la configuración inicial guardada. Consulte el documento de fase para compatibilidad, fallos intermitentes observados y pruebas pendientes.
+
 ## Decisiones pendientes
 
 | Fase | Decisión pendiente | Evidencia necesaria |

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Injector, afterNextRender, effect, inject, signal, viewChild, viewChildren } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, effect, inject, output, signal, viewChild, viewChildren } from '@angular/core';
 import type { SavedTerminal, WorkspaceSnapshot } from '../../../shared/workspace-api';
 import { TerminalService } from '../features/terminal/terminal.service';
 import { TerminalView } from '../features/terminal/terminal-view';
@@ -16,7 +16,14 @@ const defaultTerminal: SavedTerminal = { profile: 'auto', cwd: null };
   imports: [WorkspaceViewport, SpatialWindowFrame, TerminalView, DemoWindowContent],
   template: `
     <workspace-viewport [worldBounds]="windows.windows()" [attr.inert]="loading() || closing() ? '' : null">
-      <button #createButton workspace-action type="button" [title]="demo ? 'Nueva ventana' : 'Nueva terminal'" (click)="create()">{{ demo ? '+ Ventana' : '+ Terminal' }}</button>
+      <div workspace-toolbar class="canvas-controls canvas-creation-toolbar orbita-chrome">
+        <button #createButton type="button" [title]="demo ? 'Nueva ventana' : 'Nueva terminal'" (click)="create()"><span class="material-symbols-outlined text-body-sm text-accent" aria-hidden="true">terminal</span><span>{{ demo ? '+ Ventana' : 'Terminal' }}</span></button>
+        @if (!demo) {
+          @for (item of futureTools; track item.icon) {
+            <button type="button" aria-disabled="true" title="Not available yet" (click)="unavailable.emit(item.label)"><span class="material-symbols-outlined text-body-sm" aria-hidden="true">{{ item.icon }}</span><span>{{ item.label }}</span></button>
+          }
+        }
+      </div>
       <button workspace-action type="button" [hidden]="demo" [disabled]="choosing()" [attr.title]="directory() ?? 'Usar el directorio personal por defecto'" (click)="chooseDirectory()">Directorio…</button>
       @if (!demo) {
         <select workspace-action class="terminal-profile" aria-label="Shell de nuevas terminales" [value]="profile()" (change)="setProfile($event)">
@@ -43,6 +50,13 @@ const defaultTerminal: SavedTerminal = { profile: 'auto', cwd: null };
   `,
 })
 export class SpatialWorkspace {
+  readonly unavailable = output<string>();
+  protected readonly futureTools = [{ icon: 'code', label: 'Editor' }, { icon: 'public', label: 'Browser' }, { icon: 'sticky_note_2', label: 'Note' }, { icon: 'smart_toy', label: 'Agent' }];
+  workspaceName(): string { return this.workspace.name; }
+  terminalCount(): number { return this.windows.windows().filter(window => window.kind === 'terminal').length; }
+  openTerminal(): void { this.create(); }
+  focusViewport(): void { this.viewport().focus(); }
+  resetViewport(): void { this.viewport().resetViewport(); }
   protected readonly demo = location.search === '?workspace-demo=1';
   protected readonly windows = new SpatialWindowManager({ width: 200, height: 145 }, this.demo ? { width: 340, height: 250 } : { width: 560, height: 340 });
   protected readonly directory = signal<string | undefined>(undefined);

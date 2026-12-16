@@ -1,0 +1,18 @@
+orbita-welcome {
+  position: absolute; inset: 0; z-index: 3;
+  display: flex; align-items: center; justify-content: center;
+  padding: var(--orbita-space-xl); overflow: auto;
+  background-color: var(--orbita-surface); color: var(--orbita-on-surface);
+  .welcome-card { flex-shrink: 0; max-width: 100%; }
+  // Tailwind's dark border variant otherwise wins over the exported hover utility.
+  button[data-welcome-action]:hover { border-color: var(--orbita-accent); }
+}
+@media (max-width: 680px) {
+  orbita-welcome {
+    align-items: flex-start; padding: var(--orbita-space-lg);
+    .welcome-card > .grid { grid-template-columns: minmax(0, 1fr); }
+    .welcome-card > div:last-child { flex-wrap: wrap; gap: var(--orbita-space-sm); }
+    .welcome-card > div:last-child > div { flex-wrap: wrap; }
+  }
+}
+@media (max-height: 500px) { orbita-welcome { align-items: flex-start; } }

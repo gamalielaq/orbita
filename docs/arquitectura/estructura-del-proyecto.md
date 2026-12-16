@@ -1,6 +1,6 @@
 # Estructura del proyecto — Workspace espacial
 
-Inventario de Órbita al cierre de la [**Fase 07 — Persistencia del workspace**](../especificaciones/fase-07.md). Para las fases planificadas, consulta el [roadmap](../especificaciones/roadmap.md).
+Inventario de Órbita actualizado para la [**Fase 08.1 — Navegación visual de directorios**](../especificaciones/fase-08.1.md), con aceptación pendiente. Para las fases planificadas, consulta el [roadmap](../especificaciones/roadmap.md).
 
 ## Árbol de archivos
 
@@ -19,6 +19,8 @@ D:\DESK\
 ├── src/
 │   ├── core/terminal/
 │   │   ├── session-manager.cts
+│   │   ├── directory-listing.cts
+│   │   ├── powershell-directory.cts
 │   │   └── windows-shell.cts
 │   ├── core/persistence/
 │   │   └── workspace-store.cts
@@ -31,6 +33,7 @@ D:\DESK\
 │   │   └── index.cts
 │   ├── shared/
 │   │   ├── desktop-api.ts
+│   │   ├── directory-api.ts
 │   │   ├── terminal-api.ts
 │   │   └── workspace-api.ts
 │   └── renderer/
@@ -46,6 +49,7 @@ D:\DESK\
 │           │   ├── _terminal.scss
 │           │   ├── terminal-lab.ts
 │           │   ├── terminal-view.ts
+│           │   ├── directory-picker.ts
 │           │   └── terminal.service.ts
 │           ├── layout/
 │           │   └── application-shell/
@@ -74,6 +78,7 @@ D:\DESK\
 │   ├── canvas-desktop.cts
 │   ├── windows-desktop.cts
 │   ├── terminal-desktop.cts
+│   ├── directory-desktop.cts
 │   ├── terminal-portable.cjs
 │   ├── workspace-terminal-desktop.cts
 │   ├── workspace-store.test.cts
@@ -101,14 +106,15 @@ D:\DESK\
         ├── fase-05.md
         ├── fase-06.md
         ├── fase-07.md
-        └── fase-08.md
+        ├── fase-08.md
+        └── fase-08.1.md
 ```
 
 Directorios generados: `.angular/` es la caché del builder, `node_modules/` contiene las dependencias instaladas y `dist/` contiene los artefactos de compilación. La aplicación Angular compilada queda en `dist/renderer/browser/`; Main, Preload y las pruebas de escritorio se compilan bajo `dist/desktop/`. Estos directorios se regeneran a partir de las fuentes y la configuración.
 
 ## Componentes de Angular
 
-Los ocho componentes actuales son **standalone**. Este es el árbol del arranque normal; el modo de laboratorio sustituye `ApplicationShell` por `TerminalLab`, que monta `TerminalView` al pulsar **Abrir terminal**:
+Los nueve componentes actuales son **standalone**. Este es el árbol del arranque normal; el modo de laboratorio sustituye `ApplicationShell` por `TerminalLab`, que monta `TerminalView` al pulsar **Abrir terminal**:
 
 ```text
 App                               <workspace-root>
@@ -119,6 +125,7 @@ App                               <workspace-root>
             └── Capa del mundo
                 └── SpatialWindowFrame × N   <spatial-window-frame>
                 └── TerminalView         <orbita-terminal-view>
+                    └── DirectoryPicker  <orbita-directory-picker> (sobre el prompt)
 ```
 
 | Componente y selector | Archivo | Qué hace |
@@ -133,6 +140,10 @@ App                               <workspace-root>
 | `TerminalView` — `orbita-terminal-view` | [`features/terminal/terminal-view.ts`](../../src/renderer/app/features/terminal/terminal-view.ts) | Aloja xterm.js, conecta una sesión PTY, administra entrada, salida, portapapeles y ajuste de filas y columnas. |
 
 **Comportamiento inicial:** al abrir la aplicación hay un workspace y cero ventanas. **+ Terminal**, en la barra inferior del lienzo, abre una sesión real. Las ventanas de demostración solo se usan en el modo de pruebas. Los controles para cerrar, minimizar y maximizar la ventana de escritorio son los nativos de Electron.
+
+`DirectoryPicker` (`features/terminal/directory-picker.ts`) presenta breadcrumbs y exploración provisional mediante callbacks tipados, sin conocer Electron. `core/terminal/directory-listing.cts` lista solo directorios locales; `powershell-directory.cts` coordina el buzón y la confirmación del shell. Los DTO están en `src/shared/directory-api.ts`. `TerminalView` ancla la vista con OSC y APIs públicas de xterm.js; el IPC conserva autorización por sesión.
+
+`tests/directory-desktop.cts` verifica la navegación real, rutas especiales, sincronización, errores, foco, cámara, gestos y rechazo durante ejecución. Puede ejecutarse con `npm run test:directories`; ver F08.1 para resultados e intermitencias pendientes.
 
 ## Motor espacial y gestor de ventanas
 

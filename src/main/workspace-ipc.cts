@@ -1,7 +1,7 @@
 import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import { WorkspaceStore } from '../core/persistence/workspace-store.cjs';
 import type { WorkspaceLoad, WorkspaceSave } from '../shared/workspace-api.js';
-import { uiOrigin, uiUrls } from './window.cjs';
+import { isWorkspaceUrl, uiOrigin } from './window.cjs';
 
 const denied = { ok: false, message: 'Solicitud de workspace no autorizada.' } as const;
 
@@ -12,7 +12,7 @@ export function registerWorkspaceIpc(directory: string, getWindow: () => Browser
   const authorized = (event: IpcMainInvokeEvent, args: unknown[], count: number): boolean => {
     const window = getWindow();
     return args.length === count && !!window && !window.isDestroyed() && window.webContents === event.sender &&
-      event.senderFrame === event.sender.mainFrame && event.senderFrame?.origin === uiOrigin && event.senderFrame.url === uiUrls.workspace;
+      event.senderFrame === event.sender.mainFrame && event.senderFrame?.origin === uiOrigin && isWorkspaceUrl(event.senderFrame.url);
   };
 
   ipcMain.handle('workspace:load', (event, ...args: unknown[]): Promise<WorkspaceLoad> | WorkspaceLoad =>
@@ -52,7 +52,7 @@ export function registerWorkspaceIpc(directory: string, getWindow: () => Browser
           complete();
         }, 4000);
         closing = { window, complete, submitted: false };
-        if (window.webContents.getURL() === uiUrls.workspace && !window.webContents.isCrashed()) {
+        if (isWorkspaceUrl(window.webContents.getURL()) && !window.webContents.isCrashed()) {
           try { window.webContents.send('workspace:before-close'); }
           catch { void store.drain().then(complete); }
         } else void store.drain().then(complete);

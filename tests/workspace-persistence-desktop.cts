@@ -16,6 +16,8 @@ let pick = 0;
 // Keep the real production app and IPC; replace only the interactive OS dialog's answer.
 Object.defineProperty(dialog, 'showOpenDialog', { value: async () => ({ canceled: false, filePaths: [join(profile, pick++ ? 'dos' : 'uno')] }) });
 const created = once(app, 'browser-window-created');
+// This suite exercises the production workspace; onboarding is covered by test:visual.
+process.argv.push('--workspace');
 require('../src/main/index.cjs');
 
 async function until<T>(read: () => Promise<T>, check: (value: T) => boolean, label: string): Promise<T> {
@@ -31,6 +33,7 @@ interface Frame { id: string; session: string; title: string; x: number; y: numb
 async function run() {
   const [, window] = await created as [unknown, BrowserWindow];
   const contents = window.webContents;
+  contents.setBackgroundThrottling(false);
   const evalJs = <T,>(text: string): Promise<T> => contents.executeJavaScript(text);
   const settle = () => evalJs('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
   const disk = async (): Promise<WorkspaceSnapshot | null> => JSON.parse(await readFile(path, 'utf8').catch(() => 'null'));

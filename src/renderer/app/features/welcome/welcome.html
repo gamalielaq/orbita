@@ -1,0 +1,70 @@
+<section class="welcome-card w-[640px] space-y-xl">
+          <!-- Minimal Welcome -->
+          <div class="flex items-start justify-between">
+            <div class="space-y-xs">
+              <h1 class="font-display text-display-md text-light-on-surface dark:text-dark-on-surface">Welcome to Órbita</h1>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">A calm spatial environment for your projects, terminals, and AI agents. Start anywhere below or dismiss to begin on a blank canvas.</p>
+            </div>
+            <button type="button" aria-label="Dismiss welcome" (click)="dismissed.emit()" class="w-7 h-7 rounded flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">
+              <span class="material-symbols-outlined text-body-md">close</span>
+            </button>
+          </div>
+
+          <!-- 4 Actionable Starting Points -->
+          <div class="grid grid-cols-2 gap-md">
+            <button type="button" (click)="pending.emit('Multiple workspaces')" aria-disabled="true" title="Not available yet" data-welcome-action="0" class="p-lg rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant hover:border-accent text-left space-y-sm transition-colors duration-state-change">
+              <div class="flex items-center justify-between">
+                <span class="material-symbols-outlined text-headline-md text-accent">workspaces</span>
+                <kbd class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">⌘N</kbd>
+              </div>
+              <div>
+                <div class="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">Create your first workspace</div>
+                <div class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Group repositories, terminals, and layouts.</div>
+              </div>
+            </button>
+
+            <button type="button" (click)="pending.emit('Projects')" aria-disabled="true" title="Not available yet" data-welcome-action="1" class="p-lg rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant hover:border-accent text-left space-y-sm transition-colors duration-state-change">
+              <div class="flex items-center justify-between">
+                <span class="material-symbols-outlined text-headline-md text-accent">create_new_folder</span>
+                <kbd class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">⌘O</kbd>
+              </div>
+              <div>
+                <div class="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">Add an existing project</div>
+                <div class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Open a local directory or Git repository.</div>
+              </div>
+            </button>
+
+            <button type="button" (click)="openTerminal.emit()"  data-welcome-action="2" class="p-lg rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant hover:border-accent text-left space-y-sm transition-colors duration-state-change">
+              <div class="flex items-center justify-between">
+                <span class="material-symbols-outlined text-headline-md text-accent">terminal</span>
+                <kbd class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">⌘T</kbd>
+              </div>
+              <div>
+                <div class="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">Open a terminal</div>
+                <div class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Launch a shell with interactive path breadcrumbs.</div>
+              </div>
+            </button>
+
+            <button type="button" (click)="pending.emit('AI providers')" aria-disabled="true" title="Not available yet" data-welcome-action="3" class="p-lg rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant hover:border-accent text-left space-y-sm transition-colors duration-state-change">
+              <div class="flex items-center justify-between">
+                <span class="material-symbols-outlined text-headline-md text-accent">auto_awesome</span>
+                <kbd class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">⌘J</kbd>
+              </div>
+              <div>
+                <div class="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">Connect an AI provider</div>
+                <div class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Anthropic, OpenAI, or local Ollama models.</div>
+              </div>
+            </button>
+          </div>
+
+          <!-- Essential Keyboard Shortcuts Strip -->
+          <div title="Shortcut reference: Command, Assistant, Focus mode and workspace switching are not available yet." class="p-md rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between">
+            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Essential shortcuts</span>
+            <div class="flex items-center gap-lg font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface">
+              <span><kbd class="text-accent">⌘K</kbd> Command</span>
+              <span><kbd class="text-accent">⌘J</kbd> Assistant</span>
+              <span><kbd class="text-accent">⌘\</kbd> Focus mode</span>
+              <span><kbd class="text-accent">⌘1–4</kbd> Workspaces</span>
+            </div>
+          </div>
+        </section>

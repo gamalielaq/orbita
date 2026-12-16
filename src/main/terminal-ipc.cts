@@ -3,7 +3,7 @@ import { MAX_TERMINAL_SESSIONS, TerminalSessionManager } from '../core/terminal/
 import { TerminalFault } from '../core/terminal/windows-shell.cjs';
 import { listDirectories } from '../core/terminal/directory-listing.cjs';
 import type { CreateTerminal, TerminalResult, TerminalSize } from '../shared/terminal-api.js';
-import { uiOrigin, uiUrls } from './window.cjs';
+import { isWorkspaceUrl, uiOrigin, uiUrls } from './window.cjs';
 
 const invalid = () => new TerminalFault('INVALID_ARGUMENT', 'Parámetros de terminal no válidos.');
 const denied = () => new TerminalFault('NOT_AUTHORIZED', 'La sesión o el documento no están autorizados.');
@@ -67,7 +67,7 @@ export function registerTerminalIpc(pickDirectory = chooseDirectory) {
   }
   route('choose-directory', 0, async event => {
     const owner = BrowserWindow.fromWebContents(event.sender);
-    if (!owner || allowed.get(event.sender)?.url !== uiUrls.workspace) throw denied();
+    if (!owner || !isWorkspaceUrl(allowed.get(event.sender)?.url ?? '')) throw denied();
     if (choosing.has(event.sender)) return null;
     const generation = allowed.get(event.sender)?.generation;
     choosing.add(event.sender);
@@ -136,7 +136,7 @@ export function registerTerminalIpc(pickDirectory = chooseDirectory) {
     for (const [id, owner] of owners) if (owner === contents) { owners.delete(id); sessions.close(id, false); }
   };
   return {
-    allow(contents: WebContents, mode: 'workspace' | 'lab'): void {
+    allow(contents: WebContents, mode: 'workspace' | 'welcome' | 'lab'): void {
       if (allowed.has(contents)) return;
       allowed.set(contents, { url: uiUrls[mode], generation: 0 });
       contents.on('did-start-navigation', details => {

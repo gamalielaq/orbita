@@ -12,10 +12,10 @@ import type { TerminalResult } from '../../../../shared/terminal-api';
       }
     </nav>
     @if (open()) {
-      <section class="directory-menu" [class.above]="above()" [style.max-height.px]="availableHeight()" aria-label="Explorar carpetas" (keydown.escape)="escape($event)">
+      <section class="directory-menu" [class.above]="above()" [style.max-height.px]="availableHeight()" aria-label="Explorar carpetas">
         <header><button type="button" (click)="browse(null)">Unidades</button>
           <button type="button" [disabled]="root() === null" (click)="browse(listing()?.parent ?? null)">↑ Superior</button></header>
-        <p class="directory-location" [title]="root() ?? ''">{{ root() ?? 'Unidades disponibles' }}</p>
+        <p class="directory-location" [title]="root() ?? ''">Explorando: {{ root() ?? 'Unidades disponibles' }}</p>
         <input #search type="search" maxlength="120" placeholder="Filtrar carpetas" aria-label="Filtrar carpetas" [value]="query()" (input)="filter($event)" (keydown.arrowdown)="focusFirst($event)">
         <div class="directory-entries" (keydown.arrowdown)="step($event, 1)" (keydown.arrowup)="step($event, -1)">
           @for (entry of listing()?.entries ?? []; track entry.path) {
@@ -23,13 +23,14 @@ import type { TerminalResult } from '../../../../shared/terminal-api';
           } @empty { @if (!waiting() && !message()) { <span>Sin carpetas</span> } }
         </div>
         @if (listing()?.truncated) { <small>Hay más carpetas. Acota el filtro.</small> }
+        @if (waiting()) { <small role="status">Cargando carpetas…</small> }
         @if (message(); as error) { <small role="status">{{ error }}</small> }
         <footer><button type="button" (click)="dismiss()">Cancelar</button>
           <button type="button" [disabled]="!listing()?.path || waiting() || changing()" (click)="confirm()">Ir a esta carpeta</button></footer>
       </section>
     }
   `,
-  host: { '[style.top.px]': 'offset()', '[style.--directory-row-height.px]': 'rowHeight()' },
+  host: { '[style.top.px]': 'offset()', '[style.--directory-row-height.px]': 'rowHeight()', '(keydown.escape)': 'escape($event)' },
 })
 export class DirectoryPicker {
   readonly cwd = input.required<string>();
@@ -84,7 +85,7 @@ export class DirectoryPicker {
           if (this.revision !== revision) return;
           if (result.ok) this.listing.set(result.value);
           else { this.listing.set(null); this.message.set(result.error.message); }
-        }, () => { if (this.revision === revision) this.message.set('No se pudo consultar la carpeta.'); })
+        }, () => { if (this.revision === revision) { this.listing.set(null); this.message.set('No se pudo consultar la carpeta.'); } })
           .finally(() => { if (this.revision === revision) this.waiting.set(false); });
       }, query ? 170 : 0);
       onCleanup(() => { clearTimeout(timer); this.revision++; });
@@ -101,7 +102,16 @@ export class DirectoryPicker {
   protected browse(path: string | null): void { if (!this.changing()) { this.root.set(path); this.query.set(''); this.listing.set(null); this.waiting.set(true); } }
   protected filter(event: Event): void { this.query.set((event.target as HTMLInputElement).value); }
   protected escape(event: Event): void { event.preventDefault(); event.stopPropagation(); this.dismiss(); }
-  protected dismiss(focus = true): void { this.open.set(false); if (focus) this.closed.emit(); }
+  protected dismiss(focus = true): void {
+    // Do not remove the focused input during an outside pointerdown: its focusout
+    // would cancel a window drag that starts in the same event. Keep focus on a
+    // surviving anchor until the clicked target applies its normal focus policy.
+    if (!focus && this.host.contains(this.host.ownerDocument.activeElement)) {
+      this.host.querySelector<HTMLButtonElement>('.directory-crumbs button')?.focus({ preventScroll: true });
+    }
+    this.open.set(false);
+    if (focus) this.closed.emit();
+  }
 
   protected focusFirst(event: Event): void {
     const first = this.host.querySelector<HTMLButtonElement>('.directory-entries button');

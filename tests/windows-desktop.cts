@@ -51,6 +51,13 @@ export async function verifyWindows(contents: WebContents): Promise<void> {
   const send = (type: 'mouseDown' | 'mouseUp' | 'mouseMove', x: number, y: number) =>
     contents.sendInputEvent({ type, button: 'left', x, y, clickCount: 1, modifiers: type === 'mouseMove' ? ['leftbuttondown'] : [] });
   const near = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 0.1, `${actual} ≈ ${expected}`);
+  const waitForState = async (check: (value: FrameState) => boolean, label: string): Promise<FrameState> => {
+    for (const end = Date.now() + 4000; Date.now() < end;) {
+      const value = await state();
+      if (check(value)) return value;
+    }
+    throw new Error(`No se verificó: ${label}`);
+  };
 
   await contents.executeJavaScript(`document.querySelector('spatial-window-frame input').focus({preventScroll:true})`);
   await settle(contents);
@@ -102,7 +109,7 @@ export async function verifyWindows(contents: WebContents): Promise<void> {
     const before = await state();
     const grip = await point('.spatial-window-grip');
     send('mouseDown', grip.x, grip.y);
-    assert.equal((await state()).moving, true);
+    assert.equal((await waitForState(value => value.moving, 'captura de movimiento')).moving, true);
     let cameraLocked = false;
     for (let attempt = 0; attempt < 10 && !cameraLocked; attempt++) {
       await state();
@@ -111,24 +118,24 @@ export async function verifyWindows(contents: WebContents): Promise<void> {
     assert.equal(cameraLocked, true);
     await button('Restablecer cámara');
     send('mouseMove', grip.x - 42, grip.y + 18);
-    const during = await state();
+    const during = await waitForState(value => Math.abs(value.x - (before.x - 42 / before.scale)) < 0.1, 'movimiento a escala');
     near(during.x, before.x - 42 / before.scale);
     near(during.y, before.y + 18 / before.scale);
     send('mouseUp', grip.x - 42, grip.y + 18);
-    const moved = await state();
+    const moved = await waitForState(value => !value.moving, 'fin de movimiento');
     assert.equal(moved.camera, before.camera);
     assert.equal(moved.moving, false);
     assert.equal(moved.width, before.width);
 
     const handle = await point('[data-edge=se]');
     send('mouseDown', handle.x, handle.y);
-    assert.equal((await state()).moving, true);
+    assert.equal((await waitForState(value => value.moving, 'captura de resize')).moving, true);
     send('mouseMove', handle.x + 30, handle.y + 24);
-    const resizing = await state();
+    const resizing = await waitForState(value => Math.abs(value.width - (moved.width + 30 / moved.scale)) < 0.1, 'resize a escala');
     near(resizing.width, moved.width + 30 / moved.scale);
     near(resizing.height, moved.height + 24 / moved.scale);
     contents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' });
-    const cancelled = await state();
+    const cancelled = await waitForState(value => !value.moving, 'cancelación de resize');
     assert.equal(cancelled.moving, false);
     send('mouseMove', handle.x + 65, handle.y + 60);
     send('mouseUp', handle.x + 65, handle.y + 60);

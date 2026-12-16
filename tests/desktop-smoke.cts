@@ -27,6 +27,7 @@ async function run(): Promise<void> {
   const window = createWindow(false);
   registerDesktopIpc(() => window);
   const contents = window.webContents;
+  contents.setBackgroundThrottling(false);
   const runtimeErrors: string[] = [];
   contents.on('console-message', (event) => {
     if (event.level === 'error') {
@@ -64,16 +65,15 @@ async function run(): Promise<void> {
         const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
         const root = rect('workspace-root > application-shell');
         const title = rect('.shell-title');
-        const tabs = rect('.shell-tabs');
         const activity = rect('.shell-activity');
         const viewport = rect('workspace-viewport > main');
         const status = rect('.shell-status');
         const page = document.scrollingElement;
         resolve({
           fullWindow: root.width === innerWidth && root.height === innerHeight,
-          stackedBars: title.top === 0 && title.bottom === tabs.top && status.bottom === root.bottom,
-          centralRegion: viewport.width > 0 && viewport.height > 0 && viewport.left === activity.right &&
-            viewport.top === tabs.bottom && viewport.bottom === status.top && viewport.right === root.right,
+          stackedBars: title.top === 0 && title.height === 40 && activity.top === title.bottom && status.top >= title.top && status.bottom <= title.bottom,
+          centralRegion: viewport.width > 0 && viewport.height > 0 && viewport.left === activity.right && activity.width === 44 &&
+            viewport.top === title.bottom && viewport.bottom === root.bottom && viewport.right === root.right,
           noPageOverflow: page.scrollWidth === page.clientWidth && page.scrollHeight === page.clientHeight,
         });
       }));
@@ -89,13 +89,14 @@ async function run(): Promise<void> {
   assert.deepEqual(window.getContentSize(), [420, 280]);
 
   contents.focus();
-  contents.sendInputEvent({ type: 'keyDown', keyCode: 'Tab' });
-  contents.sendInputEvent({ type: 'keyUp', keyCode: 'Tab' });
   let viewportHasFocus: unknown;
-  for (let attempt = 0; attempt < 20; attempt++) {
+  // The new chrome has real keyboard-accessible buttons before the viewport.
+  for (let attempt = 0; attempt < 40; attempt++) {
+    contents.sendInputEvent({ type: 'keyDown', keyCode: 'Tab' });
+    contents.sendInputEvent({ type: 'keyUp', keyCode: 'Tab' });
+    await delay(30);
     viewportHasFocus = await contents.executeJavaScript(`document.activeElement.matches('.workspace-viewport:focus-visible') && getComputedStyle(document.activeElement).outlineStyle === 'solid'`);
     if (viewportHasFocus) break;
-    await delay(50);
   }
   assert.equal(viewportHasFocus, true, 'Tab debe enfocar el viewport con indicador visible');
 
@@ -104,6 +105,7 @@ async function run(): Promise<void> {
   await maximized;
   assert.equal(window.isMaximized(), true);
   await assertLayout('Ventana maximizada');
+  window.focus(); contents.focus();
   await createWindows(contents).catch((cause: unknown) => { throw new Error('Creación de ventanas', { cause }); });
   await verifyCanvas(contents).catch((cause: unknown) => { throw new Error('Navegación del lienzo', { cause }); });
   await verifyWindows(contents).catch((cause: unknown) => { throw new Error('Manipulación de ventanas', { cause }); });

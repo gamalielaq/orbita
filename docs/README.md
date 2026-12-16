@@ -1,6 +1,6 @@
 # Workspace espacial — Documentación
 
-Fundamentos, especificaciones y resultados del MVP 01 de Órbita. La [Fase 08](especificaciones/fase-08.md) documenta las correcciones, mediciones y validaciones pendientes.
+Fundamentos, especificaciones y resultados del MVP 01 de Órbita. La [Fase 08](especificaciones/fase-08.md) documenta las correcciones, mediciones y validaciones pendientes; la [Fase 08.1](especificaciones/fase-08.1.md), la navegación visual de directorios y sus límites de validación.
 
 | Sección | Documento |
 | --- | --- |
