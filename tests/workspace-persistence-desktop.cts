@@ -6,13 +6,13 @@ import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import { app, dialog, type BrowserWindow } from 'electron';
-import type { WorkspaceSnapshot } from '../src/shared/workspace-api.js';
+import type { WorkspaceCollection, WorkspaceSnapshot } from '../src/shared/workspace-api.js';
 
 const profile = process.env.ORBITA_TEST_PROFILE ?? '';
 assert.ok(profile);
 const stage = process.env.ORBITA_TEST_STAGE;
 app.setPath('userData', profile);
-const path = join(profile, 'workspace.json');
+const path = join(profile, 'workspaces.json');
 const proof = join(profile, 'test-proof.json');
 let pick = 0;
 // Keep the real production app and IPC; replace only the interactive OS dialog's answer.
@@ -40,7 +40,10 @@ async function run() {
   contents.setBackgroundThrottling(false);
   const evalJs = <T,>(text: string): Promise<T> => contents.executeJavaScript(text);
   const settle = () => evalJs('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
-  const disk = async (): Promise<WorkspaceSnapshot | null> => JSON.parse(await readFile(path, 'utf8').catch(() => 'null'));
+  const disk = async (): Promise<WorkspaceSnapshot | null> => {
+    const catalog = JSON.parse(await readFile(path, 'utf8').catch(() => 'null')) as WorkspaceCollection | null;
+    return catalog?.workspaces.find(entry => entry.layout.id === catalog.activeId)?.layout ?? null;
+  };
   const frames = () => evalJs<Frame[]>(`[...document.querySelectorAll('spatial-window-frame')].map(el => ({
     id: el.dataset.windowId, session: el.querySelector('orbita-terminal-view').dataset.sessionId, title: el.querySelector('h2').textContent.trim(),
     x: parseFloat(el.style.left),y:parseFloat(el.style.top),width:parseFloat(el.style.width),height:parseFloat(el.style.height),

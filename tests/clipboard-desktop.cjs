@@ -10,6 +10,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 app.whenReady().then(async () => {
   const target = process.argv[2];
+  const launcherMode = process.env.ORBITA_TEST_LAUNCHER === '1';
   const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'orbita-clipboard-'));
   await fs.mkdir(path.join(profile, 'codex'));
   const draftFile = path.join(profile, 'codex-draft.txt');
@@ -28,11 +29,17 @@ app.whenReady().then(async () => {
   });
   try {
     await new Promise(resolve => provider.listen(0, '127.0.0.1', resolve));
+    if (launcherMode) {
+      await fs.writeFile(path.join(profile, 'codex', 'config.toml'), `model_provider = "fixture"\napproval_policy = "never"\nsandbox_mode = "read-only"\n[model_providers.fixture]\nname = "Local test"\nbase_url = "http://127.0.0.1:${provider.address().port}/v1"\n`);
+      await fs.writeFile(path.join(profile, 'workspace.json'), JSON.stringify({ schemaVersion: 1, id: 'principal', name: 'Principal', activeId: null,
+        camera: { x: 0, y: 0, scale: 1 }, windows: [], defaultTerminal: { cwd: profile, profile: 'powershell' } }));
+    }
     desktop = await launch(profile, false, target ? path.resolve(target) : process.execPath, target ? [] : [path.resolve(__dirname, '..')], {
       HOME: profile, XDG_CONFIG_HOME: path.join(profile, 'config'), XDG_DATA_HOME: path.join(profile, 'data'),
       XDG_STATE_HOME: path.join(profile, 'state'), XDG_CACHE_HOME: path.join(profile, 'cache'), CODEX_HOME: path.join(profile, 'codex'),
       PI_CODING_AGENT_DIR: path.join(profile, 'pi'), OPENCODE_DISABLE_AUTOUPDATE: '1', OPENCODE_DISABLE_DEFAULT_PLUGINS: '1',
       OPENCODE_DISABLE_MODELS_FETCH: '1',
+      PI_OFFLINE: '1',
       EDITOR: editor, VISUAL: editor, ORBITA_CODEX_DRAFT: draftFile,
     });
     const js = desktop.evaluate;
@@ -106,10 +113,25 @@ app.whenReady().then(async () => {
       ['Pi', 'pi.cmd --offline --no-session --no-extensions --no-mcp --no-skills --no-prompt-templates --no-context-files --no-tools', /pi v|no models|no model|ctrl\+p/i],
     ].entries()) {
       try {
-        await open('powershell');
-        await until(output, text => text.includes('❯'), 'prompt para ' + name);
-        if (name === 'Codex') await js(`window.codexIdle=false; {const id=document.querySelector('spatial-window-frame.is-active orbita-terminal-view').dataset.sessionId; let tail=''; window.desktop.terminal.onData(e=>{if(e.id===id){const data=tail+e.data;if(data.includes('7501;state=idle:app=codex'))window.codexIdle=true;tail=data.slice(-28)}})}`);
-        await command(cmd);
+        if (!launcherMode) {
+          await open('powershell');
+          await until(output, text => text.includes('❯'), 'prompt para ' + name);
+        }
+        if (name === 'Codex') await js(`window.codexIdle=false; {let tail=''; window.desktop.terminal.onData(e=>{const data=tail+e.data;if(data.includes('7501;state=idle:app=codex'))window.codexIdle=true;tail=data.slice(-28)})}`);
+        if (launcherMode) {
+          const agent = name.toLowerCase();
+          await js(`document.querySelector('button[title="Lanzar agente CLI"]').click()`);
+          await until(() => js(`!document.querySelector('orbita-agent-launch-dialog dialog').textContent.includes('Comprobando')`), Boolean, 'detección de agentes');
+          await js(`{ const choice=document.querySelector('orbita-agent-launch-dialog select'); choice.value=${JSON.stringify(agent)};choice.dispatchEvent(new Event('change',{bubbles:true})); }`);
+          await until(() => js(`!document.querySelector('orbita-agent-launch-dialog button[type=submit]').disabled`), Boolean, 'agente disponible: ' + name);
+          await js(`document.querySelector('orbita-agent-launch-dialog button[type=submit]').click()`);
+          const session = await until(() => js(`document.querySelector('spatial-window-frame.is-active orbita-terminal-view')?.dataset.sessionId`), Boolean, 'PTY dedicada');
+          const state = await js(`window.desktop.terminal.getState(${JSON.stringify(session)})`);
+          assert.ok(state.ok);
+          assert.equal(state.value.agent, agent);
+          assert.equal(state.value.cwd, profile);
+          await js(`document.querySelector('spatial-window-frame.is-active .xterm-helper-textarea').focus()`);
+        } else await command(cmd);
         if (name === 'Codex') {
           const phase = await until(async () => [await output(), await js('window.codexIdle')], ([text, idle]) => idle || text.includes('Trust and continue'), 'arranque Codex');
           if (!phase[1]) {

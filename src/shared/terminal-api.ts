@@ -1,7 +1,9 @@
 export type TerminalSessionId = string;
-export type TerminalProfile = 'powershell' | 'pwsh' | 'cmd';
+import type { ProfileId, TerminalProfilesApi } from './terminal-profiles.js';
+import type { AgentApi, AgentId } from './agent-api.js';
+export type TerminalProfile = ProfileId;
 export interface TerminalSize { readonly cols: number; readonly rows: number }
-export interface CreateTerminal extends TerminalSize { readonly profile?: TerminalProfile; readonly cwd?: string; readonly directoryNavigation?: boolean; readonly windowId?: string; readonly projectId?: string }
+export interface CreateTerminal extends TerminalSize { readonly profile?: TerminalProfile; readonly cwd?: string; readonly directoryNavigation?: boolean; readonly windowId?: string; readonly projectId?: string; readonly worktree?: string; readonly workspaceId?: string; readonly resumeDirectory?: boolean; readonly agent?: AgentId }
 export interface TerminalFailure {
   readonly code: 'INVALID_ARGUMENT' | 'NOT_AUTHORIZED' | 'NOT_FOUND' | 'NOT_RUNNING' | 'LIMIT' | 'INVALID_CWD' | 'SHELL_UNAVAILABLE' | 'PTY_FAILURE' | 'OUTPUT_OVERFLOW' | 'PROMPT_NOT_READY';
   readonly message: string;
@@ -11,6 +13,8 @@ export interface TerminalExit { readonly exitCode: number | null; readonly signa
 export interface TerminalState extends TerminalSize {
   readonly id: TerminalSessionId;
   readonly profile: TerminalProfile;
+  readonly profileName?: string;
+  readonly agent?: AgentId;
   readonly cwd: string;
   readonly status: 'running' | 'exited';
   readonly exit?: TerminalExit;
@@ -20,6 +24,8 @@ export interface TerminalData { readonly id: TerminalSessionId; readonly sequenc
 export interface TerminalExitEvent { readonly id: TerminalSessionId; readonly exit: TerminalExit }
 export interface TerminalErrorEvent { readonly id: TerminalSessionId; readonly error: TerminalFailure }
 export interface TerminalApi {
+  readonly profiles: TerminalProfilesApi;
+  readonly agents: AgentApi;
   listDirectories(id: TerminalSessionId, path: string | null, search: string): Promise<TerminalResult<DirectoryListing>>;
   changeDirectory(id: TerminalSessionId, path: string, prompt: string): Promise<TerminalResult<void>>;
   insertPowerShellPaste(id: TerminalSessionId, text: string, prompt: string): Promise<TerminalResult<void>>;

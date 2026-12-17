@@ -1,0 +1,7 @@
+
+> workspace-espacial@0.2.0 test:terminal-usability
+> electron dist/desktop/tests/terminal-usability-desktop.cjs
+
+
+Error occurred in handler for 'projects:load': [Error: No handler registered for 'projects:load']
+Terminales: entrada nativa sin anclaje permanente, salida conservada, ocho bordes exteriores, tamaño 800×420, panel fuera del marco/encima de vecinos, zoom, pan, Escape y cambio de directorio. Capturas: D:\DESK\dist\terminal-adjustments\after-1.25

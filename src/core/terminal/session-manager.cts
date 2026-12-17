@@ -4,6 +4,9 @@ import { resolveWindowsShell, TerminalFault } from './windows-shell.cjs';
 import { CwdTracker } from './cwd-tracker.cjs';
 import { PowerShellDirectory } from './powershell-directory.cjs';
 import type { CreateTerminal, TerminalData, TerminalErrorEvent, TerminalExit, TerminalExitEvent, TerminalSize, TerminalState } from '../../shared/terminal-api.js';
+import { isCustomProfile, type ProfileId } from '../../shared/terminal-profiles.js';
+
+export interface TerminalLaunch { readonly profile: ProfileId; readonly name?: string; readonly cwd: string; readonly executable: string; readonly args: string[] }
 
 const BATCH = 16 * 1024;
 const HIGH = 128 * 1024;
@@ -36,18 +39,20 @@ interface Session {
 export class TerminalSessionManager {
     constructor(private readonly cwdChanged: () => void = () => {}) {}
     private readonly sessions = new Map<string, Session>();
+    private readonly retiring = new Set<Promise<void>>();
     get size(): number { return this.sessions.size; }
 
-    async create(request: CreateTerminal, stillOwned: () => boolean): Promise<TerminalState> {
-        const shell = await resolveWindowsShell(request.profile, request.cwd);
+    async create(request: CreateTerminal, stillOwned: () => boolean, launch?: TerminalLaunch): Promise<TerminalState> {
+        if (!launch && isCustomProfile(request.profile)) throw new TerminalFault('SHELL_UNAVAILABLE', 'El perfil personalizado no está disponible.');
+        const shell: TerminalLaunch = launch ?? await resolveWindowsShell(isCustomProfile(request.profile) ? undefined : request.profile, request.cwd);
         if (!stillOwned()) throw new TerminalFault('NOT_AUTHORIZED', 'El documento solicitante ya no está activo.');
         if (this.sessions.size >= MAX_TERMINAL_SESSIONS) throw new TerminalFault('LIMIT', 'Se alcanzó el límite de 16 sesiones simultáneas.');
-        const directory = request.directoryNavigation && shell.profile !== 'cmd' ? await PowerShellDirectory.create().catch(() => undefined) : undefined;
+        const directory = !request.agent && request.directoryNavigation && (shell.profile === 'powershell' || shell.profile === 'pwsh') ? await PowerShellDirectory.create().catch(() => undefined) : undefined;
         if (!stillOwned() || this.sessions.size >= MAX_TERMINAL_SESSIONS) {
             directory?.dispose();
             throw new TerminalFault('NOT_AUTHORIZED', 'No se pudo reservar la sesión de terminal.');
         }
-        const state: TerminalState = { id: randomUUID(), profile: shell.profile, cwd: shell.cwd, cols: request.cols, rows: request.rows, status: 'running', directoryNavigation: !!directory };
+        const state: TerminalState = { id: randomUUID(), profile: shell.profile, ...(request.agent ? { agent: request.agent } : {}), ...(shell.name ? { profileName: shell.name } : {}), cwd: shell.cwd, cols: request.cols, rows: request.rows, status: 'running', directoryNavigation: !!directory };
         let pty: IPty;
         try {
             const { spawn }: typeof import('node-pty') = require('node-pty');
@@ -108,6 +113,13 @@ export class TerminalSessionManager {
 
     closeAll(): void { for (const id of this.sessions.keys()) this.close(id, false); }
 
+    async drain(): Promise<void> {
+        // ConPTY kill is asynchronous. Keep the native addon/event loop alive while its
+        // own exit notifications and pipe workers finish; never kill unrelated processes.
+        while (this.retiring.size) await Promise.all([...this.retiring]);
+        await new Promise<void>(resolve => setTimeout(resolve, 250));
+    }
+
     private get(id: string): Session {
         const session = this.sessions.get(id);
         if (!session) throw new TerminalFault('NOT_FOUND', 'La sesión no existe o ya se cerró.');
@@ -122,7 +134,7 @@ export class TerminalSessionManager {
 
     private receive(session: Session, data: string): void {
         if (!session.pty) return;
-        const cwd = session.cwdTracker.accept(data);
+        const cwd = session.state.agent || session.state.profile === 'gitbash' || isCustomProfile(session.state.profile) ? undefined : session.cwdTracker.accept(data);
         if (cwd && cwd !== session.state.cwd) {
             session.state = { ...session.state, cwd };
             this.cwdChanged();
@@ -153,6 +165,14 @@ export class TerminalSessionManager {
         session.directory = undefined;
         for (const subscription of session.subscriptions.splice(0)) subscription.dispose();
         if (kill && pty) {
+            let complete!: () => void;
+            const retired = new Promise<void>(resolve => { complete = resolve; });
+            this.retiring.add(retired);
+            let subscription: IDisposable | undefined;
+            const finish = () => { clearTimeout(deadline); subscription?.dispose(); complete(); };
+            const deadline = setTimeout(finish, 1500);
+            subscription = pty.onExit(finish);
+            void retired.then(() => this.retiring.delete(retired));
             // Let ConPTY drain its close notification even if output was paused.
             try { if (session.paused) pty.resume(); } catch { /* The pipe may already be closed. */ }
             try { pty.kill(); } catch { /* Windows can close the handle between check and kill. */ }

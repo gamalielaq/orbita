@@ -29,7 +29,7 @@ const items = [
           <span class="material-symbols-outlined text-headline-md" aria-hidden="true">center_focus_strong</span>
         </button>
       }
-      <button type="button" aria-label="Settings" aria-disabled="true" title="Not available yet" (click)="pending.emit('Settings')" class="w-8 h-8 rounded flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">
+      <button type="button" aria-label="Settings" [attr.aria-disabled]="settingsEnabled() ? null : 'true'" [title]="settingsEnabled() ? 'Configuración' : 'Not available yet'" (click)="settingsEnabled() ? settingsRequested.emit() : pending.emit('Settings')" class="w-8 h-8 rounded flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">
         <span class="material-symbols-outlined text-headline-md" aria-hidden="true">tune</span>
       </button>
     </div>
@@ -41,6 +41,8 @@ export class NavigationRail {
   readonly projectsOpen = input(false);
   readonly projectsEnabled = input(true);
   readonly projectsRequested = output<void>();
+  readonly settingsEnabled = input(false);
+  readonly settingsRequested = output<void>();
   protected activate(label: string, icon: string): void {
     if (!this.welcome() && this.projectsEnabled() && icon === 'folder_open') this.projectsRequested.emit();
     else this.pending.emit(label);

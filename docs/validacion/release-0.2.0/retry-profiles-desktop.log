@@ -1,0 +1,9 @@
+
+> workspace-espacial@0.1.0 test:profiles:desktop
+> electron dist/desktop/tests/terminal-profiles-desktop.cjs
+
+
+Error: No se verificó: .profile-choose-directory
+    at until (D:\DESK\dist\desktop\tests\terminal-profiles-desktop.cjs:22:11)
+    at async click (D:\DESK\dist\desktop\tests\terminal-profiles-desktop.cjs:42:9)
+    at async run (D:\DESK\dist\desktop\tests\terminal-profiles-desktop.cjs:65:9)

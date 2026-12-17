@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-17T17:12:34.392Z",
+  "host": {
+    "platform": "win32",
+    "arch": "x64",
+    "release": "10.0.19045",
+    "node": "v24.18.0"
+  },
+  "versions": {
+    "angular": "22.3.3",
+    "angularBuild": "22.3.1",
+    "typescript": "6.0.3",
+    "electron": "45.7.0"
+  },
+  "packageVersion": "0.2.0",
+  "libraryVersion": "0.1.0",
+  "lockfileVersion": "0.2.0",
+  "lockfileSha256": "92ea33045b77105c6196b14de07731c3dc769b00c6de7c7526428bd7903fdaad",
+  "auditTotals": {
+    "info": 0,
+    "low": 0,
+    "moderate": 6,
+    "high": 1,
+    "critical": 0,
+    "total": 7
+  }
+}

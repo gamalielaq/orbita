@@ -25,6 +25,7 @@ export interface ProjectDirectorySelection { readonly selectionId: string; reado
 export interface RegisterProject { readonly selectionId: string; readonly name: string; readonly revision: number }
 export interface UpdateProject { readonly id: string; readonly name: string; readonly selectionId: string | null; readonly revision: number }
 export interface ProjectApi {
+  readonly git: GitApi;
   loadProjects(): Promise<ProjectResult<ProjectState>>;
   chooseProjectDirectory(projectId: string | null): Promise<ProjectResult<ProjectDirectorySelection | null>>;
   registerProject(request: RegisterProject): Promise<ProjectResult<ProjectState>>;
@@ -32,6 +33,7 @@ export interface ProjectApi {
   removeProject(id: string, revision: number): Promise<ProjectResult<ProjectState>>;
   setActiveProject(id: string | null): Promise<ProjectResult<ProjectState>>;
   refreshProject(id: string): Promise<ProjectResult<ProjectState>>;
-  forgetTerminal(windowId: string): Promise<ProjectResult<ProjectState>>;
+  forgetTerminal(windowId: string, workspaceId?: string): Promise<ProjectResult<ProjectState>>;
   onProjectsChanged(listener: (state: ProjectState) => void): () => void;
 }
+import type { GitApi } from './git-api.js';

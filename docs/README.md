@@ -4,6 +4,16 @@ Fundamentos, especificaciones y resultados del MVP 01 de Órbita. La [Fase 08](e
 
 Fase 12, proyectos locales: [uso/alcance](especificaciones/fase-12.md) · [arquitectura y componentes](arquitectura/proyectos-locales.md) · [validación y límites](validacion/fase-12/README.md).
 
+Fase 15: [workspaces, migración y validación](especificaciones/fase-15.md).
+
+Fase 16: [perfiles de terminal, uso y validación](especificaciones/fase-16.md).
+
+Fase 17: [lanzador CLI y validación](especificaciones/fase-17.md).
+
+Fase 18: [configuración, persistencia y validación](especificaciones/fase-18.md).
+
+Fase 19: **candidato local 0.2.0**, [build, prueba aislada y backup](especificaciones/fase-19.md) · [matriz de pruebas, fallos, artefactos y SHA-256](validacion/release-0.2.0/README.md). No instalado ni publicado.
+
 Orbita UI: [arquitectura y procedimiento de incorporación](arquitectura/orbita-ui.md) · [librería y catálogo](../projects/orbita-ui/README.md) · [validación](validacion/orbita-ui/README.md).
 
 Instalación local Windows v0.1.0: [Fase 09 y comandos](especificaciones/fase-09.md) · [artefactos, pruebas y limitaciones](validacion/release-0.1.0/README.md).

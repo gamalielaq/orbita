@@ -45,11 +45,16 @@ async function launch(profile, defaultProfile = false, executable = exe, entryAr
   await send('Network.enable');
   await send('Network.setBlockedURLs', { urls: ['http://*', 'https://*'] });
   await until(() => evaluate('!!document.querySelector("workspace-viewport:not([inert])")'), Boolean, 'Angular hidratado');
+  const ownedChild = child, ownedSocket = socket;
   return { send, evaluate, async close() {
-    const exited = new Promise(resolve => child.once('exit', resolve));
-    await evaluate('window.close()').catch(() => {});
-    await Promise.race([exited, delay(15000).then(() => { throw new Error('El ejecutable no terminó al cerrar'); })]);
-    socket.close();
+    const exited = ownedChild.exitCode !== null ? Promise.resolve(ownedChild.exitCode)
+      : new Promise(resolve => ownedChild.once('exit', (code, signal) => resolve(code ?? signal)));
+    let timer;
+    try {
+      await evaluate('window.close()').catch(() => {});
+      const code = await Promise.race([exited, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('El ejecutable no terminó al cerrar')), 15000); })]);
+      assert.equal(code, 0, 'el ejecutable debe terminar limpiamente, no solo completar las aserciones');
+    } finally { clearTimeout(timer); ownedSocket.close(); }
   } };
 }
 async function run() {
@@ -57,12 +62,18 @@ async function run() {
   const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'orbita-release-'));
   const manual = path.join(profile, 'manual ñ'); const visual = path.join(manual, 'visual'); const missing = path.join(profile, 'eliminado');
   await Promise.all([fs.mkdir(visual, { recursive: true }), fs.mkdir(missing)]);
-  let app = currentApp = await launch(profile);
+  const open = () => launch(profile, false, exe, process.env.ORBITA_RELEASE_ENTRY ? [path.resolve(process.env.ORBITA_RELEASE_ENTRY)] : []);
+  let app = currentApp = await open();
   const evalJs = (...args) => app.evaluate(...args);
-  assert.equal(await evalJs('window.desktop.getVersion()'), '0.1.0');
+  const version = await evalJs('window.desktop.getVersion()');
+  assert.equal(version, process.env.ORBITA_EXPECTED_VERSION ?? require('../package.json').version);
   assert.deepEqual(await evalJs('[typeof require,typeof process,location.origin]'), ['undefined', 'undefined', 'workspace://app']);
   const frames = () => evalJs(`[...document.querySelectorAll('spatial-window-frame')].map(e=>({id:e.dataset.windowId,session:e.querySelector('orbita-terminal-view').dataset.sessionId,title:e.querySelector('.window-title-label').textContent.trim(),running:e.querySelector('.terminal-view-status').textContent.includes('En ejecución')}))`);
-  const disk = () => fs.readFile(path.join(profile, 'workspace.json'), 'utf8').then(JSON.parse).catch(() => null);
+  const disk = async () => {
+    const collection = await fs.readFile(path.join(profile, 'workspaces.json'), 'utf8').then(JSON.parse).catch(() => null);
+    if (collection) return collection.workspaces.find(entry => entry.layout.id === collection.activeId)?.layout ?? null;
+    return fs.readFile(path.join(profile, 'workspace.json'), 'utf8').then(JSON.parse).catch(() => null);
+  };
   for (const shell of ['powershell', 'powershell', 'cmd', 'powershell']) {
     await evalJs(`(()=>{const e=document.querySelector('select[aria-label="Shell de nuevas terminales"]');e.value=${JSON.stringify(shell)};e.dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('button[title="Nueva terminal"]').click()})()`);
     await delay(180);
@@ -131,7 +142,7 @@ async function run() {
   const saved = await disk();
   assert.deepEqual(saved.windows.map(w => w.terminal.cwd), [manual, visual, manual, missing]);
   await fs.rmdir(missing);
-  app = currentApp = await launch(profile);
+  app = currentApp = await open();
   const restored = await until(frames, value => value.length === 4 && value.filter(f => f.running).length === 3, 'recuperación aislando cwd inexistente');
   assert.deepEqual(restored.map(f => f.id), initial.map(f => f.id));
   assert.deepEqual(restored.map(f => f.title), initial.map(f => f.title));
@@ -142,7 +153,7 @@ async function run() {
   const freshOutput = await output(); assert.ok(!/codex-cli\s+\d/i.test(freshOutput), 'no se repiten comandos');
   const repair = await evalJs('document.querySelectorAll(".terminal-repair").length'); assert.equal(repair, 1);
   await app.close();
-  await fs.writeFile(path.join(report, 'results.json'), JSON.stringify({ exe, profile, version: '0.1.0', platform: process.platform, arch: process.arch, fourPtys: true, manualCwdPowerShell: true, manualCwdCmd: true, visualCwd: true, newPtysOnRestore: true, noCommandReplay: true, missingCwdIsolated: true, layoutCameraProfilesPreserved: true, moveAndOutsideResize: true, cwdSurvivesNaturalShellExit: true, nativeXtermInput: true, httpHttpsBlockedInRenderer: true, codexVersion: codex, opencodeVersion: opencode, activeChildTerminated: true, externalNodeRemovedFromPath: process.env.ORBITA_RELEASE_NO_NODE === '1', saved }, null, 2));
+  await fs.writeFile(path.join(report, 'results.json'), JSON.stringify({ exe, profile, version, platform: process.platform, arch: process.arch, fourPtys: true, manualCwdPowerShell: true, manualCwdCmd: true, visualCwd: true, newPtysOnRestore: true, noCommandReplay: true, missingCwdIsolated: true, layoutCameraProfilesPreserved: true, moveAndOutsideResize: true, cwdSurvivesNaturalShellExit: true, nativeXtermInput: true, httpHttpsBlockedInRenderer: true, codexVersion: codex, opencodeVersion: opencode, activeChildTerminated: true, externalNodeRemovedFromPath: process.env.ORBITA_RELEASE_NO_NODE === '1', saved }, null, 2));
   console.log('PASS', report, 'profile:', profile);
 }
 module.exports = { launch, until };

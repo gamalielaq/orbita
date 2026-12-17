@@ -22,6 +22,18 @@ const desktop: DesktopApi = {
     writeText: text => ipcRenderer.invoke('clipboard:write-text', text),
   },
   terminal: {
+        agents: {
+            list: () => ipcRenderer.invoke('terminal-agents:list'),
+            choose: id => ipcRenderer.invoke('terminal-agents:choose', id),
+            reset: id => ipcRenderer.invoke('terminal-agents:reset', id),
+            remember: (id, profile) => ipcRenderer.invoke('terminal-agents:remember', id, profile),
+        },
+        profiles: {
+            list: () => ipcRenderer.invoke('terminal-profiles:list'),
+            chooseExecutable: () => ipcRenderer.invoke('terminal-profiles:choose'),
+            save: edit => ipcRenderer.invoke('terminal-profiles:save', edit),
+            remove: (id, revision) => ipcRenderer.invoke('terminal-profiles:remove', id, revision),
+        },
         listDirectories: (id, path, search) => ipcRenderer.invoke('terminal:list-directories', id, path, search),
         changeDirectory: (id, path, prompt) => ipcRenderer.invoke('terminal:change-directory', id, path, prompt),
         insertPowerShellPaste: (id, text, prompt) => ipcRenderer.invoke('terminal:insert-powershell-paste', id, text, prompt),
@@ -38,6 +50,11 @@ const desktop: DesktopApi = {
         onError: listener => subscribe<TerminalErrorEvent>('terminal:error', listener),
   },
   projects: {
+    git: {
+      inspect: id => ipcRenderer.invoke('project-git:inspect', id),
+      switchBranch: request => ipcRenderer.invoke('project-git:switch', request),
+      createWorktree: request => ipcRenderer.invoke('project-git:create-worktree', request),
+    },
     loadProjects: () => ipcRenderer.invoke('projects:load'),
     chooseProjectDirectory: id => ipcRenderer.invoke('projects:choose-directory', id),
     registerProject: request => ipcRenderer.invoke('projects:register', request),
@@ -45,14 +62,22 @@ const desktop: DesktopApi = {
     removeProject: (id, revision) => ipcRenderer.invoke('projects:remove', id, revision),
     setActiveProject: id => ipcRenderer.invoke('projects:set-active', id),
     refreshProject: id => ipcRenderer.invoke('projects:refresh', id),
-    forgetTerminal: id => ipcRenderer.invoke('projects:forget-terminal', id),
+    forgetTerminal: (id, space) => ipcRenderer.invoke('projects:forget-terminal', id, space ?? null),
     onProjectsChanged: listener => subscribe<ProjectState>('projects:changed', listener),
   },
   workspace: {
+    loadCollection: () => ipcRenderer.invoke('workspace:load-collection'),
+    saveCollection: value => ipcRenderer.invoke('workspace:save-collection', value),
+    removeFromCollection: (id, value) => ipcRenderer.invoke('workspace:remove-entry', id, value),
+    finishCollectionClose: value => ipcRenderer.invoke('workspace:finish-collection-close', value),
     loadWorkspace: () => ipcRenderer.invoke('workspace:load'),
     saveWorkspace: snapshot => ipcRenderer.invoke('workspace:save', snapshot),
     onBeforeClose: listener => subscribe('workspace:before-close', listener),
     finishClose: snapshot => ipcRenderer.invoke('workspace:finish-close', snapshot),
+  },
+  settings: {
+    read: () => ipcRenderer.invoke('settings:read'),
+    save: value => ipcRenderer.invoke('settings:save', value),
   },
 };
 

@@ -9,6 +9,7 @@
 @use '@xterm/xterm/css/xterm.css';
 @use 'app/features/terminal/terminal';
 @use 'app/features/projects/projects';
+@use 'app/features/settings/settings';
 
 :root {
   --color-background: var(--orbita-background);
@@ -56,6 +57,10 @@ body {
   color: var(--color-text);
   font: var(--font-label)/1.5 var(--font-sans);
 }
+
+html { color-scheme: light; }
+html.dark { color-scheme: dark; }
+html[data-grid='hidden'] .canvas-background, html[data-grid='hidden'] .orbita-canvas-grid { background-image: none; }
 
 @tailwind base;
 @tailwind components;

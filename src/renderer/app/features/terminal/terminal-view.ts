@@ -1,4 +1,4 @@
-import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import type { TerminalSize, TerminalState } from '../../../../shared/terminal-api';
@@ -8,6 +8,10 @@ import { DirectoryPicker } from './directory-picker';
 import type { DirectoryListing } from '../../../../shared/directory-api';
 import type { TerminalResult } from '../../../../shared/terminal-api';
 import { bindTerminalClipboard } from './terminal-clipboard';
+import { BUILTIN_PROFILES, isBuiltinProfile, isCustomProfile } from '../../../../shared/terminal-profiles';
+import { TerminalProfilesService } from './terminal-profiles.service';
+import { AGENTS, type AgentId } from '../../../../shared/agent-api';
+import { SettingsService } from '../settings/settings.service';
 
 const TERMINAL_FONT = 'Geist Mono, monospace';
 const TERMINAL_FONT_SIZE = 12;
@@ -18,7 +22,8 @@ function calibrateTerminalLineHeight(terminal: Terminal, host: HTMLElement): voi
     // Re-measure after the local font loads, using xterm's own metrics at a ratio of 1.
     terminal.options.fontFamily = '"Geist Mono", monospace';
     const measured = Math.round((terminal.element?.offsetHeight ?? 0) * scale / terminal.rows);
-    terminal.options.lineHeight = measured ? (Math.round(TERMINAL_LINE_HEIGHT * scale) + 0.01) / measured : 1.125;
+    const target = TERMINAL_LINE_HEIGHT * (terminal.options.fontSize ?? TERMINAL_FONT_SIZE) / TERMINAL_FONT_SIZE;
+    terminal.options.lineHeight = measured ? (Math.round(target * scale) + 0.01) / measured : 1.125;
 }
 
 @Component({
@@ -40,24 +45,44 @@ function calibrateTerminalLineHeight(terminal: Terminal, host: HTMLElement): voi
       }
     </div>
     <div><p class="terminal-view-status" [class.in-header]="windowId() && !failed() && session()?.status !== 'exited'" role="status" [title]="session()?.cwd ?? cwd() ?? ''">{{ status() }}</p>
-    @if (failed() && windowId()) {
+     @if (waitingForStart()) { <button type="button" class="terminal-profile-button" (click)="startRestored()">{{ agent() ? 'Iniciar agente CLI' : 'Iniciar perfil personalizado' }}</button> }
+     @if (failed() && windowId()) {
       <div class="terminal-repair">
         <select class="terminal-profile" aria-label="Shell de esta terminal" [value]="repairProfile()" (change)="changeProfile($event)">
-          <option value="auto">Automática</option><option value="pwsh">PowerShell 7</option>
-          <option value="powershell">Windows PowerShell</option><option value="cmd">CMD</option>
+           <option value="auto">Automática</option>
+           @for (item of builtins; track item.id) { <option [value]="item.id">{{ item.name }}</option> }
+           @for (item of profiles.state()?.catalog?.profiles ?? []; track item.id) { <option [value]="item.id">{{ item.name }}</option> }
+           @if (unknownRepairProfile()) { <option [value]="repairProfile()" disabled>Perfil eliminado o no disponible</option> }
         </select>
         <button type="button" [disabled]="selecting()" [title]="repairCwd() ?? 'Directorio personal'" (click)="chooseRepairDirectory()">Directorio…</button>
         <button type="button" (click)="repairCwd.set(null)">Personal</button>
-        <button type="button" [disabled]="selecting()" (click)="configurationChange.emit({ profile: repairProfile(), cwd: repairCwd() })">Reintentar</button>
+         <button type="button" [disabled]="selecting() || unknownRepairProfile()" (click)="retry()">Reintentar</button>
       </div>
     }</div>`,
     host: { '[attr.data-session-id]': 'session()?.id ?? null', '(pointerdown)': 'focusOnChrome($event)' },
 })
 export class TerminalView {
     readonly windowId = input<string>();
-    readonly projectId = input<string>();
+  readonly projectId = input<string>();
+  readonly worktree = input<string>();
+  readonly workspaceId = input<string>();
+  readonly visible = input(true);
     readonly cwd = input<string>();
     readonly profile = input<SavedTerminal['profile']>('auto');
+    readonly agent = input<AgentId>();
+    readonly requireStart = input(false);
+    protected readonly waitingForStart = signal(false);
+    protected readonly profiles = inject(TerminalProfilesService);
+    protected readonly builtins = (['pwsh', 'powershell', 'cmd', 'gitbash'] as const).map(id => ({ id, name: BUILTIN_PROFILES[id] }));
+    private explicitStart?: () => void;
+    protected startRestored(): void { this.explicitStart?.(); }
+    protected retry(): void {
+      const agent = this.agent();
+      this.configurationChange.emit({ profile: this.repairProfile(), cwd: this.repairCwd(), ...(agent ? { agent } : {}) });
+    }
+    protected unknownRepairProfile(): boolean {
+      return isCustomProfile(this.repairProfile()) && !this.profiles.state()?.catalog.profiles.some(item => item.id === this.repairProfile());
+    }
     readonly configurationChange = output<SavedTerminal>();
     readonly canAutoFocus = input<(id: string) => boolean>();
     private readonly surface = viewChild.required<ElementRef<HTMLElement>>('surface');
@@ -74,13 +99,17 @@ export class TerminalView {
     protected readonly repairProfile = signal<SavedTerminal['profile']>('auto');
     protected readonly repairCwd = signal<string | null>(null);
     private focusTerminal?: () => void;
+    private refreshGrid?: () => void;
+    private applyTypography?: (fontSize: number, scrollback: number) => void;
+    private readonly settings = inject(SettingsService);
     private terminalElement?: HTMLElement;
     protected readonly recentDirectories = signal<readonly string[]>([]);
     readonly headerState = computed(() => {
         const shell = this.session()?.profile;
         const running = this.session()?.status === 'running' && this.status().startsWith('En ejecución');
         const status = running ? 'En ejecución' : this.failed() ? 'Error' : this.session()?.status === 'exited' ? 'Finalizada' : this.session() ? 'En curso' : 'Iniciando';
-        return { icon: 'terminal', label: shell === 'cmd' ? 'CMD' : shell === 'pwsh' ? 'PowerShell 7' : shell === 'powershell' ? 'PowerShell' : undefined, status, running };
+        const agent = this.agent();
+        return { icon: agent ? 'smart_toy' : 'terminal', label: this.session()?.profileName ?? (agent ? AGENTS[agent] : isBuiltinProfile(shell) ? BUILTIN_PROFILES[shell] : undefined), status, running };
     });
     protected readonly directoryPrompt = signal<{ cwd: string; epoch: string } | null>(null);
     protected readonly directoryPosition = signal<{ top: number; row: number; height: number } | null>(null);
@@ -101,7 +130,7 @@ export class TerminalView {
     }
 
     focus(): boolean {
-        if (!this.focusTerminal) return false;
+        if (!this.visible() || !this.focusTerminal) return false;
         this.focusTerminal();
         return true;
     }
@@ -140,7 +169,7 @@ export class TerminalView {
 
     protected changeProfile(event: Event): void {
         const value = (event.target as HTMLSelectElement).value;
-        if (value === 'auto' || value === 'pwsh' || value === 'powershell' || value === 'cmd') this.repairProfile.set(value);
+        if (value === 'auto' || isBuiltinProfile(value) || isCustomProfile(value)) this.repairProfile.set(value);
     }
 
     protected async chooseRepairDirectory(): Promise<void> {
@@ -155,6 +184,11 @@ export class TerminalView {
 
     constructor() {
         const destroy = inject(DestroyRef);
+        effect(() => { if (this.visible()) this.refreshGrid?.(); });
+        effect(() => {
+            const preferences = this.settings.value().terminal;
+            if (this.visible()) this.applyTypography?.(preferences.fontSize, preferences.scrollback);
+        });
         afterNextRender(() => {
             const api = this.service.api;
             const clipboard = window.desktop?.clipboard;
@@ -169,7 +203,8 @@ export class TerminalView {
                 return { background, foreground: styles.getPropertyValue('--orbita-on-surface').trim(),
                     cursor: styles.getPropertyValue('--orbita-accent').trim(), cursorAccent: background };
             };
-            const terminal = new Terminal({ scrollback: 2000, fontFamily: TERMINAL_FONT, fontSize: TERMINAL_FONT_SIZE,
+            const preferences = this.settings.value().terminal;
+            const terminal = new Terminal({ scrollback: preferences.scrollback, fontFamily: TERMINAL_FONT, fontSize: preferences.fontSize,
                 fontWeight: 400, letterSpacing: 0, lineHeight: 1, cursorStyle: 'block', theme: readTheme() });
             const themeObserver = new MutationObserver(() => { terminal.options.theme = readTheme(); });
             themeObserver.observe(host.ownerDocument.documentElement, { attributes: true, attributeFilter: ['class'] });
@@ -243,7 +278,7 @@ export class TerminalView {
                 return { cols: terminal.cols, rows: terminal.rows };
             };
             const resize = async () => {
-                if (!id || disposed) return;
+                if (!id || disposed || !this.visible()) return;
                 if (resizing) { resizePending = true; return; }
                 resizing = true;
                 try {
@@ -267,6 +302,15 @@ export class TerminalView {
                 positionPrompt();
             };
             const observer = new ResizeObserver(scheduleResize);
+            this.refreshGrid = scheduleResize;
+            this.applyTypography = (fontSize, scrollback) => {
+                if (terminal.options.scrollback !== scrollback) terminal.options.scrollback = scrollback;
+                if (terminal.options.fontSize === fontSize) return;
+                terminal.options.lineHeight = 1;
+                terminal.options.fontSize = fontSize;
+                calibrateTerminalLineHeight(terminal, host);
+                scheduleResize();
+            };
             observer.observe(host);
             void host.ownerDocument.fonts.ready.then(scheduleResize);
             const write = async () => {
@@ -285,7 +329,7 @@ export class TerminalView {
                 finally { writing = false; }
             };
             const acceptInput = (data: string) => {
-                if (inputState === 'closed') return;
+                if (inputState === 'closed' || this.waitingForStart()) return;
                 if (/[\r\n]/.test(data)) clearPrompt();
                 if (pendingInput.length + data.length > 64 * 1024) { this.status.set('Entrada demasiado grande; divide el texto antes de pegar.'); return; }
                 pendingInput += data;
@@ -312,7 +356,7 @@ export class TerminalView {
                 if (disposed) return;
                 calibrateTerminalLineHeight(terminal, host);
                 size = fitSize();
-                const result = await api.createSession({ ...size, cwd: this.projectId() ? undefined : this.cwd(), projectId: this.projectId(), profile: profile === 'auto' ? undefined : profile, directoryNavigation: !!windowId, windowId });
+                 const result = await api.createSession({ ...size, cwd: this.projectId() ? undefined : this.cwd(), projectId: this.projectId(), worktree: this.worktree(), profile: profile === 'auto' ? undefined : profile, directoryNavigation: !!windowId, windowId, workspaceId: this.workspaceId(), agent: this.agent(), resumeDirectory: this.requireStart() && this.cwd() && (this.agent() || isCustomProfile(profile)) ? true : undefined });
                 if (!result.ok) { closeInput(); if (!disposed) { this.status.set(result.error.message); this.failed.set(true); } return; }
                 const key = result.value.id;
                 if (disposed) { await api.closeSession(key); return; }
@@ -347,7 +391,7 @@ export class TerminalView {
                     return;
                 }
                 inputState = 'ready';
-                this.status.set(`En ejecución · ${result.value.profile}`);
+                 this.status.set(`En ejecución · ${result.value.profileName ?? result.value.profile}`);
                 void write();
                 scheduleResize();
                 if (frame && windowId) {
@@ -358,6 +402,9 @@ export class TerminalView {
                 disposed = true;
                 closeInput();
                 this.focusTerminal = undefined;
+                this.explicitStart = undefined;
+                this.refreshGrid = undefined;
+                this.applyTypography = undefined;
                 this.terminalElement = undefined;
                 clearTimeout(this.noticeTimer);
                 selection.dispose();
@@ -374,12 +421,23 @@ export class TerminalView {
                 stop?.(); terminal.dispose();
                 if (id) void api.closeSession(id).catch(() => { });
             });
-            void start().catch(() => {
+            const launch = () => { void start().catch(() => {
                 closeInput(); stop?.();
                 if (id) { const key = id; id = undefined; void api.closeSession(key).catch(() => { }); }
                 if (!disposed) this.failed.set(true);
                 error();
-            });
+            }); };
+            if (this.requireStart()) {
+                this.waitingForStart.set(true);
+                this.status.set(this.agent() ? 'Agente CLI listo para iniciar' : 'Perfil personalizado listo para iniciar');
+                this.explicitStart = () => {
+                    this.explicitStart = undefined;
+                    this.waitingForStart.set(false);
+                    this.status.set('Iniciando terminal…');
+                    this.focus();
+                    launch();
+                };
+            } else launch();
         });
     }
 }

@@ -1,0 +1,25 @@
+
+> workspace-espacial@0.1.0 test:desktop
+> electron dist/desktop/tests/desktop-smoke.cjs
+
+
+{
+  point: [ 74, 72 ],
+  hit: 'canvas-background',
+  focus: 'workspace-viewport'
+}
+Error: Navegación del lienzo
+    at D:\DESK\dist\desktop\tests\desktop-smoke.cjs:117:85
+    at async run (D:\DESK\dist\desktop\tests\desktop-smoke.cjs:117:5) {
+  [cause]: AssertionError [ERR_ASSERTION]: El fondo no capturó el puntero.
+      at waitForCapture (D:\DESK\dist\desktop\tests\canvas-desktop.cjs:65:26)
+      at async verifyCanvas (D:\DESK\dist\desktop\tests\canvas-desktop.cjs:68:5)
+      at async run (D:\DESK\dist\desktop\tests\desktop-smoke.cjs:117:5) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: undefined,
+    operator: 'fail',
+    diff: 'simple'
+  }
+}

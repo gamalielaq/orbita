@@ -1,0 +1,6 @@
+
+> workspace-espacial@0.2.0 test:release:benchmark
+> electron dist/desktop/tests/release-v02-benchmark.cjs
+
+
+Benchmark 1/4/8 PTY: identidades/cuadrículas y 100 líneas por sesión preservadas.

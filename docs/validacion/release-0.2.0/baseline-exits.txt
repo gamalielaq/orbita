@@ -1,0 +1,10 @@
+desktop 1
+projects:desktop 0
+workspaces:desktop 0
+profiles:desktop 1
+agents:desktop 0
+settings:desktop 0
+workspace-terminal 1
+directories 0
+persistence:desktop 0
+ui:desktop 0

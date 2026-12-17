@@ -1,0 +1,69 @@
+ M docs/README.md
+ M docs/decisiones/decisiones-iniciales.md
+ M docs/especificaciones/roadmap.md
+ M package.json
+ M src/core/persistence/workspace-store.cts
+ M src/core/projects/project-manager.cts
+ M src/core/terminal/session-manager.cts
+ M src/core/terminal/windows-shell.cts
+ M src/main/index.cts
+ M src/main/project-ipc.cts
+ M src/main/terminal-ipc.cts
+ M src/main/workspace-ipc.cts
+ M src/preload/index.cts
+ M src/renderer/app/features/projects/_projects.scss
+ M src/renderer/app/features/projects/project.service.ts
+ M src/renderer/app/features/projects/projects-workspace.ts
+ M src/renderer/app/features/terminal/_terminal.scss
+ M src/renderer/app/features/terminal/terminal-view.ts
+ M src/renderer/app/layout/application-shell/_shell.scss
+ M src/renderer/app/layout/application-shell/application-shell.html
+ M src/renderer/app/layout/application-shell/application-shell.ts
+ M src/renderer/app/layout/navigation-rail/navigation-rail.ts
+ M src/renderer/app/layout/shell-header/shell-header.html
+ M src/renderer/app/layout/shell-header/shell-header.ts
+ M src/renderer/app/workspace/spatial-workspace.ts
+ M src/renderer/styles.scss
+ M src/shared/desktop-api.ts
+ M src/shared/project-api.ts
+ M src/shared/terminal-api.ts
+ M src/shared/workspace-api.ts
+ M tests/clipboard-desktop.cjs
+ M tests/desktop-smoke.cts
+ M tests/projects-desktop.cts
+ M tests/projects.test.cts
+ M tests/release-desktop.cjs
+ M tests/workspace-persistence-desktop.cts
+?? docs/especificaciones/fase-15.md
+?? docs/especificaciones/fase-16.md
+?? docs/especificaciones/fase-17.md
+?? docs/especificaciones/fase-18.md
+?? docs/plan-work-space/registro-ejecucion.md
+?? src/core/git/
+?? src/core/persistence/settings-store.cts
+?? src/core/persistence/workspace-collection.cts
+?? src/core/terminal/agent-launcher.cts
+?? src/core/terminal/profile-catalog.cts
+?? src/main/agent-ipc.cts
+?? src/main/profile-ipc.cts
+?? src/main/settings-ipc.cts
+?? src/renderer/app/features/projects/project-git.ts
+?? src/renderer/app/features/settings/
+?? src/renderer/app/features/terminal/agent-launch-dialog.ts
+?? src/renderer/app/features/terminal/terminal-profile-editor.ts
+?? src/renderer/app/features/terminal/terminal-profiles.service.ts
+?? src/renderer/app/workspace/workspace-collection.service.ts
+?? src/renderer/app/workspace/workspace-switcher.ts
+?? src/shared/agent-api.ts
+?? src/shared/git-api.ts
+?? src/shared/settings-api.ts
+?? src/shared/terminal-profiles.ts
+?? tests/agent-launcher-desktop.cjs
+?? tests/agent-launcher.test.cts
+?? tests/git-repository.test.cts
+?? tests/settings-desktop.cjs
+?? tests/settings.test.cts
+?? tests/terminal-profiles-desktop.cts
+?? tests/terminal-profiles.test.cts
+?? tests/workspace-collection-desktop.cts
+?? tests/workspace-collection.test.cts

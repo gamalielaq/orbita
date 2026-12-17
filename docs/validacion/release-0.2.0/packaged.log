@@ -1,0 +1,14 @@
+AssertionError [ERR_ASSERTION]: el ejecutable debe terminar limpiamente, no solo completar las aserciones
+
+3221226505 !== 0
+
+    at Object.close (D:\DESK\tests\release-desktop.cjs:56:14)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async run (D:\DESK\tests\release-desktop.cjs:137:3) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 3221226505,
+  expected: 0,
+  operator: 'strictEqual',
+  diff: 'simple'
+}

@@ -1,0 +1,6 @@
+
+> workspace-espacial@0.2.0 test:ui:desktop
+> node scripts/run-ui-desktop.cjs
+
+
+Orbita UI: consumidor npm pack neutro, temas en tres niveles, top layer, foco/estado conservados, resize nativo y Shell Warm Graphite sin recrear PTY.

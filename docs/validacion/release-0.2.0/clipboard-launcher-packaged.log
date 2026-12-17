@@ -1,0 +1,60 @@
+
+PASS PowerShell, tres atajos: multilínea, sin duplicado, Enter explícito
+PASS Copiar/Pegar desde el menú y bloqueo sin bracketed paste
+OpenCode editor OpenCode: "                                                                                                        \n                                                                                                        \n                                                                                                        \n                                                                                                        \n                                                                                                        \n                                                                                                        \n                                                                                                        \n                                                                                                        \n                                                                                                        \n                                                                                                        \n                                                                                                        \n                                                                                                        \n                                                                                                        \n                                                                                                        \n                                                                                                        \n                                                                                                        \n                                                                                                        \n                                                                                                        \n                                                                                                        "
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+PASS Codex borrador multilínea único sin enviar (editor externo)
+PASS Pi borrador multilínea único y editable sin enviar
+
+
+
+❯ Write-Output ('ORBITA-' + 'PS-0')
+>> # segunda línea á
+>>
+ORBITA-PS-0
+
+❯ Write-Output ('ORBITA-' + 'PS-1')
+>> # segunda línea á
+>>
+ORBITA-PS-1
+
+❯ Write-Output ('ORBITA-' + 'PS-2')
+>> # segunda línea á
+>>
+ORBITA-PS-2
+
+❯
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+
++ [
++   'OpenCode'
++ ]
+- []
+
+    at D:\DESK\tests\clipboard-desktop.cjs:172:12 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: [Array],
+  expected: [],
+  operator: 'deepStrictEqual',
+  diff: 'simple'
+}

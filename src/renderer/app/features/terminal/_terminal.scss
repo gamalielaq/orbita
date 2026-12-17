@@ -130,3 +130,14 @@ orbita-directory-picker .material-symbols-outlined { font-size: 12px; flex: none
 }
 .terminal-view-status { margin: var(--space-2) 0 0; color: var(--color-text-muted); }
 .terminal-view-status.in-header { position: absolute; width: 1px; height: 1px; padding: 0; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.terminal-profile-dialog {
+  width: min(34rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); overflow: auto;
+  padding: var(--space-3); color: var(--orbita-on-surface); background: var(--orbita-surface-container);
+  border: 1px solid var(--orbita-outline-variant); border-radius: var(--radius);
+  &::backdrop { background: rgb(0 0 0 / 45%); }
+  header, li { display: flex; gap: var(--space-2); align-items: center; justify-content: space-between; }
+  ul { padding: 0; }
+  form, label { display: grid; gap: var(--space-1); }
+  input, textarea, select, button:not([ouiIconButton]) { border: 1px solid var(--orbita-outline-variant); border-radius: var(--radius); padding: var(--space-1) var(--space-2); background: var(--orbita-surface-container-high); color: inherit; }
+  .terminal-profile-path { overflow-wrap: anywhere; color: var(--orbita-on-surface-variant); font-family: var(--font-mono); }
+}

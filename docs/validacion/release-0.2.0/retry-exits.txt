@@ -1,0 +1,3 @@
+desktop 0
+profiles:desktop 1
+workspace-terminal 0

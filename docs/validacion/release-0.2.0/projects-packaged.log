@@ -1,0 +1,4 @@
+Preparing worktree (new branch 'parallel')
+Error: cwd worktree: {"ok":true,"value":{"id":"f6421b7b-347e-4cc2-b7d0-e73e61073c37","profile":"powershell","cwd":"C:\\Users\\ACER\\AppData\\Local\\Temp\\orbita-v02-git-UjGo3S\\worktree paralelo","cols":104,"rows":19,"status":"running","directoryNavigation":true}}
+    at until (D:\DESK\tests\release-desktop.cjs:17:9)
+    at async D:\DESK\tests\release-v02-projects.cjs:38:3

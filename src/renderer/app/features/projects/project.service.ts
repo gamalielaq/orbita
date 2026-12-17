@@ -80,11 +80,11 @@ export class ProjectService {
     return api && revision !== undefined ? this.change(() => api.removeProject(id, revision)) : false;
   }
   async refresh(id: string): Promise<void> { const api = this.api; if (api) await this.change(() => api.refreshProject(id)); }
-  async forget(windowId: string): Promise<void> {
+  async forget(windowId: string, workspaceId?: string): Promise<void> {
     // Do not drop explicit frame removal merely because another UI operation is pending.
     const api = this.api; if (!api) return;
     try {
-      const result = await api.forgetTerminal(windowId);
+      const result = await api.forgetTerminal(windowId, workspaceId);
       if (result.ok) this.accept(result.value); else this.error.set(result.error.message);
     } catch { this.error.set('No se pudo guardar la desasociación. Se reconciliará al reiniciar.'); }
   }

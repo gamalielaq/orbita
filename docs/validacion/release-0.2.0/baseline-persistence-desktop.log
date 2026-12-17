@@ -1,0 +1,10 @@
+
+> workspace-espacial@0.1.0 test:persistence:desktop
+> node tests/workspace-persistence-runner.cjs
+
+
+Proceso 1: cuatro PTY, dos directorios, perfiles, posiciones y guardado automático; cierre con cámara pendiente.
+
+Proceso 2: layout, cámara, orden y perfiles recuperados; nuevas PTY sin duplicados y shell interactiva.
+
+Proceso 3: fallo de directorio aislado, configuración conservada y reparación desde el marco.

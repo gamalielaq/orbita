@@ -2,7 +2,7 @@
 
 Las fases se consideran aceptadas con evidencia del criterio indicado. Registrar versión, plataforma, comprobaciones ejecutadas y pendientes. Consultar los [requisitos del MVP](requisitos-mvp.md) para el detalle de pruebas.
 
-**Estado:** fases 00–[07](fase-07.md), incluida [04.1](fase-04.1.md), implementadas. [Fase 08](fase-08.md) con correcciones verificadas y validación prolongada pendiente. [Fase 08.1](fase-08.1.md) implementada con validación automatizada ampliada y [adaptación visual de terminal y selector](terminal-stitch.md); aceptación manual y seguimiento de intermitencias del arranque pendientes. Los [ajustes finales de terminales](ajustes-terminales-finales.md) consolidan resize exterior y selector flotante; el anclaje inferior continuo sigue pendiente por compatibilidad con PSReadLine. La [Fase 09](fase-09.md) fue autorizada expresamente: v0.1.0 generada e instalada localmente con Forge/Squirrel, persistencia de cwd confirmado y pruebas de EXE instalado. Siguen pendientes Windows limpio, reinicio físico y el fallo del smoke general en rueda del contenido demo; no se declara aceptación completa. **F11.2 cerrada en su alcance inicial, con limitaciones conservadas; F12 implementada tras aprobación expresa, con validación inicial y pendientes registrados.**
+**Estado:** fases 00–[07](fase-07.md), incluida [04.1](fase-04.1.md), implementadas. [Fase 08](fase-08.md) con correcciones verificadas y validación prolongada pendiente. [Fase 08.1](fase-08.1.md) implementada con validación automatizada ampliada y [adaptación visual de terminal y selector](terminal-stitch.md); aceptación manual y seguimiento de intermitencias del arranque pendientes. Los [ajustes finales de terminales](ajustes-terminales-finales.md) consolidan resize exterior y selector flotante; el anclaje inferior continuo sigue pendiente por compatibilidad con PSReadLine. La [Fase 09](fase-09.md) fue autorizada expresamente: v0.1.0 generada e instalada localmente con Forge/Squirrel, persistencia de cwd confirmado y pruebas de EXE instalado. Siguen pendientes Windows limpio, reinicio físico y el fallo del smoke general en rueda del contenido demo; no se declara aceptación completa. **F11.2 cerrada en su alcance inicial; F12–18 implementadas según el plan aprobado; F19 preparada como candidato local 0.2.0, con validación y artefactos en [F19](fase-19.md). Se conservan las limitaciones y pendientes de aceptación/plataforma.**
 
 | Fase | Entregable y criterio de aceptación |
 | --- | --- |
@@ -20,6 +20,15 @@ Las fases se consideran aceptadas con evidencia del criterio indicado. Registrar
 | 09 · Instalador | RF-07: generar `Setup.exe`, registrar firma o estado de firma y ejecutar prueba en Windows x64 limpio: instalar como usuario estándar, arrancar, usar cuatro PTY, verificar layout al reabrir y desinstalar. |
 | 11.2 · Orbita UI | Cerrada en su alcance inicial: librería 0.1.0 independiente, APF oficial Angular 22, ContextualPanel/IconButton, tema neutro, adaptación Warm Graphite, API pública, npm pack, watch y validación de integración. Se conservan las limitaciones indicadas más abajo. |
 | 12 · Gestión de proyectos locales | [Implementación autorizada](fase-12.md) y validación inicial:  registro no destructivo de directorios existentes, IDs estables, búsqueda/selección/edición/baja, disponibilidad, detección Git y terminales asociadas, con IPC tipado y persistencia compatible. Sin ramas/worktrees, múltiples workspaces, IA o creación de archivos de proyecto. |
+| 13 · Git y ramas | Inspección local y cambio explícito de rama. Implementada y validada en Core y Electron de desarrollo; revisión visual/manual pendiente. |
+| 14 · Worktrees | Listado, creación validada y terminal contextual. Implementada y validada en Core y Electron de desarrollo; diálogo nativo manual pendiente. |
+| 15 · Workspaces | [Espacios independientes](fase-15.md): selector, migración y sesiones vivas al alternar. Implementada y validada en Windows de desarrollo. |
+| 16 · Perfiles de terminal | [Perfiles reutilizables](fase-16.md), detección y políticas de directorio. Implementada y validada en Windows de desarrollo. |
+| 17 · Lanzador CLI | [Detección y terminal dedicada por agente](fase-17.md). Implementada y validada en Windows de desarrollo. |
+| 18 · Preferencias | [Configuración](fase-18.md) de apariencia, workspace, terminal y agentes. Implementada y validada en Windows de desarrollo. |
+| 19 · Candidato local | [Preparada como candidato local 0.2.0](fase-19.md): build, Core 40/40, Orbita UI 12/12, mediciones 1/4/8 y EXE/Setup Forge/Squirrel verificados. Sin instalación/publicación; Windows limpio, firma y validación prolongada pendientes. |
+
+Alcance: [plan maestro v0.2](../plan-work-space/orbita_plan_completo.md) · [registro de ejecución](../plan-work-space/registro-ejecucion.md). Los estados de la tabla inicial del plan son históricos; esta página lleva el estado vigente.
 
 ## Fase 11.2 — Orbita UI: cierre del alcance inicial
 

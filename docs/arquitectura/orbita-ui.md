@@ -42,9 +42,11 @@ El renderer incorpora los estilos embebidos de los componentes en su bundle. `ne
 
 ### Watch
 
+`npm run serve:renderer` y `npm run watch:renderer` ejecutan primero `scripts/ensure-ui-build.cjs`: si faltan el manifest, declaraciones, bundle o CSS públicos, compilan la librería en modo development con el builder oficial; si el paquete está completo no lo tocan, para no interferir con un watcher activo. No comprueba antigüedad de fuentes: para editar la librería sigue siendo necesario watch. Un fallo del build previo detiene el consumidor. No cambiar el alias a fuentes internas para ocultar TS2307/NG1010.
+
 Dos terminales: `npm run watch:ui`, esperar primer build, y `npm run serve:renderer` si no existe ya un servidor en 4300. El dev-server observa el paquete emitido. También hay `watch:renderer` para salida offline. No se cambia el servidor existente ni se matan procesos del usuario. No se habilita recarga automática de Electron con PTYS activas.
 
-`check-ui-watch.cjs` prueba output aislado, sonda CSS y restauración; no sustituye archivos concurrentes completos. Producción/pack siempre reconstruyen partial; detener el watcher normal antes para evitar escritores concurrentes en `dist/orbita-ui`. El watcher puede limpiar su output durante el primer build: esperar que termine antes de iniciar el consumidor.
+`check-ui-watch.cjs` prueba output aislado, sonda CSS y restauración; no sustituye archivos concurrentes completos. Producción/pack siempre reconstruyen partial; detener el watcher normal antes para evitar escritores concurrentes en `dist/orbita-ui`. El watcher puede limpiar su output durante el primer build: esperar que termine antes de iniciar el consumidor. Si Angular se inició mientras faltaba el paquete y conserva TS2307/NG1010, reiniciar ese servidor una vez terminada la compilación. `ng serve workspace-espacial` directo evita el guard de npm y requiere construir previamente `orbita-ui`. `npm run test:ui:prerequisite` verifica el arranque con output ausente/incompleto, el no-op con watcher listo y propagación de fallos.
 
 ## Temas y tokens como API
 

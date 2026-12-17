@@ -24,7 +24,7 @@ module.exports = {
   rebuildConfig: { ignoreModules: ['node-pty'] },
   makers: [{ name: '@electron-forge/maker-squirrel', config: {
     name: 'orbita', authors: 'Órbita', exe: 'Orbita.exe',
-    setupExe: 'Orbita-0.1.0-Setup.exe', setupIcon: path.resolve('build/icon.ico'), noMsi: true,
+    setupExe: `Orbita-${require('./package.json').version}-Setup.exe`, setupIcon: path.resolve('build/icon.ico'), noMsi: true,
   } }],
   publishers: [],
 };

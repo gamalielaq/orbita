@@ -108,11 +108,15 @@ test('directorio reemplazado no hereda silenciosamente la identidad registrada',
 test('asociaciones estables se restauran y reconcilian sin IDs de procesos', () => fixture(async (root, store) => {
   const manager = new ProjectManager(store); const created = await manager.register('P', root, 0, authorized); const id = created.catalog.projects[0].id;
   await manager.terminalTarget(id, 'principal', 'visible', authorized); await manager.terminalTarget(id, 'principal', 'orphan', authorized);
+  await manager.terminalTarget(id, 'secundario', 'visible', authorized);
   await manager.drain();
   const restored = new ProjectManager(new ProjectStore(root)); await restored.reconcile('principal', ['visible']);
-  const state = await restored.load(); assert.deepEqual(state.catalog.bindings, [{ workspaceId: 'principal', windowId: 'visible', projectId: id }]);
+  const state = await restored.load(); assert.deepEqual(state.catalog.bindings, [
+    { workspaceId: 'principal', windowId: 'visible', projectId: id }, { workspaceId: 'secundario', windowId: 'visible', projectId: id },
+  ]);
   assert.equal(await readFile(store.path, 'utf8').then(value => /sessionId|processId|pid|command|environment/.test(value)), false);
-  await restored.forget('principal', 'visible', authorized); assert.equal((await restored.load()).catalog.bindings.length, 0);
+  await restored.forget('principal', 'visible', authorized);
+  assert.deepEqual((await restored.load()).catalog.bindings, [{ workspaceId: 'secundario', windowId: 'visible', projectId: id }]);
 }));
 test('backup válido; corrupción y versión futura no se sobrescriben', () => fixture(async (root, store) => {
   await store.load(); await store.save(emptyCatalog()); await store.save({ ...emptyCatalog(), revision: 1 });

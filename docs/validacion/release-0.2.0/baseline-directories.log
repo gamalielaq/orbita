@@ -1,0 +1,7 @@
+
+> workspace-espacial@0.1.0 test:directories
+> electron dist/desktop/tests/directory-desktop.cjs
+
+
+Error occurred in handler for 'projects:load': [Error: No handler registered for 'projects:load']
+Selector: PowerShell real, unidades, filtro, ruta literal Unicode, cd manual, foco, Escape/exterior, zoom, movimiento, resize, dos PTY, errores, entrada pendiente y rechazo con CLI activo.

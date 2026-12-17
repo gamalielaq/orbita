@@ -1,0 +1,10 @@
+
+> workspace-espacial@0.1.0 test:workspace-terminal
+> electron dist/desktop/tests/workspace-terminal-desktop.cjs
+
+
+Error occurred in handler for 'projects:load': [Error: No handler registered for 'projects:load']
+Error: No se verificó: geometría tras el gesto
+    at until (D:\DESK\dist\desktop\tests\workspace-terminal-desktop.cjs:38:11)
+    at async drag (D:\DESK\dist\desktop\tests\workspace-terminal-desktop.cjs:130:9)
+    at async run (D:\DESK\dist\desktop\tests\workspace-terminal-desktop.cjs:293:9)

@@ -1,0 +1,12 @@
+{
+  "exe": "D:\\DESK\\out\\v0.2.0\\Orbita-win32-x64\\Orbita.exe",
+  "temporaryFixtureOnly": true,
+  "registeredProject": true,
+  "gitCliInPackagedApp": true,
+  "twoWorktreesDetected": true,
+  "independentFiles": true,
+  "externalChangeRefreshed": true,
+  "worktreeTerminalAndRestart": true,
+  "invalidIdRejected": true,
+  "mutationsWithNativeConfirmation": "covered by Core/development adapter tests; OS confirmation not automated in EXE"
+}

@@ -2,6 +2,10 @@
 
 Implementación inicial de [F11.1](../especificaciones/fase-11.1.md). Las trece plantillas de `docs/template/` y `rbita_design_system.md` son referencias oficiales, no inspiración. No se modifican los originales.
 
+## Evolución Project Workspace v0.2
+
+El candidato incorpora selector real de workspaces, contenido Git/worktrees, perfiles/lanzador y Configuración (solo en el documento de producción, sin ampliar CSP del demo). Shell conserva la composición y las vistas de espacios visitados permanecen montadas/inertes para consumir salida. Los componentes de dominio usan Orbita UI 0.1.0 por API pública; no se añadieron controles genéricos a la librería. Temas/Material Symbols siguen siendo del consumidor. [F19 y evidencia](../especificaciones/fase-19.md) registra capturas, DPI forzado 125%, límites manuales y preferencias realmente disponibles. Las plantillas de Assistant/automatización y los restantes planes futuros no se activan.
+
 ## Evolución F12
 
 [Proyectos locales](proyectos-locales.md) sustituye el placeholder por ProjectWorkspace/List/Editor reales del consumidor. El selector del header abre el mismo panel y muestra la selección activa. Se adaptan Floating Project Navigation/Add & Create Project y patrones de panel anclado/default workspace; `workspace_switcher_create` no habilita múltiples workspaces. Formularios dentro del panel, sin modal nuevo ni creación de archivos. Search/confirmación son HTML nativo. La librería sigue genérica, 0.1.0, y Shell coordina sin contener filesystem o reglas de registro. Los apartados siguientes describen la base histórica F11.1/11.2.

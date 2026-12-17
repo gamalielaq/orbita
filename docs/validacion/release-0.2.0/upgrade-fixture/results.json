@@ -1,0 +1,10 @@
+{
+  "exe": "D:\\DESK\\out\\v0.2.0\\Orbita-win32-x64\\Orbita.exe",
+  "seededV01DataOnly": true,
+  "realPackagedMigration": true,
+  "originalBytesPreserved": true,
+  "cameraGeometryCwdPreserved": true,
+  "idempotentRestart": true,
+  "freshPtys": 2,
+  "installationUpgradeNotExecuted": true
+}

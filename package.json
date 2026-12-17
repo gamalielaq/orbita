@@ -1,6 +1,6 @@
 {
   "name": "workspace-espacial",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "main": "dist/desktop/src/main/index.cjs",
   "engines": {
@@ -12,8 +12,9 @@
     "build:renderer": "npm run build:ui && ng build workspace-espacial",
     "build:ui": "ng build orbita-ui --configuration production",
     "watch:ui": "ng build orbita-ui --configuration development --watch",
-    "serve:renderer": "ng serve workspace-espacial",
-    "watch:renderer": "ng build workspace-espacial --watch",
+    "serve:renderer": "node scripts/ensure-ui-build.cjs && ng serve workspace-espacial",
+    "watch:renderer": "node scripts/ensure-ui-build.cjs && ng build workspace-espacial --watch",
+    "test:ui:prerequisite": "node --test tests/ui-build.test.cjs",
     "test:ui": "ng test orbita-ui --watch=false",
     "test:ui:package": "npm run pack:ui && node scripts/verify-ui-package.cjs",
     "test:ui:desktop": "node scripts/run-ui-desktop.cjs",
@@ -30,6 +31,13 @@
     "test:terminal:portable": "node tests/terminal-portable.cjs",
     "test:persistence": "node --test dist/desktop/tests/workspace-store.test.cjs",
     "test:persistence:desktop": "node tests/workspace-persistence-runner.cjs",
+    "test:workspaces:desktop": "electron dist/desktop/tests/workspace-collection-desktop.cjs",
+    "test:profiles": "node --test dist/desktop/tests/terminal-profiles.test.cjs",
+    "test:profiles:desktop": "electron dist/desktop/tests/terminal-profiles-desktop.cjs",
+    "test:agents": "node --test dist/desktop/tests/agent-launcher.test.cjs",
+    "test:agents:desktop": "node tests/agent-launcher-desktop.cjs",
+    "test:settings": "node --test dist/desktop/tests/settings.test.cjs",
+    "test:settings:desktop": "node tests/settings-desktop.cjs",
     "test:spatial": "node --test dist/desktop/tests/spatial.test.cjs",
     "test:benchmark": "electron dist/desktop/tests/workspace-benchmark.cjs",
     "test:directories": "electron dist/desktop/tests/directory-desktop.cjs",
@@ -41,7 +49,9 @@
     "test:projects:desktop": "node scripts/run-projects-desktop.cjs",
     "test:cwd": "node --test dist/desktop/tests/cwd-tracker.test.cjs",
     "test:release": "node tests/release-desktop.cjs",
-    "inspect:release": "node scripts/inspect-release.cjs"
+    "inspect:release": "node scripts/inspect-release.cjs",
+    "make:candidate": "npm run build && node scripts/make-v02-candidate.cjs",
+    "test:release:benchmark": "electron dist/desktop/tests/release-v02-benchmark.cjs"
   },
   "dependencies": {
     "@angular/common": "22.3.3",

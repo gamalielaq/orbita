@@ -1,0 +1,7 @@
+
+> workspace-espacial@0.1.0 test:workspaces:desktop
+> electron dist/desktop/tests/workspace-collection-desktop.cjs
+
+
+F15 (2 PTY, Electron sin shells): 561 MiB RSS; captura CPU agregada 0.0 %.
+F15 Electron: migración, alternancia A/B con salida oculta, mismas PTY, foco, renombrado, cancelación, reinicio y cierre selectivo.

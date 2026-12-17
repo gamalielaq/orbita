@@ -1,12 +1,18 @@
 <span class="sr-only" role="status">{{ status() }}</span>
-<orbita-shell-header [activeProjectName]="activeProjectName()" [projectsEnabled]="projectPanelSupported" (projectsRequested)="toggleProjects()" [workspaceName]="workspace()?.workspaceName() ?? 'Principal'" [welcome]="welcome()" [windowCount]="workspace()?.terminalCount() ?? 0" [version]="status()" [persistence]="persistence()"
-  (dismissWelcome)="dismissWelcome()" (showWelcome)="showWelcome()" (pending)="unavailable($event)" />
-<orbita-navigation-rail [welcome]="welcome()" [projectsOpen]="panelMode() !== 'hidden'" [projectsEnabled]="projectPanelSupported" (projectsRequested)="toggleProjects()" (pending)="unavailable($event)" (resetViewport)="workspace()?.resetViewport()" />
+<orbita-shell-header [activeProjectName]="activeProjectName()" [projectsEnabled]="projectPanelSupported" (projectsRequested)="toggleProjects()" [workspaceName]="workspace()?.workspaceName() ?? 'Principal'" [workspaceSwitcher]="!!collection.state()" [welcome]="welcome()" [windowCount]="workspace()?.terminalCount() ?? 0" [version]="status()" [persistence]="persistence()"
+  (dismissWelcome)="dismissWelcome()" (showWelcome)="showWelcome()" (pending)="unavailable($event)">
+  @if (collection.state(); as catalog) {
+    <orbita-workspace-switcher [collection]="catalog" [name]="activeEntry()?.layout?.name ?? 'Workspaces'" [busy]="collection.busy()" [writable]="collection.writable()" [live]="live()"
+      (activated)="activateWorkspace($event)" (removed)="removeWorkspace($event)" (saved)="saveWorkspace($event)" />
+  }
+</orbita-shell-header>
+<orbita-navigation-rail [welcome]="welcome()" [projectsOpen]="panelMode() !== 'hidden'" [projectsEnabled]="projectPanelSupported" [settingsEnabled]="!!collection.state()" (settingsRequested)="openSettings()" (projectsRequested)="toggleProjects()" (pending)="unavailable($event)" (resetViewport)="workspace()?.resetViewport()" />
+@if (collection.state(); as catalog) { <orbita-settings [collection]="catalog" [version]="status()" /> }
 <div #shellContent class="shell-content" [class.has-docked-panel]="panelMode() === 'docked'" [style.--shell-panel-width.px]="panelWidth() ?? 320">
   @if (projectPanelSupported) {
   <div class="shell-panel-slot orbita-ui-theme">
-    <oui-contextual-panel #projectPanel id="orbita-project-panel" label="Projects" [mode]="panelMode()" (modeChange)="changePanelMode($event)" [(width)]="panelWidth" [minWidth]="panelMode() === 'docked' ? panelDockMinWidth() : 200" [maxWidth]="panelMode() === 'docked' ? panelDockMaxWidth() : 640" [boundary]="shellContent" [headerTemplate]="projectHeader">
-      <orbita-projects-workspace (terminalRequested)="openProjectTerminal($event)" />
+    <oui-contextual-panel #projectPanel id="orbita-project-panel" label="Projects" [mode]="panelMode()" (modeChange)="changePanelMode($event)" [width]="panelWidth()" (widthChange)="changePanelWidth($event)" [minWidth]="panelMode() === 'docked' ? panelDockMinWidth() : 200" [maxWidth]="panelMode() === 'docked' ? panelDockMaxWidth() : 640" [boundary]="shellContent" [headerTemplate]="projectHeader">
+      <orbita-projects-workspace [activeProjectId]="activeProjectId()" (projectSelected)="selectProject($event)" (terminalRequested)="openProjectTerminal($event)" (worktreeRequested)="openProjectTerminal($event.projectId, $event.directory)" />
     </oui-contextual-panel>
   </div>
   <ng-template #projectHeader let-label="label" let-mode="mode" let-close="close" let-toggleDock="toggleDock">
@@ -22,7 +28,18 @@
   }
   <!-- Never destroy this subtree when showing welcome: views currently own their PTY. -->
   <div class="shell-workspace-layer" [class.is-covered]="welcome()" [attr.inert]="welcome() ? '' : null" [attr.aria-hidden]="welcome() ? 'true' : null">
-    <spatial-workspace [projectAssociations]="projectAssociations()" (associationCleared)="projects.forget($event)" (unavailable)="unavailable($event)" />
+    @if (collection.state(); as catalog) {
+      @for (entry of catalog.workspaces; track entry.layout.id) {
+        @if (collection.visited().has(entry.layout.id)) {
+          <div class="workspace-slot" [class.workspace-background]="entry.layout.id !== catalog.activeId" [attr.inert]="entry.layout.id === catalog.activeId ? null : ''" [attr.data-workspace-id]="entry.layout.id">
+            <spatial-workspace [initialLayout]="entry.layout" [activeProject]="activeProject()" [visible]="entry.layout.id === catalog.activeId && !welcome()" [collectionClosing]="collection.closing()"
+              [projectAssociations]="projects.associations(entry.layout.id)" (snapshotChanged)="collection.record($event)" (associationCleared)="projects.forget($event, entry.layout.id)" (unavailable)="unavailable($event)" />
+          </div>
+        }
+      }
+    } @else if (collection.state() === null) {
+      <spatial-workspace [projectAssociations]="projectAssociations()" (associationCleared)="projects.forget($event)" (unavailable)="unavailable($event)" />
+    }
   </div>
   @if (welcome()) {
     <orbita-welcome (dismissed)="dismissWelcome()" (openTerminal)="dismissWelcome(true)" (pending)="unavailable($event)" />

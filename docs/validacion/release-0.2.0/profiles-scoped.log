@@ -1,0 +1,6 @@
+
+> workspace-espacial@0.1.0 test:profiles:desktop
+> electron dist/desktop/tests/terminal-profiles-desktop.cjs
+
+
+F16 Electron: detección, Git Bash real, alta/edición/baja, argv/cwd reales, referencia persistida y restauración explícita.

@@ -1,0 +1,38 @@
+
+> workspace-espacial@0.1.0 test:profiles:desktop
+> electron dist/desktop/tests/terminal-profiles-desktop.cjs
+
+
+Perfil diagnóstico: {
+  dialogs: [
+    {
+      open: false,
+      text: 'Lanzar agente CLIcloseAgenteOpenCodeCodexPiNo disponible. Instala el agente por separado o selecciona su ejecutable.Elegir ejecutable…ActualizarPerfil de terminalShell automáticaWindows PowerShellCMDGit BashProyectoDirectorio del perfil/workspaceAbrir terminal dedicada',
+      select: '',
+      buttons: [Array]
+    },
+    {
+      open: true,
+      text: 'Perfiles de terminal\n' +
+        'close\n' +
+        'No hay perfiles personalizados.\n' +
+        'Nuevo perfil\n' +
+        'Nombre\n' +
+        'Seleccionar ejecutable…\n' +
+        'Ningún ejecutable seleccionado\n' +
+        'Argumentos (uno por línea; no incluyas contraseñas o tokens)\n' +
+        'Directorio inicial\n' +
+        'Personal\n' +
+        'Elegido en el workspace\n' +
+        'Proyecto o worktree\n' +
+        'Ruta fija\n' +
+        'Guardar perfil',
+      select: 'home',
+      buttons: [Array]
+    }
+  ]
+}
+Error: No se verificó: .profile-choose-directory
+    at until (D:\DESK\dist\desktop\tests\terminal-profiles-desktop.cjs:22:11)
+    at async click (D:\DESK\dist\desktop\tests\terminal-profiles-desktop.cjs:42:9)
+    at async run (D:\DESK\dist\desktop\tests\terminal-profiles-desktop.cjs:65:9)

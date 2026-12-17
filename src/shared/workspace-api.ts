@@ -1,6 +1,7 @@
 import type { TerminalProfile } from './terminal-api.js';
+import type { AgentId } from './agent-api.js';
 
-export interface SavedTerminal { readonly profile: TerminalProfile | 'auto'; readonly cwd: string | null }
+export interface SavedTerminal { readonly profile: TerminalProfile | 'auto'; readonly cwd: string | null; readonly agent?: AgentId }
 export interface SavedWindow {
   readonly id: string; readonly kind: 'terminal'; readonly title: string;
   readonly x: number; readonly y: number; readonly width: number; readonly height: number; readonly order: number;
@@ -20,7 +21,24 @@ export type WorkspaceLoad =
   | { readonly status: 'loaded'; readonly snapshot: WorkspaceSnapshot }
   | { readonly status: 'recovered' | 'blocked'; readonly snapshot: WorkspaceSnapshot | null; readonly message: string };
 export type WorkspaceSave = { readonly ok: true } | { readonly ok: false; readonly message: string };
+export interface WorkspaceEntry {
+  readonly layout: WorkspaceSnapshot;
+  readonly projectId: string | null;
+  readonly panel: { readonly mode: 'hidden' | 'floating' | 'docked'; readonly width: number };
+}
+export interface WorkspaceCollection {
+  readonly schemaVersion: 2;
+  readonly activeId: string;
+  readonly workspaces: readonly WorkspaceEntry[];
+}
+export type WorkspaceCollectionLoad =
+  | { readonly status: 'ready'; readonly value: WorkspaceCollection }
+  | { readonly status: 'recovered' | 'blocked'; readonly value: WorkspaceCollection | null; readonly message: string };
 export interface WorkspaceApi {
+  loadCollection(): Promise<WorkspaceCollectionLoad | null>;
+  saveCollection(value: WorkspaceCollection): Promise<WorkspaceSave>;
+  removeFromCollection(id: string, value: WorkspaceCollection): Promise<WorkspaceSave>;
+  finishCollectionClose(value: WorkspaceCollection): Promise<WorkspaceSave>;
   loadWorkspace(): Promise<WorkspaceLoad>;
   saveWorkspace(snapshot: WorkspaceSnapshot): Promise<WorkspaceSave>;
   onBeforeClose(listener: () => void): () => void;

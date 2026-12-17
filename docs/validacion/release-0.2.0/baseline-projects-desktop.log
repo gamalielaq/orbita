@@ -1,0 +1,10 @@
+
+> workspace-espacial@0.1.0 test:projects:desktop
+> node scripts/run-projects-desktop.cjs
+
+
+Error occurred in handler for 'app:get-version': Error: Solicitud IPC no autorizada
+    at authorize (D:\DESK\dist\desktop\src\main\window.cjs:67:19)
+    at D:\DESK\dist\desktop\src\main\window.cjs:78:9
+Error occurred in handler for 'settings:read': [Error: No handler registered for 'settings:read']
+Error occurred in handler for 'terminal-profiles:list': [Error: No handler registered for 'terminal-profiles:list']

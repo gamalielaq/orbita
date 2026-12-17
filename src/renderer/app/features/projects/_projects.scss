@@ -35,3 +35,19 @@
 .project-error, .project-storage-notice { padding: 8px; overflow-wrap: anywhere; border: 1px solid var(--orbita-outline-variant); border-radius: 4px; }
 .project-error { color: var(--orbita-accent); }
 .project-remove-confirmation { margin: 8px; padding: 8px; border: 1px solid var(--orbita-outline-variant); border-radius: 4px; p { margin: 0 0 8px; } button { margin: 2px; border: 1px solid var(--orbita-outline-variant); } }
+.project-git {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--orbita-outline-variant);
+  border-radius: var(--radius);
+  background: var(--orbita-surface-container-low);
+  font-size: var(--font-small);
+  p { margin: 0; overflow-wrap: anywhere; }
+  .project-git-head { font-family: var(--font-mono); color: var(--orbita-accent); }
+  ul { max-height: 12rem; overflow: auto; padding: 0; list-style: none; }
+  li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); padding-block: 2px; }
+  li span { overflow-wrap: anywhere; min-width: 0; }
+  .worktree-create, .worktree-create label { display: grid; gap: var(--space-1); }
+  .worktree-create input, .worktree-create select { min-width: 0; width: 100%; }
+}

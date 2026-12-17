@@ -2,6 +2,25 @@
 
 Órbita es una aplicación de escritorio para organizar terminales reales en un lienzo navegable.
 
+## Candidato local Órbita 0.2.0 · Project Workspace
+
+Incluye proyectos, Git y worktrees, workspaces independientes, perfiles de terminal, lanzador CLI y preferencias. Conserva las PTYS al alternar espacios; no relanza agentes o perfiles personalizados al reiniciar sin acción explícita. Orbita UI conserva su versión independiente **0.1.0**.
+
+[Uso/build y prueba aislada](docs/especificaciones/fase-19.md) · [resultados, fallos y hashes](docs/validacion/release-0.2.0/README.md) · [registro de ejecución](docs/plan-work-space/registro-ejecucion.md).
+
+- Carpeta de app: `out/v0.2.0/Orbita-win32-x64/`.
+- Instalador generado: `out/v0.2.0/make/squirrel.windows/x64/Orbita-0.2.0-Setup.exe`.
+- **No instalado, no firmado y no publicado.** No se reemplazó la instalación 0.1.0. Para probar el EXE usa un `--user-data-dir` absoluto nuevo; sin él comparte datos con la instalación existente. No ejecutes Setup sin backup/autorización.
+
+```powershell
+npm run make:candidate
+node scripts/inspect-release.cjs out/v0.2.0 --compare-build
+$perfil = Join-Path $env:TEMP ('Orbita-v02-' + [guid]::NewGuid())
+& '.\out\v0.2.0\Orbita-win32-x64\Orbita.exe' --workspace "--user-data-dir=$perfil"
+```
+
+Windows limpio/instalación y validación prolongada pendientes. Se excluyen Assistant, Connect, Project Intelligence, modelos y automatizaciones. La siguiente sección conserva el alcance histórico de F12; su evolución está en las especificaciones F15–19.
+
 ## Proyectos locales · Fase 12
 
 Abre **Projects** desde el rail/header y pulsa **+** para registrar un directorio existente. Puedes buscar, seleccionar, renombrar, actualizar su ubicación y quitarlo del registro sin borrar archivos. **Abrir terminal** crea una sesión nueva en ese proyecto; las sesiones existentes y su cwd no cambian al editar el registro. La selección y las asociaciones se recuperan al reiniciar. Git indica metadatos detectados, no ramas ni integridad verificada.
@@ -26,6 +45,8 @@ npm.cmd run test:ui:package
 npm.cmd run build
 npm.cmd run test:ui:desktop
 ```
+
+Para iniciar la UI web usa `npm run serve:renderer`: prepara automáticamente Orbita UI si falta su paquete compilado (declaraciones, bundle y CSS). Si aparece TS2307 para `orbita-ui` con errores NG1010 derivados, reinicia el servidor después de ese build; no cambies los imports a fuentes internas. `ng serve` directo no ejecuta esta preparación.
 
 Para desarrollo simultáneo: `npm run watch:ui` y, tras el primer build, `npm run serve:renderer` en otra terminal si no está ocupado el puerto 4300. No recargar automáticamente Electron con sesiones activas. Órbita importa el paquete compilado mediante su API pública; su tema Warm Graphite permanece en el consumidor.
 

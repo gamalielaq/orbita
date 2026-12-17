@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtempSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -32,8 +33,13 @@ async function run(): Promise<void> {
   await app.whenReady(); await mkdir(report, { recursive: true });
   const directoryA = join(profile, 'Proyecto A [local]'); const directoryB = join(profile, 'Proyecto B');
   const relocated = join(profile, 'Nueva ubicación'); const manual = join(profile, 'cd manual');
+  const linked = join(profile, 'Árbol paralelo');
   for (const directory of [directoryA, directoryB, relocated, manual]) await mkdir(directory);
-  await mkdir(join(directoryA, '.git')); await writeFile(join(directoryA, 'conservar.txt'), 'No borrar ni modificar');
+  const git = (...args: string[]) => execFileSync('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', '-c', 'user.name=Orbita Fixture', '-c', 'user.email=orbita@example.invalid', ...args],
+    { cwd: directoryA, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8' }).trim();
+  git('init', '-b', 'principal');
+  await writeFile(join(directoryA, 'conservar.txt'), 'No borrar ni modificar');
+  git('add', '--', 'conservar.txt'); git('commit', '-m', 'fixture'); git('branch', 'secundaria');
   registerUiProtocol(); main = createWindow(); const window = main;
   const errors: string[] = [];
   window.webContents.on('console-message', event => { if (event.level === 'error') errors.push(event.message); });
@@ -43,11 +49,14 @@ async function run(): Promise<void> {
   let releasePicker: ((value: string | null) => void) | undefined;
   let deferPicker = false;
   let pickerCalls = 0;
+  let acceptGit = false;
+  let gitPrompts = 0;
   const projects = registerProjectIpc(profile, () => main ?? null, async owner => {
     assert.equal(owner, window); pickerCalls++;
     if (deferPicker) return new Promise<string | null>(resolve => { releasePicker = resolve; });
     return nextSelection;
-  });
+  }, async (owner, branch) => { assert.equal(owner, window); assert.equal(branch, 'secundaria'); gitPrompts++; return acceptGit; },
+  async (owner, branch, destination) => { assert.equal(owner, window); assert.equal(branch, 'paralela'); assert.equal(destination, linked); return true; });
   let refresh = () => {};
   const terminal = registerTerminalIpc(undefined, () => refresh(), projects.terminalDirectory);
   closeSessions = () => terminal.closeAll();
@@ -80,6 +89,29 @@ async function run(): Promise<void> {
   const first = await until(catalog, state => state.catalog.projects.length === 1, 'registro desde UI'); const idA = first.catalog.projects[0].id;
   await until(catalog, state => state.observations.find(item => item.id === idA)?.availability === 'available', 'disponibilidad');
   assert.equal((await catalog()).observations.find(item => item.id === idA)?.git, 'detected');
+  await click('.project-git button[aria-expanded]');
+  await until(() => js<string>('document.querySelector(".project-git-head")?.textContent ?? ""'), text => text.includes('principal'), 'rama Git actual en el panel');
+  await click('.project-git summary');
+  await click('.project-git li button');
+  await until(() => js<string>('document.querySelector(".project-git [role=status]")?.textContent ?? ""'), text => text.includes('cancelado'), 'cancelación de rama reflejada');
+  assert.equal(git('branch', '--show-current'), 'principal');
+  acceptGit = true;
+  await click('.project-git li button');
+  await until(() => js<string>('document.querySelector(".project-git-head")?.textContent ?? ""'), text => text.includes('secundaria'), 'cambio Git reflejado en el panel');
+  assert.equal(git('branch', '--show-current'), 'secundaria');
+  assert.equal(gitPrompts, 2);
+  await click('.project-git details:nth-of-type(2) summary');
+  nextSelection = profile;
+  await js(`(() => {const inputs=document.querySelectorAll('.worktree-create input');inputs[0].value='Árbol paralelo';inputs[1].value='paralela';})()`);
+  await click('.worktree-create button');
+  await until(() => js<string>('document.querySelector(".project-git details:nth-of-type(2) ul")?.textContent ?? ""'), text => text.includes('paralela'), 'worktree real creado desde la UI');
+  await click('.project-git details:nth-of-type(2) li:last-child button');
+  const worktreeSession = (await until(ids, value => value.length === 1, 'terminal del worktree'))[0];
+  await until(() => js<string>('document.querySelector("orbita-terminal-view").innerText'), text => text.includes('❯'), 'primer prompt del worktree');
+  assert.equal((await getState(worktreeSession)).cwd, linked);
+  await click('spatial-window-frame .spatial-window-close');
+  await until(ids, value => value.length === 0, 'terminal de worktree cerrada');
+  await click('.project-git button[aria-expanded]');
 
   await js(`(()=>{const e=document.querySelector('select[aria-label="Shell de nuevas terminales"]');e.value='powershell';e.dispatchEvent(new Event('change',{bubbles:true}))})()`);
   await click('button[title="Nueva terminal"]');
@@ -95,6 +127,8 @@ async function run(): Promise<void> {
   const geometry = () => js(`({camera:document.querySelector('.canvas-world').style.transform,frames:[...document.querySelectorAll('spatial-window-frame')].map(e=>[e.dataset.windowId,e.style.left,e.style.top,e.style.width,e.style.height])})`);
   const geometryBefore = await geometry();
   await js('document.querySelectorAll(".xterm-helper-textarea")[1].focus()'); await window.webContents.insertText('borrador_preservado');
+  const draftVisible = () => js<boolean>('document.querySelectorAll("orbita-terminal-view")[1].innerText.includes("borrador_preservado")');
+  await until(draftVisible, Boolean, 'borrador recibido por la terminal antes de anclar');
 
   await click(`button[aria-label="Editar Proyecto A"]`);
   await setName('Proyecto A renombrado');
@@ -112,7 +146,7 @@ async function run(): Promise<void> {
   assert.deepEqual(await ids(), twoIds);
   assert.deepEqual(await geometry(), geometryBefore, 'metadatos y docking conservan cámara/geometría');
   assert.deepEqual(await Promise.all(twoIds.map(getState)), configurationsBefore, 'metadatos y docking no cambian PTYS');
-  assert.equal(await js('document.querySelectorAll("orbita-terminal-view")[1].innerText.includes("borrador_preservado")'), true);
+  await until(draftVisible, Boolean, 'borrador preservado después de anclar y editar');
   await writeFile(join(report, 'projects-floating.png'), (await window.webContents.capturePage()).toPNG());
   await click('button[aria-label="Pin panel"]');
   await writeFile(join(report, 'projects-docked.png'), (await window.webContents.capturePage()).toPNG());
@@ -185,7 +219,9 @@ async function run(): Promise<void> {
   releasePicker!(null); assert.equal(unwrap(await selecting), null); deferPicker = false;
   const foreign = createWindow(false); await loadUi(foreign);
   const denied = await foreign.webContents.executeJavaScript('window.desktop.projects.loadProjects()') as ProjectResult<ProjectState>;
-  assert.equal(denied.ok, false); if (!denied.ok) assert.equal(denied.error.code, 'NOT_AUTHORIZED'); foreign.destroy();
+  assert.equal(denied.ok, false); if (!denied.ok) assert.equal(denied.error.code, 'NOT_AUTHORIZED');
+  assert.equal(await foreign.webContents.executeJavaScript(`window.desktop.projects.git.inspect(${quote(idA)}).then(r=>r.error?.code)`), 'NOT_AUTHORIZED');
+  foreign.destroy();
   assert.deepEqual(errors, [], 'sin errores de renderer/CSP');
   await projects.drain();
   await writeFile(join(report, 'catalog.json'), JSON.stringify(restored, null, 2));
@@ -196,6 +232,7 @@ async function run(): Promise<void> {
     activeAndSearch: true, renameStableIdentity: true, draftFocusAndSelectionAcrossDocking: true, hiddenDraftPreserved: true, firstPromptConfirmsLiteralCwd: true, ptyIdsAndGridPreserved: true, cameraAndGeometryPreserved: true,
     missingAndRelocation: true, removalLeavesFilesAndPtys: true, manualCwdDoesNotChangeRoot: true, restoredProjectIdAndSelection: true,
     restoredBindingAndConfirmedCwd: true, freshPtysOnRestore: restoredIds.length, revokedTokens: true, singlePicker: true, foreignDocumentDenied: true,
+    gitSwitchConfirmedAndCancelled: true, worktreeCreatedFromUi: true, worktreeRequestedCwdConfirmed: true,
     consoleErrors: errors, ownedSessionsClosedBeforeExit: true }, null, 2));
   console.log('F12 Electron: registro/UI/IPC/PTY/restauración verificados.');
   app.exit(0);

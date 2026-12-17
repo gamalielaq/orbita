@@ -1,0 +1,79 @@
+
+> workspace-espacial@0.2.0 make:candidate
+> npm run build && node scripts/make-v02-candidate.cjs
+
+
+> workspace-espacial@0.2.0 build
+> npm run build:renderer && npm run build:desktop
+
+
+> workspace-espacial@0.2.0 build:renderer
+> npm run build:ui && ng build workspace-espacial
+
+
+> workspace-espacial@0.2.0 build:ui
+> ng build orbita-ui --configuration production
+
+❯ Building...
+✔ Building...
+Compiling orbita-ui...
+Library bundle generation complete. [9.258 seconds] - 2026-12-17T16:40:33.465Z
+Output location: D:/DESK/dist/orbita-ui
+
+❯ Building...
+✔ Building...
+Initial chunk files | Names         |  Raw size | Estimated transfer size
+main-F4AADTLP.js    | main          | 653.77 kB |               153.33 kB
+styles-M3ZNWRCV.css | styles        |  69.27 kB |                 9.98 kB
+
+                    | Initial total | 723.04 kB |               163.31 kB
+
+Application bundle generation complete. [12.540 seconds] - 2026-12-17T16:40:49.073Z
+
+Output location: D:\DESK\dist\renderer
+
+
+> workspace-espacial@0.2.0 build:desktop
+> tsc -p tsconfig.desktop.json && tsc -p tsconfig.preload.json
+
+{
+  "version": "0.2.0",
+  "status": "local-candidate-not-installed",
+  "libraryVersion": "0.1.0",
+  "platform": "win32",
+  "arch": "x64",
+  "runtimeMatchesBuild": true,
+  "nativePrebuildsUnpacked": true,
+  "developmentAndUserDataExcluded": true,
+  "installedApplicationUntouched": true,
+  "packaged": "D:\\DESK\\out\\v0.2.0\\Orbita-win32-x64",
+  "artifacts": [
+    {
+      "path": "D:\\DESK\\out\\v0.2.0\\Orbita-win32-x64\\Orbita.exe",
+      "bytes": 250777088,
+      "machine": "x64",
+      "sha256": "2bac8046d61eae2dfcbef74374745781b5f49c720f481a6a2a59a8283008d0f7"
+    },
+    {
+      "path": "D:\\DESK\\out\\v0.2.0\\Orbita-win32-x64\\resources\\app.asar",
+      "bytes": 31752491,
+      "sha256": "73c6e24a5c875cf68326e6e3894d207949847e71eaab25690c830cee03a47482"
+    },
+    {
+      "path": "D:\\DESK\\out\\v0.2.0\\make\\squirrel.windows\\x64\\RELEASES",
+      "bytes": 77,
+      "sha256": "f545a22cefed6f5dc1f263e29afaad16a3e4183349af83665a8c11817b801f12"
+    },
+    {
+      "path": "D:\\DESK\\out\\v0.2.0\\make\\squirrel.windows\\x64\\Orbita-0.2.0-Setup.exe",
+      "bytes": 164393984,
+      "machine": "x86",
+      "sha256": "c771c8943b3dabadd55dafbf5d50ff9c48b33667370e069d1275d5717c57f833"
+    },
+    {
+      "path": "D:\\DESK\\out\\v0.2.0\\make\\squirrel.windows\\x64\\orbita-0.2.0-full.nupkg",
+      "bytes": 163597885,
+      "sha256": "046c77cc5a3a8056b1e1588fcf155808acf4e1281ad4d24b67b1c8eab7bc0439"
+    }
+  ]
+}

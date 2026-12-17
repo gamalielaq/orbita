@@ -1,7 +1,9 @@
 import { access, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import type { TerminalFailure, TerminalProfile } from '../../shared/terminal-api.js';
+import type { TerminalFailure } from '../../shared/terminal-api.js';
+import type { BuiltinProfile } from '../../shared/terminal-profiles.js';
+import { inspectLocalDirectory } from '../filesystem/local-directory.cjs';
 
 export class TerminalFault extends Error {
   constructor(readonly code: TerminalFailure['code'], message: string) { super(message); }
@@ -9,29 +11,46 @@ export class TerminalFault extends Error {
 
 const localPath = (path: string) => /^[A-Za-z]:[\\/]/.test(path) && !path.includes('\0');
 
-export async function resolveWindowsShell(profile?: TerminalProfile, cwd?: string) {
-  if (process.platform !== 'win32') throw new TerminalFault('SHELL_UNAVAILABLE', 'El motor de esta fase requiere Windows.');
-  const requested = cwd ?? homedir();
-  let directory: string;
-  try {
-    if (!localPath(requested)) throw new Error();
-    directory = await realpath(requested);
-    if (!localPath(directory) || !(await stat(directory)).isDirectory()) throw new Error();
-  } catch { throw new TerminalFault('INVALID_CWD', 'Selecciona un directorio local existente con ruta absoluta.'); }
+export async function resolveTerminalDirectory(path?: string): Promise<string> {
+  try { return (await inspectLocalDirectory(path ?? homedir(), true)).directory; }
+  catch { throw new TerminalFault('INVALID_CWD', 'Selecciona un directorio local existente con ruta absoluta.'); }
+}
 
+export async function detectWindowsShells(): Promise<Map<BuiltinProfile, string>> {
+  const detected = new Map<BuiltinProfile, string>();
+  if (process.platform !== 'win32') return detected;
   const system = process.env.SystemRoot ?? '';
   const programs = [process.env.ProgramW6432, process.env.ProgramFiles];
-  const candidates: Record<TerminalProfile, string[]> = {
+  const candidates: Record<BuiltinProfile, string[]> = {
     pwsh: programs.flatMap(path => path && localPath(path) ? [join(path, 'PowerShell', '7', 'pwsh.exe')] : []),
     powershell: localPath(system) ? [join(system, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')] : [],
     cmd: localPath(system) ? [join(system, 'System32', 'cmd.exe')] : [],
+    gitbash: programs.flatMap(path => path && localPath(path) ? [join(path, 'Git', 'bin', 'bash.exe')] : []),
   };
-  for (const name of profile ? [profile] : ['pwsh', 'powershell', 'cmd'] as const) {
+  for (const name of ['pwsh', 'powershell', 'cmd', 'gitbash'] as const) {
     for (const executable of candidates[name]) {
-      try { await access(executable); }
+      try { await access(executable); if (!(await stat(executable)).isFile()) continue; }
       catch { continue; }
-      return { profile: name, cwd: directory, executable, args: name === 'cmd' ? ['/d'] : ['-NoLogo', '-NoProfile'] };
+      detected.set(name, executable); break;
     }
   }
-  throw new TerminalFault('SHELL_UNAVAILABLE', 'No se encontró la shell solicitada en las ubicaciones admitidas.');
+  return detected;
+}
+
+export async function resolveWindowsShell(profile?: BuiltinProfile, cwd?: string) {
+  const directory = await resolveTerminalDirectory(cwd);
+  const detected = await detectWindowsShells();
+  const resolved = profile ?? detected.keys().next().value;
+  const executable = resolved && detected.get(resolved);
+  if (!resolved || !executable) throw new TerminalFault('SHELL_UNAVAILABLE', 'La shell seleccionada no está disponible. Elige otra para reintentar.');
+  return { profile: resolved, cwd: directory, executable, args: resolved === 'cmd' ? ['/d'] : resolved === 'gitbash' ? ['--noprofile', '--norc', '-i'] : ['-NoLogo', '-NoProfile'] };
+}
+
+export async function resolveProfileExecutable(path: string): Promise<string> {
+  try {
+    if (process.platform !== 'win32' || !/^[A-Z]:[\\/][^:\x00-\x1f\x7f]+\.exe$/i.test(path)) throw new Error();
+    const executable = await realpath(path);
+    if (!/^[A-Z]:[\\/][^:\x00-\x1f\x7f]+\.exe$/i.test(executable) || /[\\/](?:cmd|command)\.exe$/i.test(executable) || !(await stat(executable)).isFile()) throw new Error();
+    return executable;
+  } catch { throw new TerminalFault('SHELL_UNAVAILABLE', 'Selecciona un ejecutable local .exe disponible. Para CMD, usa el perfil integrado.'); }
 }

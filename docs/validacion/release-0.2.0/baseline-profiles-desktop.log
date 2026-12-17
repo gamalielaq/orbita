@@ -1,0 +1,6 @@
+
+> workspace-espacial@0.1.0 test:profiles:desktop
+> electron dist/desktop/tests/terminal-profiles-desktop.cjs
+
+
+[Error: Render frame was disposed before the request completed]

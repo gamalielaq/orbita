@@ -47,6 +47,24 @@ F12 autorizada: catálogo Core separado `projects.json` esquema 1, manteniendo l
 
 Main presenta el selector nativo y concede tokens temporales por documento/generación/propósito; terminales nuevas se solicitan por ProjectId y se resuelven en Core. Cambios del registro no cambian procesos ni cwd; restaurar utiliza el cwd confirmado del layout. Application Shell compone el dominio con Orbita UI 0.1.0, que no cambia. La prueba real descubrió cambio de ubicación en PowerShell EncodedCommand: se establece LiteralPath escapado en el bootstrap antes del primer prompt y se falla si no está disponible, sin tocar entrada/portapapeles de sesiones existentes. [Arquitectura](../arquitectura/proyectos-locales.md) · [alcance/pruebas](../especificaciones/fase-12.md).
 
+## Varios workspaces — ADR-018
+
+[F15](../especificaciones/fase-15.md) conserva `workspace.json` como fuente de migración y guarda el catálogo nuevo en `workspaces.json`. Main usa el par workspace/marco para asociar las PTY; las vistas de los espacios visitados siguen montadas e inertes en segundo plano. Se descartó desacoplar xterm y reconstruir su búfer durante cada cambio: conservar el montaje permite seguir consumiendo salida con la cola acotada existente y no perder el estado del terminal. El límite global de 16 sesiones se conserva.
+
+## Perfiles de terminal — ADR-019
+
+[F16](../especificaciones/fase-16.md) conserva los identificadores de shells integradas y añade referencias `custom:<UUID>`. Las definiciones de perfiles se guardan separadas del layout. Main resuelve el perfil y el cwd, y entrega al motor existente un ejecutable y un vector de argumentos. Restaurar un marco personalizado requiere iniciarlo explícitamente, porque su ejecutable y argv pueden realizar acciones al arrancar.
+
+## Lanzador de agentes CLI — ADR-020
+
+[F17](../especificaciones/fase-17.md) resuelve agentes conocidos desde Main/Core y crea una PTY dedicada. Las instalaciones npm admitidas se ejecutan mediante Node con la entrada reconocida del paquete, sin ejecutar el wrapper ni interpolar datos del renderer en una shell. Cada marco guarda el identificador y requiere arranque explícito al restaurarse.
+
+## Candidato local y cierre nativo — ADR-021
+
+[F19](../especificaciones/fase-19.md) conserva Forge/Squirrel y los prebuilds node-pty x64 unpacked, verificados desde EXE real. La aplicación/lock pasan a 0.2.0; Orbita UI continúa 0.1.0. Salida aislada `out/v0.2.0`, sin instalación, firma o publicación. Instalación limpia/upgrade/desinstalación quedan pendientes en VM autorizada, no se prueban sobre los datos reales.
+
+Un exit nativo `0xC0000409` durante cierre obligó a comprobar el código de proceso en el runner, no solo sus aserciones. Core retiene las retiradas hasta onExit o timeout acotado (1500ms) y deja 250ms para callbacks; Main espera el drenaje antes de quit. Se preserva el guardado final y no se modifican node-pty ni los protocolos de clipboard. Los recorridos posteriores del candidato salieron con 0, incluidos cierres tempranos. No se convierte en garantía de estabilidad universal. [Resultados, reintentos y métricas](../validacion/release-0.2.0/README.md).
+
 ## Decisiones pendientes
 
 | Fase | Decisión pendiente | Evidencia necesaria |

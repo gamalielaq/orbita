@@ -2,6 +2,12 @@
 
 Inventario de Órbita actualizado para la [**Fase 08.1 — Navegación visual de directorios**](../especificaciones/fase-08.1.md), con aceptación pendiente. Para las fases planificadas, consulta el [roadmap](../especificaciones/roadmap.md).
 
+## Project Workspace v0.2.0 — F13–19
+
+El working tree incorpora `core/git/git-repository.cts`, `persistence/workspace-collection.cts`/`settings-store.cts`, `terminal/profile-catalog.cts`/`agent-launcher.cts`; contratos Git/perfiles/agentes/settings en Shared y adaptadores IPC concretos en Main. El renderer añade `project-git.ts`, `workspace-collection.service.ts`/`workspace-switcher.ts`, editor/servicio de perfiles, lanzador y `features/settings`. Se mantienen los límites anteriores; no se traslada negocio a Orbita UI.
+
+Especificaciones [F15](../especificaciones/fase-15.md), [F16](../especificaciones/fase-16.md), [F17](../especificaciones/fase-17.md), [F18](../especificaciones/fase-18.md), [F19](../especificaciones/fase-19.md) y plan consolidado documentan contratos/evolución. F19 añade `make-v02-candidate.cjs`, inspección versionada y fixtures `release-v02-*`. La coordinación de cierre aguarda el drenaje de PTYS propias antes de terminar Main. El inventario y árbol históricos siguientes no sustituyen estos módulos nuevos.
+
 ## Fase 12 — proyectos locales
 
 [Arquitectura y catálogo detallados](proyectos-locales.md): `shared/project-api.ts`, `core/projects/{project-validation,project-manager,project-directory,git-detector}.cts`, `core/filesystem/local-directory.cts`, `core/persistence/project-store.cts`, `main/project-ipc.cts` y `renderer/app/features/projects/{project.service,projects-workspace,project-list,project-editor}.ts` con `_projects.scss`. `tests/projects.test.cts`, `projects-desktop.cts` y `projects-packaged.cjs` verifican las capas. Shell coordina el dominio y SpatialWorkspace conserva la infraestructura; no se añade negocio a Orbita UI. El árbol histórico de fases anteriores se mantiene debajo como referencia.

@@ -18,10 +18,13 @@
 <span class="font-label text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant">New Workspace</span>
 } @else {
 <!-- Workspace Selector -->
+        <ng-content select="orbita-workspace-switcher" />
+        @if (!workspaceSwitcher()) {
         <button type="button" (click)="pending.emit('Multiple workspaces')" aria-disabled="true" title="Not available yet" class="inline-flex items-center gap-xs px-sm py-xs rounded hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change">
           <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">{{ workspaceName() }}</span>
           <span class="material-symbols-outlined text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">unfold_more</span>
         </button>
+        }
 
         <div class="h-3.5 w-px bg-light-outline-variant dark:bg-dark-outline-variant"></div>
 

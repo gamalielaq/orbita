@@ -1,0 +1,5 @@
+
+> workspace-espacial@0.1.0 test:agents:desktop
+> node tests/agent-launcher-desktop.cjs
+
+F17: fixture npm con argv/cwd reales, 2 PTY, exit 17, workspace y restauración manual.

@@ -1,0 +1,149 @@
+{
+  "platform": "win32",
+  "electron": "45.7.0",
+  "profile": "C:\\Users\\ACER\\AppData\\Local\\Temp\\orbita-v02-bench-FgW453",
+  "method": "Production Main, isolated userData; 100 lines/PTY, 6 workspace roundtrips; CPU/RSS Electron only, excludes shell processes; no universal performance threshold",
+  "results": [
+    {
+      "count": 1,
+      "idle": {
+        "cpu": 0,
+        "mib": 470.390625
+      },
+      "samples": [
+        {
+          "cpu": 3.50152180711466,
+          "mib": 473.640625
+        },
+        {
+          "cpu": 3.218284310018989,
+          "mib": 476.5
+        },
+        {
+          "cpu": 3.106615246882217,
+          "mib": 484.8203125
+        },
+        {
+          "cpu": 3.0065032543416894,
+          "mib": 487.53125
+        },
+        {
+          "cpu": 3.769041047985621,
+          "mib": 491.4453125
+        },
+        {
+          "cpu": 3.1184337556214574,
+          "mib": 494.39453125
+        }
+      ],
+      "averageCpu": 3.2867332369941056,
+      "peakMib": 494.39453125,
+      "switchRoundtripMs": [
+        549.5437000000002,
+        483.4236000000001,
+        551.0301999999992,
+        485.559299999999,
+        478.7963,
+        484.3217999999997
+      ],
+      "frameP95Ms": 16.899999999999636,
+      "outputLinesPerTerminal": 100,
+      "lostOrMisroutedLines": 0,
+      "sameSessionsAndGrid": true
+    },
+    {
+      "count": 4,
+      "idle": {
+        "cpu": 2.8044546694930905,
+        "mib": 548.70703125
+      },
+      "samples": [
+        {
+          "cpu": 5.747040063308246,
+          "mib": 557.9296875
+        },
+        {
+          "cpu": 6.484136393867926,
+          "mib": 568.5390625
+        },
+        {
+          "cpu": 6.074244818552688,
+          "mib": 575.30078125
+        },
+        {
+          "cpu": 6.46810714050274,
+          "mib": 588.85546875
+        },
+        {
+          "cpu": 5.750866805962995,
+          "mib": 590.39453125
+        },
+        {
+          "cpu": 5.461361385234513,
+          "mib": 590.95703125
+        }
+      ],
+      "averageCpu": 5.997626101238185,
+      "peakMib": 590.95703125,
+      "switchRoundtripMs": [
+        530.8385000000017,
+        528.6049000000021,
+        487.54449999999997,
+        550.8639000000003,
+        507.03280000000086,
+        490.15949999999793
+      ],
+      "frameP95Ms": 16.899999999997817,
+      "outputLinesPerTerminal": 100,
+      "lostOrMisroutedLines": 0,
+      "sameSessionsAndGrid": true
+    },
+    {
+      "count": 8,
+      "idle": {
+        "cpu": 5.745168190787769,
+        "mib": 655.875
+      },
+      "samples": [
+        {
+          "cpu": 8.694418701412788,
+          "mib": 661.81640625
+        },
+        {
+          "cpu": 5.8797913892714675,
+          "mib": 666.30078125
+        },
+        {
+          "cpu": 8.385635327212679,
+          "mib": 665.28125
+        },
+        {
+          "cpu": 9.024986820924717,
+          "mib": 672.4453125
+        },
+        {
+          "cpu": 9.097267376861385,
+          "mib": 677.0703125
+        },
+        {
+          "cpu": 11.131632514976786,
+          "mib": 678.88671875
+        }
+      ],
+      "averageCpu": 8.702288688443303,
+      "peakMib": 678.88671875,
+      "switchRoundtripMs": [
+        564.9945000000007,
+        578.4639000000025,
+        520.3511999999973,
+        514.7392000000036,
+        523.0581999999995,
+        513.8439999999973
+      ],
+      "frameP95Ms": 16.900000000001455,
+      "outputLinesPerTerminal": 100,
+      "lostOrMisroutedLines": 0,
+      "sameSessionsAndGrid": true
+    }
+  ]
+}

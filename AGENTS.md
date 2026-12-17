@@ -28,3 +28,10 @@ Consulta `docs/arquitectura/orbita-ui.md` para el procedimiento de incorporació
 - Registrar, seleccionar, editar, relocalizar y quitar no envía entrada ni altera sesiones existentes. La asociación de marco describe origen; el cwd confirmado pertenece a la terminal. Metadatos/asociaciones no sustituyen las configuraciones que controlan la identidad de las vistas.
 - Mantén `workspace.json` esquema 1 y `projects.json` versionado separado, con recuperación conservadora y sin IDs de PTY/proceso. No sobrescribas corrupción/versiones futuras o cambios externos. Reconciliar asociaciones no autoriza cerrar ni crear PTYS.
 - El renderer solicita altas/relocalizaciones con selección nativa temporal y terminales por ProjectId; Main verifica propósito, propietario, generación y datos. Valida el cwd real al primer prompt, no solo el DTO de creación. Git es detección pasiva de metadatos, sin ejecutar código del proyecto.
+
+## Project Workspace v0.2 — F13–19 autorizadas
+
+- Los límites de F12 anteriores documentan su entrega original. El plan aprobado de `docs/plan-work-space/orbita_plan_completo.md` autoriza Git/worktrees, múltiples workspaces, perfiles, lanzador CLI y preferencias. Consulta el roadmap vigente, las especificaciones F15–19 y el registro antes de continuar. Assistant/Connect/Intelligence/modelos/automatizaciones siguen excluidos.
+- La versión de app es 0.2.0, candidata local; Orbita UI conserva 0.1.0. `npm run make:candidate` escribe solo `out/v0.2.0`. No ejecutar Setup ni el EXE empaquetado con datos reales para probar: usar un `--user-data-dir` absoluto aislado.
+- Las pruebas de release deben exigir exit 0 del proceso, no solo aserciones. ConPTY requiere drenaje de sus notificaciones antes de terminar Main; no descargar el addon ni saltar el cierre coordinado para ocultar fallos. Nunca terminar procesos ajenos.
+- Migrar el layout v0.1 conserva su archivo; el catálogo v2 se escribe con la primera modificación real. Restaurar perfiles personalizados/agentes requiere acción explícita, sin replay. Registrar todos los intentos fallidos, versiones y hashes; no declarar instalación limpia o firma sin ejecutarlas.

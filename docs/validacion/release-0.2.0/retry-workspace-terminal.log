@@ -1,0 +1,8 @@
+
+> workspace-espacial@0.1.0 test:workspace-terminal
+> electron dist/desktop/tests/workspace-terminal-desktop.cjs
+
+
+Error occurred in handler for 'projects:load': [Error: No handler registered for 'projects:load']
+Error occurred in handler for 'projects:load': [Error: No handler registered for 'projects:load']
+Workspace: cuatro PTY reales, foco, salida fuera de vista, resize, cwd, cierres y recarga (DPR 1). Electron agregado (sin shells): base 500 MiB / 0.0 % CPU; cuatro vistas en uso 639 MiB / 12.9 % CPU.

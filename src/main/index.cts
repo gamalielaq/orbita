@@ -2,8 +2,15 @@ import { app, type BrowserWindow } from 'electron';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { WORKSPACE_FILENAME } from '../core/persistence/workspace-store.cjs';
+import { WORKSPACE_COLLECTION_FILENAME } from '../core/persistence/workspace-collection.cjs';
 import { createWindow, loadUi, registerDesktopIpc, registerUiProtocol } from './window.cjs';
 import { registerTerminalIpc } from './terminal-ipc.cjs';
+import { registerProfileIpc } from './profile-ipc.cjs';
+import { TerminalProfileCatalog } from '../core/terminal/profile-catalog.cjs';
+import { AgentLauncher } from '../core/terminal/agent-launcher.cjs';
+import { registerAgentIpc } from './agent-ipc.cjs';
+import { registerSettingsIpc } from './settings-ipc.cjs';
+import { SettingsStore } from '../core/persistence/settings-store.cjs';
 import { registerProjectIpc } from './project-ipc.cjs';
 import { registerWorkspaceIpc } from './workspace-ipc.cjs';
 import { configureStorage, installerStartup } from './installation.cjs';
@@ -17,7 +24,8 @@ function openWindow(terminal: ReturnType<typeof registerTerminalIpc>, workspace:
     mainWindow = window;
     window.on('closed', () => { mainWindow = null; });
     const layoutPath = join(app.getPath('userData'), WORKSPACE_FILENAME);
-    const firstStart = !existsSync(layoutPath) && !existsSync(`${layoutPath}.bak`);
+    const collectionPath = join(app.getPath('userData'), WORKSPACE_COLLECTION_FILENAME);
+    const firstStart = [layoutPath, collectionPath].every(path => !existsSync(path) && !existsSync(`${path}.bak`));
     const mode = terminalLab ? 'lab' : process.argv.includes('--welcome') || (firstStart && !process.argv.includes('--workspace')) ? 'welcome' : 'workspace';
     terminal.allow(window.webContents, mode);
     if (!terminalLab) workspace.protectClose(window);
@@ -34,15 +42,35 @@ void app.whenReady().then(async () => {
     registerUiProtocol();
     registerDesktopIpc(() => mainWindow);
     let refresh = () => {};
-    const projects = registerProjectIpc(app.getPath('userData'), () => terminalLab ? null : mainWindow);
-    const terminal = registerTerminalIpc(undefined, () => refresh(), projects.terminalDirectory);
+    let workspaceAllowed = (_id: string) => false;
+    const projects = registerProjectIpc(app.getPath('userData'), () => terminalLab ? null : mainWindow, undefined, undefined, undefined, id => workspaceAllowed(id));
+    const profiles = new TerminalProfileCatalog(app.getPath('userData'));
+    registerProfileIpc(() => terminalLab ? null : mainWindow, profiles);
+    const agents = new AgentLauncher(app.getPath('userData'));
+    registerAgentIpc(() => terminalLab ? null : mainWindow, agents);
+    const settings = new SettingsStore(app.getPath('userData'));
+    registerSettingsIpc(() => terminalLab ? null : mainWindow, settings);
+    const terminal = registerTerminalIpc(undefined, () => refresh(), projects.terminalDirectory, id => workspaceAllowed(id), profiles, agents);
     const workspace = registerWorkspaceIpc(app.getPath('userData'), () => terminalLab ? null : mainWindow,
-        snapshot => mainWindow ? terminal.snapshot(mainWindow.webContents, snapshot) : snapshot,
-        { loaded: projects.workspaceLoaded, beforeClose: projects.drain });
+        (snapshot, scoped) => mainWindow ? terminal.snapshot(mainWindow.webContents, snapshot, scoped) : snapshot,
+        { loaded: projects.workspaceLoaded, beforeClose: async () => { await Promise.all([projects.drain(), profiles.drain(), agents.drain(), settings.drain()]); }, collection: {
+            loaded: projects.collectionLoaded, legacyProject: projects.legacyProject,
+            settings: async () => (await settings.read()).settings,
+            sessionCount: (owner, id) => terminal.workspaceCount(owner.webContents, id),
+            removed: async (owner, id) => {
+                if (!owner.isDestroyed()) terminal.closeWorkspace(owner.webContents, id);
+                await projects.removeWorkspace(id).catch(() => {}); // Reconcile on the next load if the catalog is read-only.
+            },
+        } });
+    workspaceAllowed = workspace.hasWorkspace;
     refresh = workspace.refresh;
+    let nativeShutdown: Promise<void> | undefined;
+    let nativeDrained = false;
     app.on('before-quit', event => {
         if (mainWindow && !terminalLab) { event.preventDefault(); quitting = true; mainWindow.close(); return; }
-        terminal.closeAll();
+        if (nativeDrained) return;
+        event.preventDefault();
+        nativeShutdown ??= terminal.shutdown().then(() => { nativeDrained = true; app.quit(); });
     });
     openWindow(terminal, workspace);
     app.on('activate', () => { if (!mainWindow && !quitting) openWindow(terminal, workspace); });

@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Arranque de serve/watch del renderer prepara Orbita UI si falta su APF compilado, evitando TS2307 y NG1010 derivados; no reconstruye si el paquete ya está completo ni cambia los imports públicos. Cuatro pruebas del prerequisito y build real aislado/producción verificados. Sin regenerar el instalador por este ajuste de desarrollo.
+
+## 0.2.0 — Candidato local Windows
+
+- Project Workspace: Git/ramas y worktrees, múltiples workspaces sin recrear sesiones, perfiles, lanzador OpenCode/Codex/Pi y preferencias. Alcances y límites en especificaciones F15–19 y plan maestro.
+- Migración perezosa desde layout 0.1 conservando el archivo; restauración de terminales frescas y arranque explícito de agentes/perfiles personalizados.
+- Drenaje acotado de ConPTY y barrera de quit para evitar terminar Main con callbacks nativos pendientes; pruebas de release exigen exit 0.
+- Core 40/40, Orbita UI 12/12 y paquete npm independiente; benchmark 1/4/8, pruebas del EXE, migración fixture y arranque sin Node/npm global. Se conservan intentos fallidos e intermitencias.
+- Setup y copia local en `out/v0.2.0`, hashes/verificación documentados. No se instaló, firmó o publicó; no se sustituyen los artefactos/instalación 0.1.0.
+- Orbita UI sigue 0.1.0; dependencias sin cambios. Windows limpio, instalación/upgrade real, estabilidad prolongada y 7 alertas de tooling pendientes.
+
+## Entregas previas de desarrollo
+
 ### Fase 12 · Proyectos locales
 
 - Registro real, IDs estables, búsqueda, selección, edición/relocalización y baja no destructiva; disponibilidad, aliases y huella física del directorio.

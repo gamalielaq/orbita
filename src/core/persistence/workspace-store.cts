@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { open, rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { SavedTerminal, SavedWindow, WorkspaceLoad, WorkspaceSave, WorkspaceSnapshot } from '../../shared/workspace-api.js';
+import { isBuiltinProfile, isCustomProfile } from '../../shared/terminal-profiles.js';
+import { isAgentId } from '../../shared/agent-api.js';
 
 export const WORKSPACE_FILENAME = 'workspace.json';
 const MAX_BYTES = 512 * 1024;
@@ -20,12 +22,14 @@ function number(input: unknown, min: number, max: number): number {
   if (typeof input !== 'number' || !Number.isFinite(input) || input < min || input > max) throw invalid();
   return input;
 }
-function terminal(input: unknown): SavedTerminal {
-  const { profile, cwd } = fields(input, ['profile', 'cwd']);
-  if (profile !== 'auto' && profile !== 'powershell' && profile !== 'pwsh' && profile !== 'cmd') throw invalid();
+function terminal(input: unknown, agentAllowed = false): SavedTerminal {
+  const hasAgent = agentAllowed && !!input && typeof input === 'object' && Object.hasOwn(input, 'agent');
+  const { profile, cwd, agent } = fields(input, hasAgent ? ['profile', 'cwd', 'agent'] : ['profile', 'cwd']);
+  if (profile !== 'auto' && !isBuiltinProfile(profile) && !isCustomProfile(profile)) throw invalid();
   const directory = cwd === null ? null : text(cwd, 4096);
   if (directory && !/^[A-Za-z]:[\\/]/.test(directory)) throw invalid();
-  return { profile, cwd: directory };
+  if (hasAgent && !isAgentId(agent)) throw invalid();
+  return { profile, cwd: directory, ...(isAgentId(agent) ? { agent } : {}) };
 }
 
 export function validateWorkspace(input: unknown): WorkspaceSnapshot {
@@ -38,7 +42,7 @@ export function validateWorkspace(input: unknown): WorkspaceSnapshot {
     const id = text(entry.id, 64);
     if (entry.kind !== 'terminal' || !Number.isInteger(order) || !/^[a-zA-Z0-9_-]+$/.test(id)) throw invalid();
     return { id, kind: 'terminal', title: text(entry.title, 160), x: number(entry.x, -1e8, 1e8), y: number(entry.y, -1e8, 1e8),
-      width: number(entry.width, 200, 1e6), height: number(entry.height, 145, 1e6), order, terminal: terminal(entry.terminal) };
+      width: number(entry.width, 200, 1e6), height: number(entry.height, 145, 1e6), order, terminal: terminal(entry.terminal, true) };
   });
   const activeId = data.activeId === null ? null : text(data.activeId, 64);
   const ids = new Set(windows.map(window => window.id));
@@ -70,12 +74,13 @@ async function inspect(path: string): Promise<DiskFile> {
   } catch (error) { return { status: code(error) === 'ENOENT' ? 'missing' : 'unreadable' }; }
 }
 
-async function replace(path: string, contents: string): Promise<void> {
+export async function replaceWorkspaceFile(path: string, contents: string, authorized: () => boolean = () => true): Promise<void> {
   const temporary = `${path}.${randomUUID()}.tmp`;
   try {
     const handle = await open(temporary, 'wx', 0o600);
     try { await handle.writeFile(contents, 'utf8'); await handle.sync(); }
     finally { await handle.close(); }
+    if (!authorized()) throw new Error('La solicitud ya no está autorizada.');
     await rename(temporary, path);
   } finally { await unlink(temporary).catch(() => {}); }
 }
@@ -122,8 +127,8 @@ export class WorkspaceStore {
         if (primary.status === 'valid' && serialize(primary.snapshot) === json) return { ok: true };
         const backup = await inspect(this.backup);
         if (backup.status !== 'missing' && backup.status !== 'valid') return { ok: false, message: 'La copia del workspace no es legible o compatible. Se conservó.' };
-        if (primary.status === 'valid') await replace(this.backup, serialize(primary.snapshot));
-        await replace(this.path, json);
+        if (primary.status === 'valid') await replaceWorkspaceFile(this.backup, serialize(primary.snapshot));
+        await replaceWorkspaceFile(this.path, json);
         return { ok: true };
       } catch { return { ok: false, message: 'No se pudo guardar el workspace. Se conservó la última versión válida.' }; }
     });

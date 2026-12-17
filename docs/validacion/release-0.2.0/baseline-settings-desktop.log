@@ -1,0 +1,5 @@
+
+> workspace-espacial@0.1.0 test:settings:desktop
+> node tests/settings-desktop.cjs
+
+F18 Electron: tema flotante/anclado, cuadrícula, ajustes sin recrear PTY, defaults en nuevo workspace, reinicio y reset no destructivo.

@@ -6,15 +6,31 @@ import { ProjectManager } from '../core/projects/project-manager.cjs';
 import { requireDirectory } from '../core/projects/project-directory.cjs';
 import { fields, frameId, invalid, projectId, ProjectFault, revision, text } from '../core/projects/project-validation.cjs';
 import type { ProjectResult } from '../shared/project-api.js';
-import type { WorkspaceSnapshot } from '../shared/workspace-api.js';
+import type { WorkspaceCollection, WorkspaceSnapshot } from '../shared/workspace-api.js';
 import { isWorkspaceUrl, uiOrigin } from './window.cjs';
+import { GitFault, GitRepository, isOid, validWorktreeFolder } from '../core/git/git-repository.cjs';
+import type { GitResult } from '../shared/git-api.js';
 
 type Picker = (owner: BrowserWindow) => Promise<string | null>;
 const pick: Picker = async owner => {
   const result = await dialog.showOpenDialog(owner, { title: 'Registrar directorio de proyecto existente', properties: ['openDirectory'] });
   return result.canceled ? null : result.filePaths[0] ?? null;
 };
-export function registerProjectIpc(directory: string, getWindow: () => BrowserWindow | null, pickDirectory: Picker = pick) {
+type GitConfirmation = (owner: BrowserWindow, branch: string) => Promise<boolean>;
+const confirmBranch: GitConfirmation = async (owner, branch) => (await dialog.showMessageBox(owner, {
+  type: 'warning', title: 'Cambiar rama local', message: `¿Cambiar a «${branch}»?`,
+  detail: 'Las terminales y procesos abiertos en el mismo árbol de trabajo verán los archivos de la nueva rama.',
+  buttons: ['Cancelar', 'Cambiar rama'], defaultId: 0, cancelId: 0, noLink: true,
+})).response === 1;
+type WorktreeConfirmation = (owner: BrowserWindow, branch: string, destination: string) => Promise<boolean>;
+const confirmWorktree: WorktreeConfirmation = async (owner, branch, destination) => (await dialog.showMessageBox(owner, {
+  title: 'Crear worktree', message: `Crear el worktree de «${branch}»`, detail: destination,
+  buttons: ['Cancelar', 'Crear'], defaultId: 0, cancelId: 0, noLink: true,
+})).response === 1;
+
+export function registerProjectIpc(directory: string, getWindow: () => BrowserWindow | null, pickDirectory: Picker = pick,
+  confirmGit: GitConfirmation = confirmBranch, confirmWorktreeCreation: WorktreeConfirmation = confirmWorktree,
+  workspaceAllowed: (id: string) => boolean = () => false) {
   const generations = new WeakMap<WebContents, number>();
   const selections = new Map<string, { owner: WebContents; generation: number; projectId: string | null; directory: string; expires: number }>();
   const choosing = new Set<WebContents>();
@@ -111,16 +127,93 @@ export function registerProjectIpc(directory: string, getWindow: () => BrowserWi
   route('remove', 2, (_event, [id, version], current) => manager.remove(projectId(id), revision(version), current));
   route('set-active', 1, (_event, [id], current) => manager.select(id === null ? null : projectId(id), current));
   route('refresh', 1, (_event, [id]) => manager.refresh(projectId(id)));
-  route('forget-terminal', 1, (_event, [id], current) => manager.forget(workspaceId, frameId(id), current));
+  route('forget-terminal', 2, (_event, [id, scope], current) => {
+    const space = scope === null ? workspaceId : text(scope, 64);
+    if (scope !== null && !workspaceAllowed(space)) return Promise.reject(new ProjectFault('NOT_AUTHORIZED', 'Workspace no autorizado.'));
+    return manager.forget(space, frameId(id), () => current() && (scope === null || workspaceAllowed(space)));
+  });
+  const git = new GitRepository();
+  let pendingGit = 0;
+  let confirmingGit = false;
+  function gitRoute<T>(name: string, run: (event: IpcMainInvokeEvent, argument: unknown, current: () => boolean) => Promise<T>) {
+    ipcMain.handle(`project-git:${name}`, async (event, ...args: unknown[]): Promise<GitResult<T>> => {
+      if (!authorized(event)) return { ok: false, error: { code: 'NOT_AUTHORIZED', message: 'Documento de proyectos no autorizado.' } };
+      if (args.length !== 1) return { ok: false, error: { code: 'INVALID_ARGUMENT', message: 'Solicitud Git inválida.' } };
+      if (pendingGit >= 4) return { ok: false, error: { code: 'BUSY', message: 'Hay demasiadas operaciones Git pendientes.' } };
+      const generation = watch(event.sender);
+      const current = () => authorized(event) && generations.get(event.sender) === generation;
+      pendingGit++;
+      try {
+        const value = await run(event, args[0], current);
+        if (!current()) denied();
+        return { ok: true, value };
+      } catch (error) {
+        if (error instanceof GitFault) return { ok: false, error: { code: error.code, message: error.message } };
+        if (error instanceof ProjectFault) return { ok: false, error: { code: error.code === 'NOT_AUTHORIZED' ? 'NOT_AUTHORIZED' :
+          error.code === 'INVALID_ARGUMENT' ? 'INVALID_ARGUMENT' : 'GIT_FAILURE', message: error.message } };
+        return { ok: false, error: { code: 'GIT_FAILURE', message: 'No se pudo completar la operación Git.' } };
+      } finally { pendingGit--; }
+    });
+  }
+  gitRoute('inspect', async (_event, id) => git.inspect(await manager.registeredDirectory(projectId(id))));
+  gitRoute('switch', async (_event, input, current) => {
+    const data = fields(input, ['projectId', 'branch', 'expectedRoot', 'expectedBranch', 'expectedHead', 'expectedTarget']);
+    const id = projectId(data.projectId);
+    const branch = text(data.branch, 512);
+    const expectedRoot = text(data.expectedRoot, 4096);
+    const expectedBranch = data.expectedBranch === null ? null : text(data.expectedBranch, 512);
+    if ((!isOid(data.expectedHead) && data.expectedHead !== null) || !isOid(data.expectedTarget) || branch.startsWith('-')) return invalid();
+    const cwd = await manager.registeredDirectory(id);
+    return git.switchBranch(cwd, { projectId: id, branch, expectedRoot, expectedBranch, expectedHead: data.expectedHead, expectedTarget: data.expectedTarget }, async () => {
+      const owner = getWindow();
+      if (!owner || !current()) return false;
+      if (confirmingGit) throw new GitFault('BUSY', 'Ya hay una confirmación Git abierta.');
+      confirmingGit = true;
+      try {
+        return await confirmGit(owner, branch) && current() && await manager.registeredDirectory(id) === cwd;
+      } finally { confirmingGit = false; }
+    }, current);
+  });
+  gitRoute('create-worktree', async (event, input, current) => {
+    const data = fields(input, ['projectId', 'expectedRoot', 'folder', 'branch', 'newBranch', 'source', 'expectedSource']);
+    const id = projectId(data.projectId);
+    const expectedRoot = text(data.expectedRoot, 4096), folder = text(data.folder, 120), branch = text(data.branch, 512), source = text(data.source, 512);
+    if (typeof data.newBranch !== 'boolean' || !isOid(data.expectedSource) || branch.startsWith('-') || !validWorktreeFolder(folder)) return invalid();
+    const cwd = await manager.registeredDirectory(id);
+    const owner = getWindow();
+    if (!owner || !current()) return denied();
+    if (choosing.has(event.sender) || confirmingGit) throw new GitFault('BUSY', 'Ya hay un selector o confirmación abierta.');
+    choosing.add(event.sender);
+    confirmingGit = true;
+    try {
+      const parent = await pickDirectory(owner);
+      if (!parent || !current()) throw new GitFault('NOT_AUTHORIZED', 'Creación del worktree cancelada.');
+      return await git.createWorktree(cwd, parent, { projectId: id, expectedRoot, folder, branch, newBranch: data.newBranch, source, expectedSource: data.expectedSource },
+        async destination => await confirmWorktreeCreation(owner, branch, destination) && current() && await manager.registeredDirectory(id) === cwd,
+        current);
+    } finally { choosing.delete(event.sender); confirmingGit = false; }
+  });
   return {
     async workspaceLoaded(snapshot: WorkspaceSnapshot | undefined, reconcile: boolean): Promise<void> {
       workspaceId = snapshot?.id ?? 'principal'; workspaceLoaded = true;
       if (reconcile) await manager.reconcile(workspaceId, snapshot?.windows.map(window => window.id) ?? []);
     },
-    async terminalDirectory(sender: WebContents, id: string, windowId: string, current: () => boolean): Promise<string> {
+    async collectionLoaded(value: WorkspaceCollection, reconcile: boolean): Promise<void> {
+      workspaceId = value.activeId; workspaceLoaded = true;
+      if (reconcile) await manager.reconcileAll(value.workspaces.map(entry => entry.layout)).catch(() => {
+        console.warn('No se pudieron reconciliar las asociaciones de proyectos.');
+      });
+    },
+    legacyProject: async () => (await manager.load()).catalog.activeProjectId,
+    removeWorkspace: (id: string) => manager.reconcile(id, []),
+    async terminalDirectory(sender: WebContents, id: string, windowId: string, current: () => boolean, worktree?: string, scope?: string): Promise<string> {
       const owner = getWindow();
       if (!workspaceLoaded || !owner || owner.isDestroyed() || owner.webContents !== sender || !isWorkspaceUrl(sender.getURL()) || !current()) return denied();
-      return manager.terminalTarget(projectId(id), workspaceId, frameId(windowId), current);
+      const target = worktree ? (root: string) => git.worktreeDirectory(root, worktree).catch(() => {
+        throw new ProjectFault('DIRECTORY_UNAVAILABLE', 'El worktree ya no está disponible en este repositorio.');
+      }) : undefined;
+      if (scope !== undefined && !workspaceAllowed(scope)) return denied();
+      return manager.terminalTarget(projectId(id), scope ?? workspaceId, frameId(windowId), current, target);
     },
     drain: () => manager.drain(),
   };

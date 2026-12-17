@@ -1,0 +1,6 @@
+
+PASS PowerShell, tres atajos: multilínea, sin duplicado, Enter explícito
+PASS Copiar/Pegar desde el menú y bloqueo sin bracketed paste
+PASS OpenCode borrador multilínea único y editable sin enviar
+PASS Codex borrador multilínea único sin enviar (editor externo)
+PASS Pi borrador multilínea único y editable sin enviar

@@ -1,0 +1,46 @@
+✔ detecta un npm conocido sin leer el wrapper; conserva argv separado y rechaza un bin inesperado (65.465ms)
+✔ preferencias y ruta explícita persisten y una ruta ausente no recurre a PATH (115.4286ms)
+✔ cwd shell metadata survives every chunk boundary, Unicode, BEL and ST (2.77ms)
+✔ cwd parser rejects remote, relative, control and oversized metadata, then recovers (0.6338ms)
+✔ inspecciona repositorio desde subcarpeta, estado NUL Unicode y referencias remotas locales (1868.0486ms)
+✔ distingue proyecto sin Git, bare, repo sin commits, detached y Git no disponible (1393.7805ms)
+✔ confirmación explícita, revalidación tras cambio externo y exclusión por repositorio (7287.4694ms)
+✔ bloquea rama ocupada y filtros externos sin ejecutar ni modificar el repositorio (6650.1087ms)
+✔ crea worktrees aislados en rama existente o nueva y revalida el destino (18113.4419ms)
+✔ esquema exacto, límites, referencias y datos prohibidos (18.022ms)
+✔ alta, selección, renombrado, identidad y restauración (159.5127ms)
+✔ duplicados físicos y junctions, sin fusión por nombre (68.425ms)
+✔ relocalizar conserva ID y asociaciones; baja no borra archivos (102.585ms)
+✔ conflictos y pérdida de autorización no cambian el registro (26.3008ms)
+✔ directorio ausente, archivo y Git pasivo: carpeta, archivo y ancestro (10.7242ms)
+✔ disponibilidad no se persiste y no impide renombrar/quitar (78.0659ms)
+✔ directorio reemplazado no hereda silenciosamente la identidad registrada (182.4975ms)
+✔ asociaciones estables se restauran y reconcilian sin IDs de procesos (120.6699ms)
+✔ backup válido; corrupción y versión futura no se sobrescriben (51.0752ms)
+✔ cambios externos válidos y fallos de escritura no se pisan (15.8892ms)
+✔ cola serializada rechaza versiones concurrentes, observaciones llegan aparte (51.0161ms)
+✔ valida rangos, enum y referencias, sin aceptar claves arbitrarias (8.3517ms)
+✔ usa defaults sin escribir, persiste cambios y protege respaldo y versiones futuras (97.2865ms)
+✔ resize exterior conserva siete píxeles de pantalla en ocho direcciones a cualquier zoom (4.8469ms)
+✔ convierte posiciones negativas y compensa el origen del viewport (1.5888ms)
+✔ zoom conserva el ancla incluso al alcanzar el mínimo y máximo (0.8564ms)
+✔ pan conserva el delta en píxeles y no modifica la cámara original (1.948ms)
+✔ encuadra rectángulos a distinto tamaño; vacío no modifica la cámara (0.7615ms)
+✔ cancelaciones y destrucción liberan captura y listeners (2.6926ms)
+✔ resize en ocho direcciones conserva las aristas opuestas, también al alcanzar mínimos (0.7867ms)
+✔ colocación usa rectángulo visible del mundo y evita repetir la primera posición (1.007ms)
+✔ gestor crea, actualiza y cierra sin reordenar el DOM lógico ni acumular índices (12.3283ms)
+✔ valida DTO, límites de argv y ausencia de env; el layout guarda solo la referencia (6.4991ms)
+✔ directorio contextual, guardado y respaldo ante corrupción o versiones futuras (153.5433ms)
+✔ migra v0.1 de forma idempotente conservando bytes, geometría y cwd (57.975ms)
+✔ conserva backup y rechaza catálogo futuro, corrupción y cambios externos (52.1815ms)
+✔ valida campos persistentes y rechaza datos de sesión o geometría inválida (5.1906ms)
+✔ serializa escrituras y conserva la versión anterior en Windows (172.1473ms)
+ℹ tests 38
+ℹ suites 0
+ℹ pass 38
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 35543.4431

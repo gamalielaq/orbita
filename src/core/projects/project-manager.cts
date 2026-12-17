@@ -123,13 +123,22 @@ export class ProjectManager {
   }
   async refresh(id: string): Promise<ProjectState> { await this.ready; this.find(id); this.observations.delete(id); this.schedule([id]); return this.state(); }
   async has(id: string): Promise<boolean> { await this.ready; return this.catalog.projects.some(project => project.id === id); }
-  terminalTarget(id: string, workspaceId: string, windowId: string, authorized: Guard): Promise<string> {
+  async registeredDirectory(id: string): Promise<string> {
+    await this.ready;
+    const project = this.find(id);
+    const location = await requireDirectory(project.directory);
+    if (this.find(id) !== project || (project.directoryIdentity && project.directoryIdentity !== identityKey(location))) {
+      throw new ProjectFault('DIRECTORY_UNAVAILABLE', 'La ubicación del proyecto cambió. Comprueba el registro antes de continuar.');
+    }
+    return location.directory;
+  }
+  terminalTarget(id: string, workspaceId: string, windowId: string, authorized: Guard, target?: (root: string) => Promise<string>): Promise<string> {
     let directory = '';
     return this.transaction(async () => {
       this.writable(authorized); const project = this.find(id);
       const location = await requireDirectory(project.directory);
       if (project.directoryIdentity && project.directoryIdentity !== identityKey(location)) throw new ProjectFault('DIRECTORY_UNAVAILABLE', 'La identidad del directorio cambió. Revisa y confirma su ubicación antes de abrir otra terminal.');
-      directory = location.directory;
+      directory = target ? await target(location.directory) : location.directory;
       this.writable(authorized);
       const bindings = this.catalog.bindings.filter(binding => binding.workspaceId !== workspaceId || binding.windowId !== windowId);
       if (bindings.length >= 64) throw new ProjectFault('LIMIT', 'Se alcanzó el límite de asociaciones de terminal.');
@@ -147,7 +156,16 @@ export class ProjectManager {
     await this.transaction(async () => {
       if (this.storage !== 'ready') return this.state();
       const visible = new Set(ids);
-      const bindings = this.catalog.bindings.filter(binding => binding.workspaceId === workspaceId && visible.has(binding.windowId));
+      const bindings = this.catalog.bindings.filter(binding => binding.workspaceId !== workspaceId || visible.has(binding.windowId));
+      if (bindings.length === this.catalog.bindings.length) return this.state();
+      return this.commit({ ...this.catalog, bindings }, () => true);
+    });
+  }
+  async reconcileAll(layouts: readonly { id: string; windows: readonly { id: string }[] }[]): Promise<void> {
+    const frames = new Map(layouts.map(layout => [layout.id, new Set(layout.windows.map(window => window.id))]));
+    await this.transaction(async () => {
+      if (this.storage !== 'ready') return this.state();
+      const bindings = this.catalog.bindings.filter(binding => frames.get(binding.workspaceId)?.has(binding.windowId));
       if (bindings.length === this.catalog.bindings.length) return this.state();
       return this.commit({ ...this.catalog, bindings }, () => true);
     });
