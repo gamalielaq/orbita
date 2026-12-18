@@ -53,8 +53,9 @@ async function run() {
     await until(() => js(`!!document.querySelector('.shell-content.has-docked-panel')`), Boolean, 'panel claro anclado');
     assert.notEqual(await surface(), dark);
     await click('.workspace-switch-trigger');
-    await change('#workspace-name-input', 'Preferencias fixture', 'input');
-    await click('.workspace-switch-panel button[type=submit]');
+    await click('.workspace-new');
+    await until(() => js(`!!document.querySelector('.workspace-blank')`), Boolean, 'opción de espacio en blanco');
+    await click('.workspace-blank');
     const other = await until(active, id => !!id && id !== 'principal', 'espacio nuevo');
     assert.equal(await js(`document.querySelector(${JSON.stringify(activeSlot + ' select.terminal-profile')}).value`), 'cmd');
     assert.equal(await js(`document.querySelector('.shell-content').style.getPropertyValue('--shell-panel-width')`), '440px');

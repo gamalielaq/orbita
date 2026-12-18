@@ -81,12 +81,16 @@ export class WorkspaceCollectionService {
     if (this.writable() && !this.busy() && !this.closing() && name.trim()) this.update(id, entry => ({ ...entry, layout: { ...entry.layout, name: name.trim() } }));
   }
 
-  async create(name: string): Promise<boolean> {
+  async create(name: string, project?: { id: string; directory: string }): Promise<boolean> {
     const current = this.state();
     if (!current || !name.trim()) return false;
     if (current.workspaces.length >= 16) { this.status.set('Se admite un máximo de 16 workspaces.'); return false; }
     const id = crypto.randomUUID();
-    const entry = blank(id, name.trim(), this.settings.value());
+    const empty = blank(id, name.trim(), this.settings.value());
+    const entry: WorkspaceEntry = project ? {
+      ...empty, projectId: project.id,
+      layout: { ...empty.layout, defaultTerminal: { ...empty.layout.defaultTerminal, cwd: project.directory } },
+    } : empty;
     return this.change(value => ({ ...value, activeId: id, workspaces: [...value.workspaces, entry] }));
   }
 

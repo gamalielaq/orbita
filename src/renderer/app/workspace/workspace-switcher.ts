@@ -15,23 +15,26 @@ import type { WorkspaceCollection } from '../../../shared/workspace-api';
         @for (entry of collection().workspaces; track entry.layout.id) {
           <li [class.workspace-is-active]="entry.layout.id === collection().activeId">
             <button type="button" class="workspace-choice" [attr.aria-current]="entry.layout.id === collection().activeId ? 'true' : null" [disabled]="busy()" (click)="close(); activated.emit(entry.layout.id)">
-              <span class="workspace-choice-heading"><span>{{ entry.layout.name }}</span>@if (entry.layout.id === collection().activeId) { <span class="workspace-active-marker"><span class="material-symbols-outlined" aria-hidden="true">check</span>Activo</span> }</span>
-              <small>{{ live().get(entry.layout.id) ?? 0 }} sesiones activas · {{ entry.layout.windows.length }} terminales</small>
+              <span class="workspace-choice-heading"><span>{{ labels().get(entry.layout.id) ?? entry.layout.name }}</span>@if (entry.layout.id === collection().activeId) { <span class="workspace-active-marker"><span class="material-symbols-outlined" aria-hidden="true">check</span>Activo</span> }</span>
+              @let sessions = live().get(entry.layout.id) ?? 0;
+              @let terminals = entry.layout.windows.length;
+              <small>{{ sessions }} {{ sessions === 1 ? 'sesión activa' : 'sesiones activas' }} · {{ terminals }} {{ terminals === 1 ? 'terminal' : 'terminales' }}</small>
             </button>
-            <div class="workspace-row-actions">
-              <button ouiIconButton [label]="'Renombrar ' + entry.layout.name" title="Renombrar espacio de trabajo" [disabled]="!writable() || busy()" (click)="edit(entry.layout.id, entry.layout.name)"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
-              <button ouiIconButton [label]="'Quitar ' + entry.layout.name" title="Eliminar espacio de trabajo" [disabled]="!writable() || busy() || collection().workspaces.length < 2" (click)="removed.emit(entry.layout.id)"><span class="material-symbols-outlined" aria-hidden="true">delete_outline</span></button>
-            </div>
           </li>
         }
       </ul>
       @if (writable()) {
-        <form (submit)="submit($event, workspaceName.value)">
-          <label for="workspace-name-input"><span class="material-symbols-outlined" aria-hidden="true">{{ editing() ? 'edit' : 'add' }}</span>{{ editing() ? 'Renombrar espacio de trabajo' : 'Nuevo espacio de trabajo' }}</label>
-          <div><input #workspaceName id="workspace-name-input" type="text" maxlength="120" required placeholder="Nombre del espacio" autocomplete="off" [value]="draft()" (input)="draft.set(workspaceName.value)">
-          <button type="submit" [disabled]="busy() || !draft().trim()">{{ editing() ? 'Guardar' : 'Crear' }}</button></div>
-          @if (editing()) { <button type="button" class="workspace-cancel-edit" (click)="edit(null, '')">Cancelar edición</button> }
-        </form>
+        <footer>
+          <button class="workspace-new" type="button" [disabled]="busy() || collection().workspaces.length >= 16" [attr.aria-expanded]="creating()" (click)="creating.set(!creating())">
+            <span class="material-symbols-outlined" aria-hidden="true">add</span>Nuevo espacio de trabajo
+          </button>
+          @if (creating()) {
+            <button class="workspace-folder" type="button" [disabled]="busy() || !folderEnabled()" (click)="create.emit('folder')"><span class="material-symbols-outlined" aria-hidden="true">folder_open</span>Abrir carpeta</button>
+            @if (!folderEnabled()) { <small>Revisa el estado de Proyectos o termina la selección pendiente.</small> }
+            <button class="workspace-blank" type="button" [disabled]="busy()" (click)="create.emit('blank')"><span class="material-symbols-outlined" aria-hidden="true">space_dashboard</span>Espacio en blanco</button>
+          }
+          @if (collection().workspaces.length >= 16) { <small>Límite de 16 espacios alcanzado.</small> }
+        </footer>
       }
     </section>`,
 })
@@ -42,12 +45,11 @@ export class WorkspaceSwitcher {
   readonly writable = input(true);
   readonly live = input<ReadonlyMap<string, number>>(new Map());
   readonly activated = output<string>();
-  readonly removed = output<string>();
-  readonly saved = output<{ id: string | null; name: string }>();
+  readonly labels = input.required<ReadonlyMap<string, string>>();
+  readonly folderEnabled = input.required<boolean>();
+  readonly create = output<'folder' | 'blank'>();
   protected readonly open = signal(false);
-  protected readonly editing = signal<string | null>(null);
-  protected readonly draft = signal('');
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  protected readonly creating = signal(false);
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
   private readonly panel = viewChild.required<ElementRef<HTMLElement>>('panel');
 
@@ -63,7 +65,7 @@ export class WorkspaceSwitcher {
   }
 
   protected onBeforeToggle(event: ToggleEvent): void {
-    if (event.newState === 'closed') this.edit(null, '');
+    if (event.newState === 'closed') this.creating.set(false);
   }
 
   close(): void {
@@ -98,16 +100,4 @@ export class WorkspaceSwitcher {
     panel.style.top = `${top}px`;
     panel.style.left = `${Math.max(8, Math.min(rect.left, innerWidth - panel.getBoundingClientRect().width - 8))}px`;
   };
-
-  protected edit(id: string | null, name: string): void {
-    this.editing.set(id); this.draft.set(name);
-    if (id) this.host.nativeElement.querySelector('input')?.focus();
-  }
-
-  protected submit(event: Event, name: string): void {
-    event.preventDefault();
-    if (!name.trim() || this.busy()) return;
-    this.saved.emit({ id: this.editing(), name });
-    this.edit(null, '');
-  }
 }

@@ -13,7 +13,7 @@ test('a complete workspace report passes only when every check succeeds', () => 
     singleTopSelector: true, nativeEscapeAndFocus: true, nativeOutsideDismiss: true,
     railUsesSameSelector: true, anchoredCompactBounds: true, noProjectRequired: true,
     emptyCanvasAction: true, selectingFromWelcome: true, stableShellAndTerminalNodes: true,
-    liveOutputWhileHidden: true, independentCamerasAndGeometry: true, renameAndCancelDelete: true,
+    liveOutputWhileHidden: true, independentCamerasAndGeometry: true, folderRegistrationAndReuse: true,
     persistedActiveAndNewPtysOnRestart: true, selectiveCloseConfirmed: true,
     physicalFilesPreserved: true, darkLightTokens: true,
   };

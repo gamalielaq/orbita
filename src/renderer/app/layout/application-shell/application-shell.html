@@ -2,8 +2,8 @@
 <orbita-shell-header [workspaceName]="activeEntry()?.layout?.name ?? workspace()?.workspaceName() ?? 'Principal'" [workspaceSwitcher]="!!collection.state()" [welcome]="welcome()" [windowCount]="workspace()?.terminalCount() ?? 0" [version]="status()" [persistence]="persistence()"
   (dismissWelcome)="dismissWelcome()" (showWelcome)="showWelcome()" (pending)="unavailable($event)">
   @if (collection.state(); as catalog) {
-    <orbita-workspace-switcher [collection]="catalog" [name]="activeEntry()?.layout?.name ?? 'Espacios de trabajo'" [busy]="collection.busy() || collection.closing()" [writable]="collection.writable()" [live]="live()"
-      (activated)="activateWorkspace($event)" (removed)="removeWorkspace($event)" (saved)="saveWorkspace($event)" />
+    <orbita-workspace-switcher [collection]="catalog" [labels]="workspaceLabels()" [name]="workspaceLabels().get(catalog.activeId) ?? 'Espacios de trabajo'" [folderEnabled]="projects.writable() && !projects.busy() && !projects.draft()?.selection" [busy]="choosingFolder() || collection.busy() || collection.closing()" [writable]="collection.writable()" [live]="live()"
+      (activated)="activateWorkspace($event)" (create)="createWorkspace($event)" />
   }
 </orbita-shell-header>
 <orbita-navigation-rail [workspacesEnabled]="!!collection.state() && !collection.closing()" (workspacesRequested)="showWorkspaces()" [welcome]="welcome()" [projectsOpen]="panelMode() !== 'hidden'" [projectsEnabled]="projectPanelSupported" [settingsEnabled]="!!collection.state()" (settingsRequested)="openSettings()" (projectsRequested)="toggleProjects()" (pending)="unavailable($event)" (resetViewport)="workspace()?.resetViewport()" />

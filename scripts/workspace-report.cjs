@@ -2,7 +2,7 @@ const checks = [
   'singleTopSelector', 'nativeEscapeAndFocus', 'nativeOutsideDismiss', 'railUsesSameSelector',
   'anchoredCompactBounds', 'noProjectRequired', 'emptyCanvasAction', 'selectingFromWelcome',
   'stableShellAndTerminalNodes', 'liveOutputWhileHidden', 'independentCamerasAndGeometry',
-  'renameAndCancelDelete', 'persistedActiveAndNewPtysOnRestart', 'selectiveCloseConfirmed',
+  'folderRegistrationAndReuse', 'persistedActiveAndNewPtysOnRestart', 'selectiveCloseConfirmed',
   'physicalFilesPreserved', 'darkLightTokens',
 ];
 

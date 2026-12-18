@@ -21,7 +21,7 @@ export interface ProjectState {
 }
 export type ProjectErrorCode = 'INVALID_ARGUMENT' | 'NOT_AUTHORIZED' | 'NOT_FOUND' | 'CONFLICT' | 'DUPLICATE' | 'DIRECTORY_UNAVAILABLE' | 'LIMIT' | 'READ_ONLY' | 'IO_FAILURE';
 export type ProjectResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: { readonly code: ProjectErrorCode; readonly message: string } };
-export interface ProjectDirectorySelection { readonly selectionId: string; readonly directory: string; readonly suggestedName: string }
+export interface ProjectDirectorySelection { readonly selectionId: string; readonly directory: string; readonly directoryIdentity: string | null; readonly suggestedName: string }
 export interface RegisterProject { readonly selectionId: string; readonly name: string; readonly revision: number }
 export interface UpdateProject { readonly id: string; readonly name: string; readonly selectionId: string | null; readonly revision: number }
 export interface ProjectApi {

@@ -47,8 +47,9 @@ async function run() {
     await until(() => js(`document.querySelector('orbita-terminal-view .terminal-view-status').textContent`), text => text.includes('código 17'), 'salida real');
     assert.ok((await frames()).includes(second));
     await click('.workspace-switch-trigger');
-    await js(`{const el = document.querySelector('#workspace-name-input'); el.value='Otra área'; el.dispatchEvent(new Event('input',{bubbles:true}));}`);
-    await click('.workspace-switch-panel button[type=submit]');
+    await click('.workspace-new');
+    await until(() => js(`!!document.querySelector('.workspace-blank')`), Boolean, 'opción de espacio en blanco');
+    await click('.workspace-blank');
     await until(() => js(`document.querySelector('.workspace-slot:not([inert])')?.dataset.workspaceId`), id => !!id && id !== 'principal', 'cambio de workspace');
     assert.ok((await frames()).includes(second));
     await desktop.close(); desktop = null;

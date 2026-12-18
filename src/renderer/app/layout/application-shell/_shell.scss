@@ -64,29 +64,25 @@ application-shell {
   padding: var(--space-2); background: var(--orbita-surface-container); color: var(--orbita-on-surface);
   border: 1px solid var(--orbita-outline-variant); border-radius: var(--radius);
   box-shadow: 0 12px 32px rgb(0 0 0 / 25%); font-size: var(--font-small);
-  header, li, form div { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); }
+  header, li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); }
   header { padding: 4px 4px 8px; border-bottom: 1px solid var(--orbita-outline-variant); }
   h2 { margin: 0; font: 500 13px/18px 'Geist', sans-serif; }
   li { min-width: 0; border: 1px solid transparent; border-radius: var(--radius); }
   li.workspace-is-active { border-color: color-mix(in srgb, var(--orbita-accent) 40%, transparent); background: color-mix(in srgb, var(--orbita-accent) 6%, var(--orbita-surface-container)); }
   .workspace-choice-heading { display: flex; gap: 8px; align-items: center; min-width: 0; > span:first-child { flex: 1; overflow-wrap: anywhere; } }
   .workspace-active-marker { color: var(--orbita-accent); display: inline-flex; align-items: center; gap: 2px; font-size: 10px; .material-symbols-outlined { font-size: 12px; } }
-  .workspace-row-actions { display: flex; flex: none; opacity: .65; }
-  li:hover .workspace-row-actions, li:focus-within .workspace-row-actions { opacity: 1; }
-  .workspace-row-actions .material-symbols-outlined { font-size: 14px; }
   ul { display: grid; gap: var(--space-1); max-height: 16rem; overflow: auto; margin: var(--space-2) 0; padding: 0; }
   .workspace-choice { flex: 1; min-width: 0; display: grid; text-align: left; padding: var(--space-1) var(--space-2); border-radius: var(--radius); }
   .workspace-choice[aria-current], .workspace-choice:hover { background: var(--orbita-surface-container-high); }
   .workspace-choice span { overflow-wrap: anywhere; }
   .workspace-choice small { font-size: 10px; line-height: 16px; }
   small { color: var(--orbita-on-surface-variant); }
-  form { display: grid; gap: var(--space-1); padding-top: 8px; border-top: 1px solid var(--orbita-outline-variant); }
-  form label { display: inline-flex; align-items: center; gap: 4px; color: var(--orbita-on-surface-variant); .material-symbols-outlined { font-size: 16px; } }
-  form input { flex: 1; min-width: 0; border: 1px solid var(--orbita-outline-variant); border-radius: var(--radius); background: var(--orbita-surface-container-low); padding: var(--space-1); }
-  form button { padding: var(--space-1) var(--space-2); border-radius: var(--radius); background: var(--orbita-surface-container-high); }
-  form button[type='submit'] { background: var(--orbita-accent); color: #0c0f0a; font-weight: 500; }
+  footer { display: grid; gap: 4px; border-top: 1px solid var(--orbita-outline-variant); padding-top: var(--space-2); }
+  footer button { display: flex; gap: 8px; align-items: center; padding: var(--space-2); border-radius: var(--radius); }
+  footer button:hover { background: var(--orbita-surface-container-high); }
+  footer .material-symbols-outlined { font-size: 18px; }
+  .workspace-new { color: var(--orbita-accent); font-weight: 500; }
   button:disabled { opacity: .45; cursor: not-allowed; }
-  form .workspace-cancel-edit { justify-self: start; background: transparent; color: var(--orbita-on-surface-variant); }
 }
 @media (max-width: 1100px) {
   application-shell .shell-search { display: none; }

@@ -36,13 +36,14 @@ async function run(): Promise<void> {
   await until(() => js(`!!document.querySelector('.workspace-slot:not([inert]) workspace-viewport:not([inert])')`), Boolean, 'workspace listo');
   const first = await active();
   await click('.workspace-switch-trigger');
-  await js(`{const e=document.querySelector('#workspace-name-input');e.value='Benchmark B';e.dispatchEvent(new Event('input',{bubbles:true}))}`);
-  await click('.workspace-switch-panel button[type=submit]');
+  await click('.workspace-new');
+  await until(() => js(`!!document.querySelector('.workspace-blank')`), Boolean, 'opción de espacio en blanco');
+  await click('.workspace-blank');
   const second = await until(active, id => !!id && id !== first, 'workspace B');
   const switchTo = async (id: string) => {
     await click('.workspace-switch-trigger');
     // The choice identity is a label in UI, not a persisted process reference.
-    const name = id === first ? 'Principal' : 'Benchmark B';
+    const name = id === first ? 'Principal' : 'Espacio en blanco';
     await js(`[...document.querySelectorAll('.workspace-choice')].find(e=>e.textContent.includes(${quote(name)})).click()`);
     await until(active, current => current === id, 'alternancia');
   };

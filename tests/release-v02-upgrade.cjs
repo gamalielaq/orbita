@@ -30,17 +30,25 @@ let desktop;
   assert.deepEqual(migrated.camera, layout.camera); assert.deepEqual(migrated.windows, layout.windows);
   assert.equal(await fs.readFile(path.join(profile, 'workspace.json'), 'utf8'), raw);
   // Migration is lazy: an unchanged read/close must not create a new catalog.
-  await js(`document.querySelector('.workspace-switch-trigger').click();document.querySelector('button[aria-label="Renombrar Legado v0.1"]').click()`);
-  await js(`{const e=document.querySelector('#workspace-name-input');e.value='Legado migrado';e.dispatchEvent(new Event('input',{bubbles:true}))}`);
-  await js(`document.querySelector('.workspace-switch-panel button[type=submit]').click()`);
-  await until(readCollection, value => value?.workspaces?.[0]?.layout?.name === 'Legado migrado', 'primera edición persiste catálogo');
+  const click = async selector => {
+    const target = JSON.stringify(selector);
+    await until(() => js(`!!document.querySelector(${target}) && !document.querySelector(${target}).disabled`), Boolean, selector);
+    await js(`document.querySelector(${target}).click()`);
+  };
+  await click('.workspace-switch-trigger');
+  await click('.workspace-new');
+  await click('.workspace-blank');
+  await until(readCollection, value => value?.workspaces?.length === 2, 'primera edición persiste catálogo');
+  await click('.workspace-switch-trigger');
+  await click('.workspace-choice');
+  await until(readCollection, value => value?.activeId === layout.id, 'regreso al espacio migrado');
   await desktop.close();
-  assert.equal((await until(readCollection, value => value?.workspaces?.length === 1, 'flush del catálogo migrado')).activeId, layout.id);
+  assert.equal((await until(readCollection, value => value?.workspaces?.length === 2, 'flush del catálogo migrado')).activeId, layout.id);
   desktop = await open();
   const second = await until(frames, value => value.length === 2 && value.every(frame => frame.session), 'PTY tras reabrir');
   assert.deepEqual(second.map(frame => frame.id), first.map(frame => frame.id));
   assert.ok(second.every((frame, index) => frame.session !== first[index].session));
-  assert.equal((await readCollection()).workspaces.length, 1, 'migración idempotente');
+  assert.equal((await readCollection()).workspaces.length, 2, 'migración idempotente');
   assert.equal(await fs.readFile(path.join(profile, 'workspace.json'), 'utf8'), raw);
   await desktop.close(); desktop = undefined;
   await fs.writeFile(path.join(report, 'results.json'), JSON.stringify({ exe, seededV01DataOnly: true, realPackagedMigration: true,

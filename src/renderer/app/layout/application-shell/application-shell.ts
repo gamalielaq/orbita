@@ -125,16 +125,46 @@ export class ApplicationShell {
     if (this.collection.activate(id)) { this.welcome.set(false); this.focusWorkspace(); }
   }
 
-  protected async saveWorkspace(request: { id: string | null; name: string }): Promise<void> {
-    if (request.id) this.collection.rename(request.id, request.name);
-    else if (await this.collection.create(request.name)) { this.welcome.set(false); this.switcher()?.close(); this.focusWorkspace(); }
+  protected readonly choosingFolder = signal(false);
+  protected readonly workspaceLabels = computed(() => {
+    const labels = new Map<string, string>();
+    const used = new Set<string>();
+    for (const entry of this.collection.state()?.workspaces ?? []) {
+      const project = this.projectForWorkspace(entry.projectId);
+      const base = project ? this.folderName(project) : entry.layout.name;
+      let label = base;
+      for (let index = 2; used.has(label); index++) label = base + ' (' + index + ')';
+      used.add(label);
+      labels.set(entry.layout.id, label);
+    }
+    return labels;
+  });
+
+  private folderName(project: Project): string {
+    return project.directory.split(/[\\/]/).pop() || project.directory;
   }
 
-  protected async removeWorkspace(id: string): Promise<void> {
-    const active = id === this.collection.state()?.activeId;
-    if (await this.collection.remove(id)) {
+  protected async createWorkspace(kind: 'folder' | 'blank'): Promise<void> {
+    const state = this.collection.state();
+    if (!state || state.workspaces.length >= 16 || this.collection.busy() || this.choosingFolder() || this.collection.closing() || !this.collection.writable()) return;
+    let project: Project | undefined;
+    if (kind === 'folder') {
+      this.choosingFolder.set(true);
+      try { project = await this.projects.chooseWorkspaceProject() ?? undefined; }
+      finally { this.choosingFolder.set(false); }
+      if (!project) {
+        if (this.projects.error()) { this.switcher()?.close(); this.notice.set(this.projects.error()); }
+        return;
+      }
+    }
+    const name = project ? this.folderName(project).slice(0, 120) : 'Espacio en blanco';
+    if (await this.collection.create(name, project)) {
+      this.welcome.set(false);
       this.switcher()?.close();
-      if (active) this.focusWorkspace();
+      this.focusWorkspace();
+    } else {
+      this.switcher()?.close();
+      this.notice.set(this.collection.status() || 'No se pudo crear el espacio de trabajo.');
     }
   }
 

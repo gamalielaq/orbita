@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { win32 as path } from 'node:path';
 import { ProjectStore } from '../core/persistence/project-store.cjs';
 import { ProjectManager } from '../core/projects/project-manager.cjs';
-import { requireDirectory } from '../core/projects/project-directory.cjs';
+import { identityKey, requireDirectory } from '../core/projects/project-directory.cjs';
 import { fields, frameId, invalid, projectId, ProjectFault, revision, text } from '../core/projects/project-validation.cjs';
 import type { ProjectResult } from '../shared/project-api.js';
 import type { WorkspaceCollection, WorkspaceSnapshot } from '../shared/workspace-api.js';
@@ -107,7 +107,7 @@ export function registerProjectIpc(directory: string, getWindow: () => BrowserWi
       if (selections.size >= 4) throw new ProjectFault('LIMIT', 'Demasiadas selecciones pendientes.');
       const selectionId = randomUUID();
       selections.set(selectionId, { owner: event.sender, generation: watch(event.sender), projectId: id, directory: identity.directory, expires: Date.now() + 300000 });
-      return { selectionId, directory: identity.directory, suggestedName: (path.basename(identity.directory) || identity.directory).slice(0, 120) };
+      return { selectionId, directoryIdentity: identityKey(identity), directory: identity.directory, suggestedName: (path.basename(identity.directory) || identity.directory).slice(0, 120) };
     } finally { choosing.delete(event.sender); }
   });
   route('register', 1, async (event, [input], current) => {
