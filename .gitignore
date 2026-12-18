@@ -3,4 +3,7 @@
 /.angular/
 /out/
 /release/
-/docs/
+/docs/*
+!/docs/arquitectura/
+/docs/arquitectura/*
+!/docs/arquitectura/sesiones-locales.md

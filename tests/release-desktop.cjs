@@ -1,3 +1,4 @@
+const { readCatalog } = require('../dist/desktop/tests/read-catalog.cjs');
 // Real executable, no Electron test entry point and no test IPC in production.
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
@@ -70,7 +71,7 @@ async function run() {
   assert.deepEqual(await evalJs('[typeof require,typeof process,location.origin]'), ['undefined', 'undefined', 'workspace://app']);
   const frames = () => evalJs(`[...document.querySelectorAll('spatial-window-frame')].map(e=>({id:e.dataset.windowId,session:e.querySelector('orbita-terminal-view').dataset.sessionId,title:e.querySelector('.window-title-label').textContent.trim(),running:e.querySelector('.terminal-view-status').textContent.includes('En ejecución')}))`);
   const disk = async () => {
-    const collection = await fs.readFile(path.join(profile, 'workspaces.json'), 'utf8').then(JSON.parse).catch(() => null);
+    const collection = await readCatalog(profile);
     if (collection) return collection.workspaces.find(entry => entry.layout.id === collection.activeId)?.layout ?? null;
     return fs.readFile(path.join(profile, 'workspace.json'), 'utf8').then(JSON.parse).catch(() => null);
   };

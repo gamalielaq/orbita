@@ -68,6 +68,15 @@ export class WorkspaceCollectionStore {
   private pending = Promise.resolve();
   private loaded?: WorkspaceCollectionLoad;
   private raw?: string;
+  private legacySnapshot?: string;
+
+  async sourceUnchanged(): Promise<boolean> {
+    if (!await matchesFile(this.path, this.raw)) return false;
+    if (this.raw !== undefined) return true;
+    if ((await inspect(this.backup)).kind !== 'missing') return false;
+    const legacy = await new WorkspaceStore(this.directory).load();
+    return this.legacySnapshot === JSON.stringify(legacy);
+  }
 
   constructor(private readonly directory: string, private readonly legacyProject: () => Promise<string | null> = async () => null,
     private readonly settings?: () => Promise<Settings>) {
@@ -97,6 +106,7 @@ export class WorkspaceCollectionStore {
       if (legacy.status === 'recovered' || legacy.status === 'blocked') {
         return this.loaded = { status: legacy.status, value: legacy.snapshot ? initialWorkspace(legacy.snapshot) : null, message: legacy.message };
       }
+      this.legacySnapshot = JSON.stringify(legacy);
       // Keep the v0.1 file intact. The first actual edit writes the collection.
       const initial = initialWorkspace(legacy.status === 'loaded' ? legacy.snapshot : undefined);
       const projectId = await this.legacyProject();

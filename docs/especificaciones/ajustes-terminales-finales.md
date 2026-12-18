@@ -95,7 +95,7 @@ Durante esta intervención aparecieron cambios en el índice de Git que incluía
 Las terminales PowerShell/pwsh con navegación integrada tienen un separador horizontal entre salida y escritura:
 
 - Arrastrar arriba amplía la sección inferior; arrastrar abajo devuelve espacio a la salida. No cambia el marco exterior.
-- Altura inferior inicial de 72 px. Mínimos con fuente de 12 px: 42 px de entrada (ruta + una línea nativa) y 36 px de salida. Los mínimos crecen con la fuente. Si un marco pequeño/restaurado no puede alojarlos, se comprimen proporcionalmente conservando su geometría exterior.
+- Distribución inicial del espacio útil, descontando el separador, de 35 % para salida y 65 % para escritura. Se mantiene la proporción hasta un ajuste manual. Mínimos con fuente de 12 px: 42 px de entrada (ruta + una línea nativa) y 36 px de salida. Los mínimos crecen con la fuente. Si un marco pequeño/restaurado no puede alojarlos, se comprimen proporcionalmente conservando su geometría exterior.
 - Línea de 1 px, zona de agarre de 7 px y cursor `ns-resize`. Conserva los tokens de Órbita; el acento aparece en hover, foco y arrastre.
 - Separador enfocable: ↑/↓ ajustan 8 px, Shift ajusta 32 px, Home/End alcanzan los límites. Escape, pérdida de captura, blur o cambio de workspace cancelan el arrastre y recuperan la altura anterior.
 - Altura preferida independiente por vista; se recupera al ampliar un marco que la había limitado. No se guarda en el layout y vuelve al valor inicial al reconstruir la vista.
@@ -111,11 +111,14 @@ Se revisaron `orbita-ui` (API pública, catálogo y ContextualPanel) y el resize
 
 - Ambas pantallas procesan cada lote antes de confirmar su consumo. Los resizes esperan a que ambas terminen de analizar la salida pendiente, evitando interpretar un mismo lote con dimensiones distintas.
 - Mover el separador con el prompt normal cambia el área visible, manteniendo estable la cuadrícula lógica que abarca ambas secciones. Tampoco se cambia esa cuadrícula al aceptar Enter: el redibujado final de PSReadLine/ConPTY puede llegar después de la pulsación.
+- En el búfer normal, cuando Enter invalida el marcador de directorio, la línea lógica del cursor permanece abajo y el historial muestra las líneas anteriores. Esto permite continuar una instrucción incompleta sin trasladar el editor al historial.
 - La pantalla alternativa recibe la altura superior efectiva mediante el `ResizeObserver → FitAddon → resize` existente. Pan/zoom por sí solos no redimensionan la PTY. El arrastre convierte píxeles de pantalla a unidades locales según la escala del lienzo.
 - Se conservan ambos nodos durante el ajuste, el ID de sesión, la salida ANSI y los límites de scrollback configurados. El segundo emulador añade un búfer/renderizador acotado por terminal integrada; no crea otro proceso. No se deduce estabilidad prolongada de las pruebas funcionales.
 - El límite visual al volver de pantalla alternativa depende del redibujado del programa/shell, como en la integración anterior. La prueba utiliza un CLI controlado; no certifica todos los TUI, lectores de pantalla, IME, trackpads o cambios físicos de monitor/DPI.
 
 No se modifican Core, integración de shell, IPC, persistencia, versiones o dependencias. Los prototipos anteriores de forzar líneas/saltos del prompt no se reactivan. Este mecanismo sustituye ese intento para el separador de las terminales integradas.
+
+Validación del 18/12/2026 en Windows, Electron 45.7.0, escala 100 %. Después de `npm run build`, la regresión de `node scripts/run-terminal-split.cjs` falló al editar una continuación (salida 1). Tras el ajuste y `npm run build:renderer`, la misma prueba terminó con salida 0. Verificó clics en ambas zonas, distribución inicial, selección y copia superior, arrastre, mínimos, recuperación de altura, comandos, zoom y pantalla alternativa. Foco emulado por CDP. El entorno de prueba registró un aviso de IPC sin manejador para `projects:load`.
 
 ### Verificación
 

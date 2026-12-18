@@ -1,6 +1,7 @@
 import { dialog, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import { validateWorkspace, WorkspaceStore } from '../core/persistence/workspace-store.cjs';
-import { initialWorkspace, validateWorkspaceCollection, WorkspaceCollectionStore } from '../core/persistence/workspace-collection.cjs';
+import { initialWorkspace, validateWorkspaceCollection } from '../core/persistence/workspace-collection.cjs';
+import { WorkspaceDatabase } from '../core/persistence/workspace-database.cjs';
 import type { WorkspaceCollection, WorkspaceCollectionLoad, WorkspaceLoad, WorkspaceSave, WorkspaceSnapshot } from '../shared/workspace-api.js';
 import { isWorkspaceUrl, uiOrigin } from './window.cjs';
 import type { Settings } from '../shared/settings-api.js';
@@ -20,7 +21,7 @@ interface CollectionHooks {
 export function registerWorkspaceIpc(directory: string, getWindow: () => BrowserWindow | null, enrich: (snapshot: WorkspaceSnapshot, scoped?: boolean) => WorkspaceSnapshot = value => value,
     hooks: { loaded?: (snapshot: WorkspaceSnapshot | undefined, reconcile: boolean) => Promise<void>; beforeClose?: () => Promise<void>; collection?: CollectionHooks } = {}) {
     const store = new WorkspaceStore(directory);
-    const collections = hooks.collection && new WorkspaceCollectionStore(directory, hooks.collection.legacyProject, hooks.collection.settings);
+    const collections = hooks.collection && new WorkspaceDatabase(directory, hooks.collection.legacyProject, hooks.collection.settings);
     let activeCollection: WorkspaceCollection | undefined;
     let collectionWritable = false;
     let collectionPending = Promise.resolve();
@@ -161,6 +162,7 @@ export function registerWorkspaceIpc(directory: string, getWindow: () => Browser
 
     return {
         refresh,
+        shutdown: async () => { await drain(); collections?.close(); },
         hasWorkspace: (id: string) => !!activeCollection?.workspaces.some(entry => entry.layout.id === id),
         protectClose(window: BrowserWindow): void {
             let released = false;

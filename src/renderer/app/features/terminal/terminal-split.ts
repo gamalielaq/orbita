@@ -8,7 +8,7 @@ const BREADCRUMBS = 24;
 /** Two clipped native screens, one PTY. Never move individual xterm rows or emulate an editor. */
 export class TerminalSplit {
     private enabled = false;
-    private preferredInput = 72;
+    private preferredInput: number | undefined;
     private promptLine: number | null = null;
     private cancelDrag?: () => void;
     private readonly events = new AbortController();
@@ -21,7 +21,7 @@ export class TerminalSplit {
         handle.addEventListener('keydown', event => this.key(event), options);
         // Only the output screen scrolls history; the native editor stays at the live prompt.
         this.subscriptions.push(native.onScroll(() => {
-            if (this.enabled && this.promptLine !== null && native.buffer.active.viewportY !== native.buffer.active.baseY) native.scrollToBottom();
+            if (this.enabled && native.buffer.active.type === 'normal' && native.buffer.active.viewportY !== native.buffer.active.baseY) native.scrollToBottom();
             this.refresh();
         }), history.onScroll(() => this.refresh()));
         let wheelLines = 0;
@@ -54,7 +54,7 @@ export class TerminalSplit {
         const factor = Math.min(1, available / (minOutput + minInput));
         const minimum = minInput * factor;
         const maximum = Math.max(minimum, available - minOutput * factor);
-        const input = Math.max(minimum, Math.min(maximum, this.preferredInput));
+        const input = Math.max(minimum, Math.min(maximum, this.preferredInput ?? available * 0.65));
         return { height, minimum, maximum, input, output: available - input };
     }
 
@@ -63,7 +63,7 @@ export class TerminalSplit {
         const { height, minimum, maximum, input, output } = this.bounds();
         const row = (this.native.element?.offsetHeight ?? 0) / this.native.rows;
         const buffer = this.native.buffer.active;
-        const editing = this.promptLine !== null && buffer.type === 'normal' && row > 0;
+        const split = buffer.type === 'normal' && row > 0;
         const inputTop = output + HANDLE;
         const breadcrumbs = Math.min(BREADCRUMBS, Math.max(0, input - row));
         const editorHeight = Math.max(1, input - breadcrumbs);
@@ -73,23 +73,29 @@ export class TerminalSplit {
         this.pixels('--terminal-input-top', inputTop);
         this.pixels('--terminal-input-height', input);
         this.pixels('--terminal-grid-height', Math.max(1, buffer.type === 'alternate' ? output : height - HANDLE - BREADCRUMBS));
-        this.pixels('--terminal-live-top', editing ? breadcrumbs : -inputTop);
-        this.pixels('--terminal-live-height', editing ? editorHeight : output);
-        this.area.classList.toggle('is-editing-prompt', editing);
+        this.pixels('--terminal-live-top', split ? breadcrumbs : -inputTop);
+        this.pixels('--terminal-live-height', split ? editorHeight : output);
+        this.area.classList.toggle('has-split-buffer', split);
+        this.area.classList.toggle('is-editing-prompt', split && this.promptLine !== null);
         this.handle.setAttribute('aria-valuemin', String(Math.round(minimum)));
         this.handle.setAttribute('aria-valuemax', String(Math.round(maximum)));
         this.handle.setAttribute('aria-valuenow', String(Math.round(input)));
         this.handle.setAttribute('aria-valuetext', `${Math.round(input)} píxeles de escritura; ${Math.round(output)} de salida`);
-        if (editing) {
-            const first = this.promptLine! + 1;
+        if (split) {
             const cursor = buffer.baseY + buffer.cursorY;
             const visibleRows = Math.max(1, Math.floor(editorHeight / row));
+            // Enter invalidates the directory epoch even when PSReadLine continues editing.
+            // Without a marker, keep the current logical line below and completed lines above.
+            let first = cursor;
+            while (first > buffer.baseY && buffer.getLine(first)?.isWrapped) first--;
+            if (this.promptLine !== null) first = Math.min(cursor, this.promptLine + 1);
             const start = Math.max(first, cursor - visibleRows + 1);
             this.pixels('--terminal-native-offset', -(start - buffer.viewportY) * row);
             // The history screen receives the same bytes and the SAME grid dimensions. Its
             // scroll position is independent; crop before the current prompt, not its text.
             const history = this.history.buffer.active;
-            const end = Math.min(this.history.rows, Math.max(0, this.promptLine! - history.viewportY));
+            const boundary = this.promptLine === null ? first : Math.min(this.promptLine, first);
+            const end = Math.min(this.history.rows, Math.max(0, boundary - history.viewportY));
             this.pixels('--terminal-output-offset', output - end * row);
         } else this.pixels('--terminal-native-offset', Math.min(0, output - (this.native.element?.offsetHeight ?? 0)));
     }

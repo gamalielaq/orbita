@@ -101,12 +101,31 @@ async function run(): Promise<void> {
         })`);
         await click('button[title="Nueva terminal"]'); await prompt();
         const first = await session(); const initial = await height();
+        const useful = (await box('.terminal-view-surface')).height - (await box('.terminal-splitter')).height;
+        const checkInitial = Math.abs(initial - useful * 0.65) <= 1;
+        await focus();
+        await insertText("Write-Output 'SPLIT-CONTINUE");
+        key('Enter');
+        await until(async () => (await read()).includes('>>'), 'continuación de PowerShell');
+        for (const selector of ['.terminal-output-viewport', '.terminal-input-region']) {
+            const region = await box(selector);
+            mouse('mouseDown', region.x + 12, region.bottom - 10);
+            mouse('mouseUp', region.x + 12, region.bottom - 10);
+            await settle();
+            await insertText('X');
+            await until(async () => (await read()).includes('X'), 'edición de continuación');
+            const live = await box('.terminal-emulator .xterm-cursor');
+            const input = await box('.terminal-input-region');
+            assert.ok(live.y >= input.y && live.bottom <= input.bottom, 'continuación debajo del separador');
+        }
+        await insertText("'"); key('Enter'); await prompt();
+        assert.ok(checkInitial, '65% inicial para escritura');
         await capture('01-inicial');
         const outer = await box('orbita-terminal-view');
         await js(`window.splitNative=document.querySelector(${quote(element('.terminal-emulator .xterm'))});window.splitHistory=document.querySelector(${quote(element('.terminal-output-emulator .xterm'))});`);
         const grid = await state(first);
-        await drag(-100);
-        assert.ok(await height() > initial + 90);
+        await drag(-40);
+        assert.ok(await height() > initial + 30);
         assert.deepEqual(await box('orbita-terminal-view'), outer, 'tamaño exterior intacto');
         assert.deepEqual(await state(first), grid, 'editar no redimensiona PSReadLine');
         assert.equal(await js(`getComputedStyle(document.querySelector(${quote(element('.terminal-splitter'))})).cursor`), 'ns-resize');

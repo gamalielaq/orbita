@@ -1,7 +1,7 @@
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, effect, inject, input, output, signal, untracked, viewChild, viewChildren } from '@angular/core';
 import type { SavedTerminal, WorkspaceSnapshot } from '../../../shared/workspace-api';
 import { TerminalService } from '../features/terminal/terminal.service';
-import { TerminalView } from '../features/terminal/terminal-view';
+import { TerminalSlot, WorkspaceTerminals } from '../features/terminal/workspace-terminals';
 import { TerminalProfileEditor } from '../features/terminal/terminal-profile-editor';
 import { AgentLaunchDialog, type AgentSelection } from '../features/terminal/agent-launch-dialog';
 import { AGENTS } from '../../../shared/agent-api';
@@ -20,7 +20,7 @@ const defaultTerminal: SavedTerminal = { profile: 'auto', cwd: null };
 @Component({
   selector: 'spatial-workspace',
   standalone: true,
-  imports: [WorkspaceViewport, SpatialWindowFrame, TerminalView, TerminalProfileEditor, AgentLaunchDialog, DemoWindowContent],
+  imports: [WorkspaceViewport, SpatialWindowFrame, TerminalSlot, TerminalProfileEditor, AgentLaunchDialog, DemoWindowContent],
   template: `
     <workspace-viewport [worldBounds]="windows.windows()" [outsideResize]="outsideResize" [attr.inert]="loading() || closing() || collectionClosing() || !visible() ? '' : null">
       <div workspace-toolbar class="canvas-controls canvas-creation-toolbar orbita-chrome" [hidden]="headerActions()">
@@ -60,7 +60,7 @@ const defaultTerminal: SavedTerminal = { profile: 'auto', cwd: null };
           (focusContent)="focusTerminal(window.id)">
           @if (window.kind === 'terminal') {
             @for (config of [configFor(window.id)]; track config) {
-              <orbita-terminal-view [windowId]="window.id" [workspaceId]="initialLayout()?.id" [visible]="visible()" [projectId]="projectTargets().get(window.id)?.id" [worktree]="projectTargets().get(window.id)?.worktree" [cwd]="config.cwd ?? undefined" [profile]="config.profile" [agent]="config.agent" [requireStart]="restoredCustom().has(window.id)" [canAutoFocus]="isActive"
+              <orbita-terminal-slot [windowId]="window.id" [workspaceId]="initialLayout()?.id" [visible]="visible()" [projectId]="projectTargets().get(window.id)?.id" [worktree]="projectTargets().get(window.id)?.worktree" [configuration]="config" [requireStart]="restoredCustom().has(window.id)" [canAutoFocus]="isActive"
                 (configurationChange)="setConfiguration(window.id, $event)" />
             }
           } @else {
@@ -91,7 +91,7 @@ export class SpatialWorkspace {
   ready(): boolean { return !this.loading() && !this.closing() && !this.collectionClosing() && this.visible(); }
   terminalProfile(): SavedTerminal['profile'] { return this.profile(); }
   focusViewport(): void { this.viewport().focus(); }
-  restoreFocus(): void { this.focusAfterRender(this.windows.activeId()); }
+  restoreFocus(): void { this.focusCurrent(this.windows.activeId()); }
   resetViewport(): void { this.viewport().resetViewport(); }
   protected readonly demo = location.search === '?workspace-demo=1';
   protected readonly windows = new SpatialWindowManager({ width: 200, height: 145 }, this.demo ? { width: 340, height: 250 } : { width: 800, height: 420 });
@@ -113,10 +113,18 @@ export class SpatialWorkspace {
   protected readonly closing = this.persistence.closing;
   private readonly viewport = viewChild.required(WorkspaceViewport);
   private readonly frames = viewChildren(SpatialWindowFrame);
-  private readonly terminals = viewChildren(TerminalView);
+  private readonly terminals = viewChildren(TerminalSlot);
   private readonly createButton = viewChild.required<ElementRef<HTMLButtonElement>>('createButton');
   private readonly injector = inject(Injector);
+  private readonly sessions = inject(WorkspaceTerminals);
   private sequence = 0;
+
+  private nextTerminalTitle(): string {
+    const titles = new Set(this.windows.windows().map(frame => frame.title));
+    let number = 1;
+    while (titles.has('Terminal ' + number)) number++;
+    return 'Terminal ' + number;
+  }
   private workspace = { id: 'principal', name: 'Principal' };
 
   constructor() {
@@ -161,7 +169,6 @@ export class SpatialWorkspace {
     this.restoredCustom.set(new Set(saved.windows.filter(window => window.terminal.agent || isCustomProfile(window.terminal.profile)).map(window => window.id)));
     this.windows.restore(saved.windows, saved.activeId);
     this.viewport().restoreCamera(saved.camera);
-    for (const window of saved.windows) this.sequence = Math.max(this.sequence, Number(/^Terminal (\d{1,6})$/.exec(window.title)?.[1] ?? 0));
   }
 
   currentSnapshot(): WorkspaceSnapshot | undefined { return this.loading() ? undefined : this.snapshot(true); }
@@ -184,6 +191,7 @@ export class SpatialWorkspace {
   protected configFor(id: string): SavedTerminal { return this.configurations().get(id) ?? defaultTerminal; }
 
   protected setConfiguration(id: string, config: SavedTerminal): void {
+    if (this.configurations().has(id)) this.sessions.close(this.initialLayout()?.id ?? '', id);
     if (this.restoredCustom().has(id)) this.restoredCustom.update(ids => new Set([...ids].filter(value => value !== id)));
     if (this.projectTargets().has(id) || this.projectAssociations().has(id)) {
       this.projectTargets.update(current => { const next = new Map(current); next.delete(id); return next; });
@@ -229,7 +237,7 @@ export class SpatialWorkspace {
       projectId = this.activeProject()?.id;
       projectDirectory = this.activeProject()?.directory;
     }
-    const window = this.windows.create(this.demo ? 'demo' : 'terminal', `${this.demo ? 'Ventana' : 'Terminal'} ${++this.sequence}`, this.viewport().visibleWorld());
+    const window = this.windows.create(this.demo ? 'demo' : 'terminal', this.demo ? 'Ventana ' + ++this.sequence : this.nextTerminalTitle(), this.viewport().visibleWorld());
     if (this.demo) this.focusAfterRender(window.id);
     else {
       this.setConfiguration(window.id, { cwd: projectId ? projectDirectory ?? null : this.directory() ?? null, profile: this.profile() });
@@ -246,6 +254,7 @@ export class SpatialWorkspace {
 
   protected close(id: string): void {
     const restoreFocus = this.frames().find(frame => frame.model().id === id)?.containsFocus();
+    this.sessions.close(this.initialLayout()?.id ?? '', id);
     this.windows.close(id);
     if (this.projectTargets().has(id) || this.projectAssociations().has(id)) this.associationCleared.emit(id);
     this.projectTargets.update(current => { const next = new Map(current); next.delete(id); return next; });
@@ -255,13 +264,15 @@ export class SpatialWorkspace {
   }
 
   private focusAfterRender(id: string | null): void {
-    afterNextRender(() => {
+    afterNextRender(() => this.focusCurrent(id), { injector: this.injector });
+  }
+
+  private focusCurrent(id: string | null): void {
       if (!this.visible() || this.windows.activeId() !== id) return;
       if (id) {
         if (!this.terminals().find(view => view.windowId() === id)?.focus()) this.frames().find(frame => frame.model().id === id)?.focusFrame();
       }
       else if (this.headerActions()) this.viewport().focus();
       else this.createButton().nativeElement.focus({ preventScroll: true });
-    }, { injector: this.injector });
   }
 }

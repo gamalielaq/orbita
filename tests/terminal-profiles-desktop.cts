@@ -1,3 +1,4 @@
+import { readCatalog } from './read-catalog.cjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
@@ -72,7 +73,7 @@ async function run(): Promise<void> {
     await until(() => js(`document.querySelector('.terminal-profile-dialog li')?.textContent`), text => String(text).includes('Fixture editada'), 'edición conservando ID');
     assert.deepEqual(await sessions(), before, 'editar no reinicia ninguna terminal');
     await click('.terminal-profile-dialog button[aria-label="Cerrar perfiles"]');
-    await until(() => readFile(join(profile, 'workspaces.json'), 'utf8').catch(() => ''), value => value.includes(chosen.id) && value.includes(cwd.replaceAll('\\', '\\\\')), 'referencia y cwd persistidos');
+    await until(() => readCatalog(profile).then(value => JSON.stringify(value)), value => value.includes(chosen.id) && value.includes(cwd.replaceAll('\\', '\\\\')), 'referencia y cwd persistidos');
     const reloaded = once(window.webContents, 'did-finish-load'); window.webContents.reload(); await reloaded;
     await until(() => js(`document.body.innerText.includes('Iniciar perfil personalizado')`), Boolean, 'restauración requiere inicio explícito');
     await until(sessions, ids => ids.length === 1, 'solo Git Bash restaurado automáticamente');

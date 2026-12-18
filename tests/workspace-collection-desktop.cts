@@ -1,3 +1,4 @@
+import { readCatalog } from './read-catalog.cjs';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -14,7 +15,6 @@ import { TerminalProfileCatalog } from '../src/core/terminal/profile-catalog.cjs
 import { SettingsStore } from '../src/core/persistence/settings-store.cjs';
 import { registerSettingsIpc } from '../src/main/settings-ipc.cjs';
 import { WorkspaceStore } from '../src/core/persistence/workspace-store.cjs';
-import type { WorkspaceCollection } from '../src/shared/workspace-api.js';
 
 app.on('window-all-closed', () => { /* Reopen inside the same harness. */ });
 
@@ -93,7 +93,7 @@ async function run(): Promise<void> {
     };
     const session = (id: string) => js<string>(`document.querySelector(${JSON.stringify(`[data-workspace-id="${id}"] [data-session-id]`)})?.dataset.sessionId ?? ''`);
     const output = (id: string) => js<string>(`document.querySelector(${JSON.stringify(`[data-workspace-id="${id}"] .xterm-rows`)})?.textContent ?? ''`);
-    const data = () => readFile(join(profile, 'workspaces.json'), 'utf8').then(value => JSON.parse(value) as WorkspaceCollection, () => null);
+    const data = () => readCatalog(profile);
     const send = (id: string, text: string) => js<{ ok: boolean }>(`window.desktop.terminal.write(${JSON.stringify(id)}, ${JSON.stringify(text)})`);
     const active = '.workspace-slot:not([inert])';
     const camera = () => js<string>(`document.querySelector('${active} .canvas-world')?.style.transform ?? ''`);
@@ -188,6 +188,19 @@ async function run(): Promise<void> {
     await click(newTerminal);
     const secondSession = await until(() => session(second), Boolean, 'segunda PTY');
     assert.notEqual(first, secondSession);
+    const titles = () => js<string[]>(`Array.from(document.querySelectorAll('${active} .window-title-label'), e => e.textContent.trim())`);
+    assert.deepEqual(await titles(), ['Terminal 1']);
+    await click(newTerminal);
+    await until(titles, names => names.length === 2, 'segunda ventana local');
+    await click(newTerminal);
+    await until(titles, names => names.length === 3, 'tercera ventana local');
+    await click(`${active} [aria-label="Cerrar Terminal 2"]`);
+    await until(titles, names => names.length === 2, 'liberar número');
+    await click(newTerminal);
+    await until(titles, names => names.length === 3, 'reutilizar número');
+    assert.deepEqual((await titles()).sort(), ['Terminal 1', 'Terminal 2', 'Terminal 3']);
+    await click(`${active} [aria-label="Cerrar Terminal 2"]`);
+    await click(`${active} [aria-label="Cerrar Terminal 3"]`);
     await until(() => output('principal'), text => text.includes('ORBITA-LIVE-30'), 'salida mientras A permanecía oculto');
     await select('Principal');
     await until(activeId, id => id === 'principal', 'regreso A');

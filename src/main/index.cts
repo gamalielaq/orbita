@@ -1,6 +1,7 @@
 import { app, type BrowserWindow } from 'electron';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { DATABASE_FILENAME } from '../core/persistence/workspace-database.cjs';
 import { WORKSPACE_FILENAME } from '../core/persistence/workspace-store.cjs';
 import { WORKSPACE_COLLECTION_FILENAME } from '../core/persistence/workspace-collection.cjs';
 import { createWindow, loadUi, registerDesktopIpc, registerUiProtocol } from './window.cjs';
@@ -25,7 +26,7 @@ function openWindow(terminal: ReturnType<typeof registerTerminalIpc>, workspace:
     window.on('closed', () => { mainWindow = null; });
     const layoutPath = join(app.getPath('userData'), WORKSPACE_FILENAME);
     const collectionPath = join(app.getPath('userData'), WORKSPACE_COLLECTION_FILENAME);
-    const firstStart = [layoutPath, collectionPath].every(path => !existsSync(path) && !existsSync(`${path}.bak`));
+    const firstStart = [layoutPath, collectionPath, join(app.getPath('userData'), DATABASE_FILENAME)].every(path => !existsSync(path) && !existsSync(`${path}.bak`));
     const mode = terminalLab ? 'lab' : process.argv.includes('--welcome') || (firstStart && !process.argv.includes('--workspace')) ? 'welcome' : 'workspace';
     terminal.allow(window.webContents, mode);
     if (!terminalLab) workspace.protectClose(window);
@@ -70,7 +71,7 @@ void app.whenReady().then(async () => {
         if (mainWindow && !terminalLab) { event.preventDefault(); quitting = true; mainWindow.close(); return; }
         if (nativeDrained) return;
         event.preventDefault();
-        nativeShutdown ??= terminal.shutdown().then(() => { nativeDrained = true; app.quit(); });
+        nativeShutdown ??= Promise.all([terminal.shutdown(), workspace.shutdown().catch(() => console.warn('Error al cerrar SQLite.'))]).then(() => { nativeDrained = true; app.quit(); });
     });
     openWindow(terminal, workspace);
     app.on('activate', () => { if (!mainWindow && !quitting) openWindow(terminal, workspace); });

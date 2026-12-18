@@ -1,3 +1,4 @@
+import { readCatalog } from './read-catalog.cjs';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { existsSync } from 'node:fs';
@@ -12,7 +13,7 @@ const profile = process.env.ORBITA_TEST_PROFILE ?? '';
 assert.ok(profile);
 const stage = process.env.ORBITA_TEST_STAGE;
 app.setPath('userData', profile);
-const path = join(profile, 'workspaces.json');
+const path = join(profile, 'orbita.sqlite');
 const proof = join(profile, 'test-proof.json');
 let pick = 0;
 // Keep the real production app and IPC; replace only the interactive OS dialog's answer.
@@ -41,7 +42,7 @@ async function run() {
   const evalJs = <T,>(text: string): Promise<T> => contents.executeJavaScript(text);
   const settle = () => evalJs('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
   const disk = async (): Promise<WorkspaceSnapshot | null> => {
-    const catalog = JSON.parse(await readFile(path, 'utf8').catch(() => 'null')) as WorkspaceCollection | null;
+    const catalog = await readCatalog(profile);
     return catalog?.workspaces.find(entry => entry.layout.id === catalog.activeId)?.layout ?? null;
   };
   const frames = () => evalJs<Frame[]>(`[...document.querySelectorAll('spatial-window-frame')].map(el => ({

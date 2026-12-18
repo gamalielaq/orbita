@@ -33,3 +33,5 @@ Separador interno de terminal: [uso, conservación del prompt nativo y validaci�
 | Especificaciones | [Requisitos verificables](especificaciones/requisitos-mvp.md) · [Roadmap](especificaciones/roadmap.md) · [Fase 01](especificaciones/fase-01.md) · [Fase 02](especificaciones/fase-02.md) · [Fase 03](especificaciones/fase-03.md) · [Fase 04](especificaciones/fase-04.md) · [Fase 04.1](especificaciones/fase-04.1.md) · [Fase 05](especificaciones/fase-05.md) · [Fase 06](especificaciones/fase-06.md) |
 | Decisiones técnicas | [Registro de decisiones iniciales](decisiones/decisiones-iniciales.md) |
 | Reglas de trabajo | [AGENTS.md](../AGENTS.md) |
+
+[Sesiones locales y catálogo SQLite](arquitectura/sesiones-locales.md)

@@ -1,3 +1,5 @@
+import { DatabaseSync } from 'node:sqlite';
+import { DATABASE_FILENAME, WorkspaceDatabase } from '../src/core/persistence/workspace-database.cjs';
 import fs from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -121,3 +123,27 @@ for (const mode of ['external', 'corrupt', 'future backup', 'permanent', 'busy',
     if (mode === 'busy') assert.ok((await store.save(named('C'))).ok);
   });
 }
+
+test('SQLite conserva el JSON original y rechaza escrituras concurrentes y versiones futuras', async t => {
+  const { store, directory } = await fixture(t);
+  const original = initialWorkspace();
+  const bytes = JSON.stringify(original);
+  await writeFile(store.path, bytes);
+  const first = new WorkspaceDatabase(directory);
+  const stale = new WorkspaceDatabase(directory);
+  try {
+    assert.deepEqual((await first.load()).value, original);
+    await stale.load();
+    const updated = { ...original, workspaces: original.workspaces.map(w => ({ ...w, layout: { ...w.layout, name: 'Otro' } })) };
+    assert.equal((await first.save(updated)).ok, true);
+    assert.equal((await stale.save(updated)).ok, false);
+    assert.equal(await readFile(store.path, 'utf8'), bytes);
+    const reopened = new WorkspaceDatabase(directory);
+    try { assert.deepEqual((await reopened.load()).value, updated); } finally { reopened.close(); }
+    const db = new DatabaseSync(join(directory, DATABASE_FILENAME));
+    try { db.exec('PRAGMA user_version=99'); } finally { db.close(); }
+    assert.equal((await first.save(original)).ok, false);
+    const future = new WorkspaceDatabase(directory);
+    try { assert.equal((await future.load()).status, 'blocked'); } finally { future.close(); }
+  } finally { first.close(); stale.close(); }
+});

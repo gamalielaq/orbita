@@ -48,8 +48,8 @@ spatial-window-frame.terminal-frame {
   .terminal-live-viewport { top: var(--terminal-live-top); height: var(--terminal-live-height); }
   .terminal-emulator { top: var(--terminal-native-offset); height: var(--terminal-grid-height); }
   .terminal-output-viewport { position: absolute; inset: 0 0 auto; height: calc(var(--terminal-input-top) - 7px); overflow: hidden; }
-  &.is-editing-prompt .terminal-output-viewport { display: block; }
-  &.is-editing-prompt .terminal-emulator .scrollbar { visibility: hidden; pointer-events: none; }
+  &.has-split-buffer .terminal-output-viewport { display: block; }
+  &.has-split-buffer .terminal-emulator .scrollbar { visibility: hidden; pointer-events: none; }
   .terminal-output-emulator { position: absolute; width: 100%; top: var(--terminal-output-offset); height: var(--terminal-grid-height); }
   orbita-directory-picker::before { display: none; }
   .terminal-splitter {

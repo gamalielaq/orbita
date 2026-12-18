@@ -1,6 +1,7 @@
 import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 import type { WorkspaceCollection, WorkspaceEntry, WorkspaceSave, WorkspaceSnapshot } from '../../../shared/workspace-api';
 import type { Settings } from '../../../shared/settings-api';
+import { WorkspaceTerminals } from '../features/terminal/workspace-terminals';
 import { SettingsService } from '../features/settings/settings.service';
 
 const blank = (id: string, name: string, preferences: Settings): WorkspaceEntry => ({
@@ -17,6 +18,7 @@ export class WorkspaceCollectionService {
   readonly writable = signal(false);
   readonly busy = signal(false);
   readonly closing = signal(false);
+  private readonly sessions = inject(WorkspaceTerminals);
   private readonly api = window.desktop?.workspace;
   private readonly settings = inject(SettingsService);
   private timer?: ReturnType<typeof setTimeout>;
@@ -114,6 +116,7 @@ export class WorkspaceCollectionService {
       const next = transform(this.state()!);
       const result = await (removing === undefined ? this.api.saveCollection(next) : this.api.removeFromCollection(removing, next));
       if (!result.ok) { this.status.set(result.message); return false; }
+      if (removing) this.sessions.remove(removing);
       this.baseline = JSON.stringify(next);
       // Hidden and visible terminals can still emit snapshots during an IPC/dialog.
       this.state.set(transform(this.state()!));

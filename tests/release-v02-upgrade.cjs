@@ -1,3 +1,4 @@
+const { readCatalog } = require('../dist/desktop/tests/read-catalog.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -21,7 +22,7 @@ let desktop;
   const js = code => desktop.evaluate(code);
   const frames = () => js(`[...document.querySelectorAll('spatial-window-frame')].map(e=>({id:e.dataset.windowId,session:e.querySelector('orbita-terminal-view')?.dataset.sessionId}))`);
   const first = await until(frames, value => value.length === 2 && value.every(frame => frame.session), 'dos PTYS del layout legado');
-  const readCollection = () => fs.readFile(path.join(profile, 'workspaces.json'), 'utf8').then(JSON.parse).catch(() => null);
+  const readCollection = () => readCatalog(profile);
   const loaded = await js('window.desktop.workspace.loadCollection()');
   assert.equal(loaded.status, 'ready');
   const saved = loaded.value;
