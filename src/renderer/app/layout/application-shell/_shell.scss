@@ -1,24 +1,36 @@
 application-shell {
   display: grid;
-  grid-template: 'header header' var(--orbita-space-topbar) 'rail content' minmax(0, 1fr) / var(--orbita-space-rail) minmax(0, 1fr);
+  grid-template: 'header' var(--orbita-space-topbar) 'content' minmax(0, 1fr) / minmax(0, 1fr);
   width: 100%; height: 100%; min-width: 0; min-height: 0;
-  font: 400 16px/24px 'Geist', sans-serif;
+  font: 400 13px/20px 'Geist', sans-serif;
   color: var(--orbita-on-surface); background: var(--orbita-surface);
   -webkit-font-smoothing: antialiased;
   ::selection { background: color-mix(in srgb, var(--orbita-accent) 20%, transparent); }
   orbita-shell-header { grid-area: header; min-width: 0; }
-  orbita-navigation-rail { grid-area: rail; min-height: 0; }
+  orbita-navigation-rail { grid-area: content; align-self: center; justify-self: start; margin-left: 12px; z-index: 20; min-height: 0; pointer-events: none; }
   .shell-title {
-    width: 100%; overflow: hidden; -webkit-app-region: drag;
-    // Preserve the logo's original x coordinate while using real Windows controls.
-    .shell-brand-spacer { flex: none; width: 46px; height: 10px; }
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    width: 100%; height: var(--orbita-space-topbar); padding-left: 20px;
+    background: var(--orbita-surface-container-lowest); border-bottom: 1px solid var(--orbita-outline-variant);
+    -webkit-app-region: drag;
     button, kbd, orbita-shell-status { -webkit-app-region: no-drag; }
     padding-right: max(12px, calc(100vw - env(titlebar-area-width, 100vw) + 12px));
   }
-  .shell-primary-context { min-width: 0; }
+  .shell-primary-context { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .shell-primary-context > orbita-workspace-switcher, .shell-primary-context > orbita-project-git { min-width: 0; }
+  .shell-branch-slot { display: contents; }
+  .shell-branch-slot > orbita-project-git { min-width: 0; }
+  .shell-brand { display: inline-flex; align-items: center; gap: 8px; flex: none; color: var(--orbita-on-surface); font: 600 13px/20px Sora, sans-serif; letter-spacing: -.3px; svg { width: 16px; height: 16px; color: var(--orbita-accent); } }
+  .shell-context-divider { color: var(--orbita-outline); opacity: .5; }
+  .shell-header-actions, .shell-header-creation { display: flex; align-items: center; gap: 8px; flex: none; }
+  .shell-header-creation { margin-left: auto; }
+  .shell-new-terminal { display: inline-flex; align-items: center; gap: 8px; min-height: 30px; padding: 4px 12px; border: 1px solid transparent; border-radius: 999px; background: var(--orbita-accent); color: var(--orbita-on-accent); font: 500 12px/18px Geist, sans-serif; cursor: pointer; .material-symbols-outlined { font-size: 15px; } &:hover:not(:disabled) { filter: brightness(1.12); } &:disabled { opacity: .45; cursor: default; } }
+  .shell-settings { --oui-control-size: 32px; --oui-control-radius: 999px; --oui-control-background: var(--orbita-surface-container-low); --oui-control-color: var(--orbita-on-surface-variant); --oui-control-border-width: 1px; --oui-border: var(--orbita-outline-variant); --oui-icon-size: 16px; --oui-control-hover: var(--orbita-surface-container-highest); }
   .shell-workspace-label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; .material-symbols-outlined { font-size: 16px; color: var(--orbita-accent); } }
-  .shell-activity { height: 100%; overflow: auto; }
-  .shell-activity .rail-current { color: var(--orbita-accent); background: var(--orbita-surface-container-high); }
+  .shell-activity { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 36px; padding: 6px 3px; background: var(--orbita-surface-container-low); border: 1px solid var(--orbita-outline-variant); border-radius: 999px; box-shadow: 0 8px 24px var(--orbita-panel-shadow); pointer-events: auto; }
+  .shell-activity > div { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .shell-activity button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; color: var(--orbita-on-surface-variant); .material-symbols-outlined { font-size: 16px; } &:hover:not(:disabled) { color: var(--orbita-accent); background: var(--orbita-surface-container-highest); } &:disabled { opacity: .45; } }
+  .shell-activity .rail-current { color: var(--orbita-accent); background: var(--orbita-surface-container-highest); }
   .shell-content { grid-area: content; position: relative; min-width: 0; min-height: 0; overflow: hidden; display: grid; grid-template-columns: 0 minmax(0, 1fr); }
   .shell-content.has-docked-panel { grid-template-columns: min(var(--shell-panel-width, 320px), 50%) minmax(0, 1fr); }
   .shell-panel-slot { grid-column: 1; grid-row: 1; min-width: 0; min-height: 0; }
@@ -35,11 +47,11 @@ application-shell {
   .project-panel-actions { gap: 4px; }
   .project-panel-placeholder { margin: 0; color: var(--orbita-on-surface-variant); }
   .shell-workspace-layer.is-covered { opacity: 0; pointer-events: none; }
+  .shell-statusbar { position: absolute; bottom: 20px; left: 64px; pointer-events: none; max-width: calc(100% - 64px); color: var(--orbita-on-surface-variant); }
+  .shell-status-dot { width: 5px; height: 5px; flex: none; border-radius: 50%; background: var(--orbita-on-surface-variant); }
+  .shell-status-count { padding-left: 8px; border-left: 1px solid var(--orbita-outline-variant); }
   workspace-viewport { width: 100%; height: 100%; }
-  .shell-assistant { max-width: calc(100% - 32px); }
-  .shell-assistant > button { white-space: nowrap; }
-  @media (max-width: 700px) { .shell-assistant > button > span:nth-of-type(3), .shell-assistant kbd { display: none; } }
-  .shell-status { max-width: 210px; white-space: nowrap; }
+  .shell-status { max-width: 320px; white-space: nowrap; gap: 8px; }
   .shell-status > span:last-child { overflow: hidden; text-overflow: ellipsis; }
   .shell-notice {
     position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 50;
@@ -49,49 +61,47 @@ application-shell {
     button { margin-left: 12px; }
   }
 }
+@media (max-width: 550px) { application-shell .shell-title orbita-project-git { display: none; } }
+@media (min-width: 1100px) {
+  application-shell .shell-header-creation { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; }
+  application-shell .shell-header-actions { margin-left: auto; }
+}
 
 .workspace-switch-trigger {
   display: inline-flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius); color: var(--orbita-on-surface); font-size: var(--font-small);
-  &:hover, &[aria-expanded='true'] { background: var(--orbita-surface-container-high); }
+  border-radius: 999px; color: var(--orbita-on-surface); font-size: 12px; min-height: 30px;
+  &:hover, &[aria-expanded='true'] { background: var(--orbita-surface-container-highest); }
   min-width: 0; max-width: min(260px, 40vw); border: 1px solid var(--orbita-outline-variant); background: var(--orbita-surface-container);
   .workspace-trigger-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .material-symbols-outlined { font-size: 1rem; flex: none; }
-  .workspace-trigger-icon { color: var(--orbita-accent); }
+  &[aria-expanded='true'] { border-color: var(--orbita-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--orbita-accent) 12%, transparent); }
+  .workspace-trigger-icon { width: 7px; height: 7px; border-radius: 50%; background: var(--orbita-accent); font-size: 0; }
 }
-.workspace-switch-panel {
-  inset: auto; position: fixed; margin: 0; width: min(320px, calc(100vw - 16px)); max-height: calc(100vh - 60px); overflow: auto;
-  padding: var(--space-2); background: var(--orbita-surface-container); color: var(--orbita-on-surface);
-  border: 1px solid var(--orbita-outline-variant); border-radius: var(--radius);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 25%); font-size: var(--font-small);
-  header, li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); }
-  header { padding: 4px 4px 8px; border-bottom: 1px solid var(--orbita-outline-variant); }
-  h2 { margin: 0; font: 500 13px/18px 'Geist', sans-serif; }
-  li { min-width: 0; border: 1px solid transparent; border-radius: var(--radius); }
-  li.workspace-is-active { border-color: color-mix(in srgb, var(--orbita-accent) 40%, transparent); background: color-mix(in srgb, var(--orbita-accent) 6%, var(--orbita-surface-container)); }
-  .workspace-choice-heading { display: flex; gap: 8px; align-items: center; min-width: 0; > span:first-child { flex: 1; overflow-wrap: anywhere; } }
-  .workspace-active-marker { color: var(--orbita-accent); display: inline-flex; align-items: center; gap: 2px; font-size: 10px; .material-symbols-outlined { font-size: 12px; } }
-  ul { display: grid; gap: var(--space-1); max-height: 16rem; overflow: auto; margin: var(--space-2) 0; padding: 0; }
-  .workspace-choice { flex: 1; min-width: 0; display: grid; text-align: left; padding: var(--space-1) var(--space-2); border-radius: var(--radius); }
-  .workspace-choice[aria-current], .workspace-choice:hover { background: var(--orbita-surface-container-high); }
-  .workspace-choice span { overflow-wrap: anywhere; }
-  .workspace-choice small { font-size: 10px; line-height: 16px; }
-  small { color: var(--orbita-on-surface-variant); }
-  footer { display: grid; gap: 4px; border-top: 1px solid var(--orbita-outline-variant); padding-top: var(--space-2); }
-  footer button { display: flex; gap: 8px; align-items: center; padding: var(--space-2); border-radius: var(--radius); }
-  footer button:hover { background: var(--orbita-surface-container-high); }
-  footer .material-symbols-outlined { font-size: 18px; }
-  .workspace-new { color: var(--orbita-accent); font-weight: 500; }
-  button:disabled { opacity: .45; cursor: not-allowed; }
+.shell-context-trigger {
+  display: inline-flex; align-items: center; gap: 8px; max-width: 320px; min-width: 0; min-height: 30px; padding: 4px 12px;
+  color: var(--orbita-on-surface); background: var(--orbita-surface-container-low); border: 1px solid var(--orbita-outline-variant); border-radius: 999px;
+  font: 500 12px/18px Geist, sans-serif; cursor: pointer; white-space: nowrap; -webkit-app-region: no-drag;
+  .material-symbols-outlined { font-size: 14px; flex: none; color: var(--orbita-on-surface-variant); }
+  &:hover:not(:disabled) { background: var(--orbita-surface-container-highest); }
+  &:disabled { opacity: .45; cursor: default; }
+  &[aria-expanded='true'] { border-color: var(--orbita-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--orbita-accent) 12%, transparent); }
 }
+.branch-project-name { max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
+.branch-current { max-width: 160px; overflow: hidden; text-overflow: ellipsis; padding: 1px 6px; background: color-mix(in srgb, var(--orbita-accent) 10%, transparent); color: var(--orbita-accent); border-radius: 6px; font: 400 11px/16px var(--font-mono); }
 @media (max-width: 1100px) {
-  application-shell .shell-search { display: none; }
-  application-shell .shell-title > div:first-child > button:last-child[aria-disabled] { display: none; }
+  .branch-project-name { display: none; }
 }
 @media (max-width: 700px) {
-  application-shell .shell-brand-spacer { display: none; }
-  application-shell .shell-title > div:last-child orbita-shell-status { display: none; }
   application-shell .shell-title > div:first-child { gap: 6px; }
-  application-shell .shell-title > div:last-child > button[aria-disabled] { display: none; }
   .workspace-switch-trigger { max-width: min(180px, 40vw); }
+  application-shell .shell-title { padding-left: 12px; gap: 8px; }
+  application-shell .shell-brand span, application-shell .shell-context-divider, .shell-no-project, .branch-selector .selector-chevron { display: none; }
+  .branch-current { max-width: 70px; }
+  .shell-context-trigger, .workspace-switch-trigger { gap: 4px; padding-inline: 8px; }
+  .shell-header-actions orbita-agent-launch-dialog > button > span:not(.material-symbols-outlined) { display: none; }
+  .shell-header-actions .selector-chevron { display: none; }
+  application-shell .shell-new-terminal > span:not(:first-child) { display: none; }
+  application-shell .shell-new-terminal { padding-inline: 8px; }
+  application-shell .shell-statusbar { display: none; }
+  .workspace-switch-trigger { max-width: 28vw; }
 }

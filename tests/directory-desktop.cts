@@ -166,7 +166,7 @@ async function run() {
     assert.ok(Math.abs(metrics.height - 18) <= 1 / metrics.dpr, JSON.stringify(metrics));
     assert.equal(metrics.size, '12px');
     assert.equal(metrics.weight, '400');
-    assert.equal(metrics.color, 'rgb(212, 140, 70)');
+    assert.equal(metrics.color, 'rgb(0, 205, 255)');
     return metrics;
   }
 
@@ -196,6 +196,7 @@ async function run() {
     }
     assert.equal((await other.webContents.executeJavaScript(`window.desktop.terminal.listDirectories(${quote(first)},null,'')`)).error.code, 'NOT_AUTHORIZED');
     assert.equal((await js<{ error: { code: string } }>(`window.desktop.terminal.listDirectories(${quote(first)},'\\\\.\\C:','')`)).error.code, 'INVALID_CWD');
+    await until(() => js(`window.desktop.terminal.getState(${quote(first)}).then(r=>r.ok && r.value.rows===document.querySelector(${quote(`${frame(1)} .terminal-emulator .xterm-rows`)}).children.length)`), 'cuadrícula inicial confirmada por la PTY y el renderer');
     const browsingState = await js(`window.desktop.terminal.getState(${quote(first)})`);
     await click(`${frame(1)} .directory-crumbs button:last-of-type`);
     await until(() => js(`Boolean(document.querySelector('.directory-entry'))`), 'carpetas iniciales');

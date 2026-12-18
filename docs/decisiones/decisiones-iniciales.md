@@ -65,6 +65,18 @@ Main presenta el selector nativo y concede tokens temporales por documento/gener
 
 Un exit nativo `0xC0000409` durante cierre obligó a comprobar el código de proceso en el runner, no solo sus aserciones. Core retiene las retiradas hasta onExit o timeout acotado (1500ms) y deja 250ms para callbacks; Main espera el drenaje antes de quit. Se preserva el guardado final y no se modifican node-pty ni los protocolos de clipboard. Los recorridos posteriores del candidato salieron con 0, incluidos cierres tempranos. No se convierte en garantía de estabilidad universal. [Resultados, reintentos y métricas](../validacion/release-0.2.0/README.md).
 
+## Separador interno de terminal — ADR-022
+
+Tras la elección explícita de conservar el prompt nativo, las terminales PowerShell integradas separan presentación de salida y edición con dos pantallas xterm sincronizadas y **una sola PTY**. La pantalla original conserva teclado, PSReadLine, pegado y respuestas de protocolo; la segunda tiene stdin deshabilitado y permite seleccionar/desplazar la salida. Se recortan contenedores completos, no filas internas ni un editor paralelo. Los lotes se confirman tras analizarse en ambas pantallas, y el resize espera ese análisis.
+
+La cuadrícula normal se conserva al mover el separador y aceptar Enter para evitar carreras con el redibujado de PSReadLine/ConPTY. La pantalla alternativa reutiliza FitAddon/ResizeObserver para ajustarse al área superior. El splitter, privado del dominio terminal, mantiene altura preferida por vista y captura/teclado/cancelación; no modifica el marco, la sesión o el layout persistido. La API actual de Orbita UI no proporciona este caso y permanece intacta. [Uso, pruebas, coste del segundo búfer y límites](../especificaciones/ajustes-terminales-finales.md#6-separador-interno-de-terminal-2026-12-18).
+
+## Identidad Floating y selectores de cabecera — ADR-023
+
+Las cuatro nuevas referencias se interpretan como estados de un solo sistema, adoptando el acento azul `#5B9CF6`, lienzo negro-azulado, cabecera de 48 px, controles compactos y paneles flotantes. El rail no reserva espacio permanente. Se conserva el tema claro con tokens equivalentes; las fuentes y recursos son locales. No se cargan los scripts/CDN de las plantillas ni se incorporan controles que simulen funciones inexistentes.
+
+Se reutilizan WorkspaceSwitcher, ProjectGit, AgentLaunchDialog, SettingsDialog y las capacidades públicas de Orbita UI. `ProjectGitState` centraliza por ProjectId el estado de las dos presentaciones de Git; ambas conservan las operaciones, confirmaciones y parámetros esperados que Main/Core ya validan. ApplicationShell coordina las acciones de cabecera y el workspace activo; la cámara y el ciclo de vida de terminales no pasan al layout. No cambian esquemas, dependencias o API del paquete de UI. [Responsabilidades, pruebas, incidencias y límites](../arquitectura/estructura-del-proyecto.md#adaptación-visual-floating-2026-12-18).
+
 ## Decisiones pendientes
 
 | Fase | Decisión pendiente | Evidencia necesaria |

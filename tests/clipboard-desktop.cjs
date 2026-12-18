@@ -57,7 +57,7 @@ app.whenReady().then(async () => {
         ([id, text]) => id && !existing.includes(id) && text?.startsWith('En ejecución'), `PTY ${profile}`);
       await js(`document.querySelector('spatial-window-frame.is-active .xterm-helper-textarea').focus()`);
     };
-    output = () => js(String.raw`[...document.querySelectorAll('spatial-window-frame.is-active .xterm-rows > div')].map(e=>e.textContent).join('\n')`);
+    output = () => js(String.raw`[...document.querySelectorAll('spatial-window-frame.is-active .terminal-emulator .xterm-rows > div')].map(e=>e.textContent).join('\n')`);
     const notice = () => js(`document.querySelector('spatial-window-frame.is-active .terminal-clipboard-notice').textContent`);
     await open('powershell');
     await until(output, text => text.includes('❯'), 'prompt PowerShell');

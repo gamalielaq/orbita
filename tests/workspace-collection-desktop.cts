@@ -97,10 +97,13 @@ async function run(): Promise<void> {
     const send = (id: string, text: string) => js<{ ok: boolean }>(`window.desktop.terminal.write(${JSON.stringify(id)}, ${JSON.stringify(text)})`);
     const active = '.workspace-slot:not([inert])';
     const camera = () => js<string>(`document.querySelector('${active} .canvas-world')?.style.transform ?? ''`);
-    const newTerminal = `${active} button[title="Nueva terminal"]`;
+    const newTerminal = '.shell-title button[title="Nueva terminal"]';
     const geometry = (id: string) => js<string>(`JSON.stringify([...document.querySelectorAll('[data-workspace-id="${id}"] spatial-window-frame')].map(e=>({id:e.dataset.windowId,x:e.style.left,y:e.style.top,width:e.style.width,height:e.style.height})))`);
-    const capture = async (name: string) => writeFile(join(evidence, name), (await main!.webContents.capturePage()).toPNG());
-    const popover = () => js<boolean>(`document.querySelector('.workspace-switch-panel').matches(':popover-open')`);
+    const capture = async (name: string) => {
+      await js('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))))');
+      await writeFile(join(evidence, name), (await main!.webContents.capturePage()).toPNG());
+    };
+    const popover = () => js<boolean>(`!!document.querySelector('.workspace-switch-panel:is(:popover-open,:modal)')`);
     const close = async () => { const window = main!; const closed = once(window, 'closed'); window.close(); await closed; main = null; };
 
     await open();
@@ -109,13 +112,18 @@ async function run(): Promise<void> {
     assert.equal(await js(`document.querySelector('.shell-title button[title="Seleccionar proyecto local"]') === null`), true, 'sin selector superior de proyectos duplicado');
     assert.equal(await js(`document.querySelector('.workspace-trigger-name').textContent.trim()`), 'Principal');
     assert.equal(await js(`document.querySelector('.workspace-trigger-icon').textContent.trim()`), 'workspaces');
-    await click(trigger);
-    assert.equal(await js(`document.querySelector('#workspace-switch-title').textContent`), 'Espacios de trabajo');
+    await js(`document.querySelector('.workspace-switch-trigger').dispatchEvent(new PointerEvent('pointerenter',{pointerType:'mouse'}))`);
+    await until(popover, Boolean, 'apertura por hover');
+    assert.equal(await js(`document.querySelector('#workspace-switch-title').textContent`), 'Tus espacios de trabajo');
     assert.equal(await js(`document.querySelectorAll('.workspace-choice[aria-current="true"]').length`), 1);
     await until(popover, Boolean, 'selector desplegado');
-    assert.equal(await js(`document.querySelectorAll('.workspace-switch-panel input, .workspace-switch-panel li button:not(.workspace-choice)').length`), 0);
+    assert.equal(await js(`document.querySelectorAll('.workspace-switch-panel input:not(:disabled)').length`), 0);
     await click('.workspace-new');
     await until(() => js(`document.querySelector('.workspace-folder')?.textContent.includes('Abrir carpeta')`), Boolean, 'abrir carpeta');
+    await capture('nuevo-espacio.png');
+    assert.equal(await js(`document.querySelector('.workspace-folder').closest(':modal') !== null`), true, 'creación modal');
+    assert.equal(await js(`document.querySelector('.workspace-switch-trigger').focus();document.activeElement.matches('.workspace-switch-trigger')`), false, 'fondo inerte');
+    assert.equal(await js(`document.querySelectorAll('.workspace-clones button:disabled').length`), 2);
     await js(`document.querySelector('.workspace-folder').focus()`);
     main!.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' });
     main!.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' });
@@ -139,7 +147,7 @@ async function run(): Promise<void> {
     main!.setContentSize(480, 360);
     const compact = await until(viewport, ([w, h]) => w < width && h < height, 'viewport compacto');
     console.log('F15 compact', compact);
-    await until(() => js<boolean>(`(()=>{const r=document.querySelector('.workspace-switch-panel').getBoundingClientRect();return r.left>=7&&r.right<=innerWidth-7&&r.top>=40&&r.bottom<=innerHeight-7})()`), Boolean, 'panel acotado en ventana pequeña');
+    await until(() => js<boolean>(`(()=>{const r=document.querySelector('.workspace-switch-panel:is(:popover-open,:modal)').getBoundingClientRect();return r.left>=7&&r.right<=innerWidth-7&&r.top>=40&&r.bottom<=innerHeight-7})()`), Boolean, 'panel acotado en ventana pequeña');
     await capture('selector-compacto.png');
     main!.setContentSize(initialSize[0], initialSize[1]);
     await until(viewport, ([w, h]) => Math.abs(w - width) <= 1 && Math.abs(h - height) <= 1, 'restaurar tamaño');
@@ -210,6 +218,9 @@ async function run(): Promise<void> {
     await js(`document.documentElement.classList.remove('dark')`);
     await until(() => js<string>(`getComputedStyle(document.querySelector('.workspace-switch-panel')).backgroundColor`), value => value !== dark, 'tokens claros en selector');
     await capture('selector-claro.png');
+    await click('.workspace-new');
+    await capture('nuevo-claro.png');
+    await click('.launcher-back');
     await js(`document.documentElement.classList.add('dark')`);
     await click(trigger);
     const openFolder = async () => {
@@ -238,6 +249,13 @@ async function run(): Promise<void> {
     await openFolder();
     await click(trigger);
     const labels = await js<string[]>(`Array.from(document.querySelectorAll('.workspace-choice-heading > span:first-child'), item => item.textContent)`);
+    await capture('tarjetas.png');
+    await click('.workspace-new');
+    await until(() => js('document.querySelectorAll(".library li").length'), n => n === 2, 'proyectos registrados');
+    await capture('nuevo-con-proyectos.png');
+    await click('.launcher-back');
+    await until(() => js('document.querySelectorAll(".workspace-choice").length'), n => n === 5, 'volver a tarjetas');
+    assert.equal(await js(`new Set(Array.from(document.querySelectorAll('.workspace-choice, .workspace-new'), e => e.getBoundingClientRect().left)).size`), 1, 'selector flotante en una sola columna');
     assert.equal(labels.length, 5);
     assert.equal(new Set(labels).size, labels.length, 'sin colisiones con sufijos existentes');
     await click(trigger);
@@ -260,16 +278,15 @@ async function run(): Promise<void> {
     console.log('Consolidación: restauración verificada, confirmando baja.');
     const saved = (await data())!;
     assert.equal(saved.workspaces.find(item => item.layout.id === third)?.projectId, projectEntry.projectId);
-    const remaining = { ...saved, activeId: 'principal', workspaces: saved.workspaces.filter(item => item.layout.id !== second) };
-    const remove = () => js<{ok: boolean}>(`window.desktop.workspace.removeFromCollection(${JSON.stringify(second)},${JSON.stringify(remaining)})`);
-    assert.equal((await remove()).ok, false);
+    await click(trigger);
+    const remove = () => click('button[aria-label=\"Eliminar Espacio en blanco\"]');
+    await remove();
+    await until(async () => dialogs, n => n === 1, 'confirmación de baja');
     assert.equal(terminal.count, 2);
     confirm = true;
-    assert.equal((await remove()).ok, true);
-    assert.equal(terminal.count, 1);
+    await remove();
+    await until(async () => terminal.count, n => n === 1, 'cierre selectivo');
     assert.equal(dialogs, 2);
-    // The removal capability was invoked directly. Load its canonical state before the next flush.
-    await loadUi(main!);
     await until(activeId, id => id === 'principal', 'catálogo tras la baja');
     await until(() => js(`document.querySelectorAll('.workspace-choice').length`), count => count === 4, 'baja persistida');
     assert.equal(await readFile(join(profile, 'conservar.txt'), 'utf8'), 'archivo físico intacto');

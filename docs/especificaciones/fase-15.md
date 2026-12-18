@@ -2,12 +2,12 @@
 
 ## Uso
 
-El selector superior y el acceso lateral abren la misma lista de espacios. Seleccionar una fila cambia el lienzo y cierra el panel. Escape y el clic exterior cierran el panel sin crear espacios. La lista solo sirve para navegar y muestra el espacio activo, sus terminales y sesiones. No hay formulario, edición ni baja en este menú.
+«Tus espacios de trabajo» se abre al pasar el puntero por el selector superior, al pulsarlo o desde el acceso lateral. Seleccionar una tarjeta cambia el lienzo y cierra el panel. Escape y el clic exterior lo cierran sin crear espacios. La X de una tarjeta inactiva solicita confirmar la eliminación y el cierre de sus sesiones. No elimina archivos del proyecto. La información de worktrees utiliza únicamente el resultado de Git disponible en el panel de proyectos, sin iniciar consultas.
 
-«Nuevo espacio de trabajo» despliega dos acciones.
+«Nuevo espacio de trabajo» ofrece dos acciones operativas. Clonación, búsqueda, favoritos y recientes se muestran como no disponibles. Los proyectos registrados se muestran como referencia y no representan un historial.
 
-- **Abrir carpeta** solicita una carpeta local existente con el selector nativo. Cancelar conserva el espacio activo. Al aceptar se reutiliza el proyecto de esa ruta canónica o se registra mediante el token de selección existente. El nuevo espacio se activa con ese proyecto y el directorio inicial de sus terminales, respetando la política del perfil elegido. Las terminales se abren bajo demanda.
-- **Espacio en blanco** activa un lienzo vacío sin proyecto y sin pedir nombre.
+- **Abrir carpeta local** solicita una carpeta local existente con el selector nativo. Cancelar conserva el espacio activo. Al aceptar se reutiliza el proyecto de esa ruta canónica o se registra mediante el token de selección existente. El nuevo espacio se activa con ese proyecto y el directorio inicial de sus terminales, respetando la política del perfil elegido. Las terminales se abren bajo demanda.
+- **Comenzar desde un lienzo en blanco** activa un lienzo vacío sin proyecto y sin pedir nombre.
 
 La barra y la lista muestran el nombre de la carpeta asociada o el nombre guardado para los espacios sin proyecto. Los espacios nuevos sin proyecto se llaman «Espacio en blanco». Los nombres repetidos se distinguen visualmente con un ordinal sin alterar los datos anteriores. Se conserva el máximo de 16 espacios. Si hay una carpeta pendiente en el formulario de Proyectos, debe completarse o cancelarse para no revocar su selección.
 

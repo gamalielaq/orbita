@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Adaptación Floating de las cuatro referencias como un sistema único: cabecera de 48 px, lienzo completo, navegación lateral flotante, selectores compactos, superficies negro-azuladas, acento azul y tema claro coordinado. Se reutilizan espacios, Git/ramas/worktrees, agentes CLI y preferencias; no se muestran nuevas funciones ficticias en la cabecera.
+- Estado Git compartido por proyecto entre panel y selector superior, manteniendo las confirmaciones y revalidaciones de Main/Core. Terminales y splitter permanecen montados. Nuevo recorrido visual aislado con capturas, continuidad de sesiones, temas y viewport compacto; regresiones documentadas en la arquitectura. Sin cambios de dependencias, esquemas ni API de Orbita UI.
 - Arranque de serve/watch del renderer prepara Orbita UI si falta su APF compilado, evitando TS2307 y NG1010 derivados; no reconstruye si el paquete ya está completo ni cambia los imports públicos. Cuatro pruebas del prerequisito y build real aislado/producción verificados. Sin regenerar el instalador por este ajuste de desarrollo.
 
 ## 0.2.0 — Candidato local Windows

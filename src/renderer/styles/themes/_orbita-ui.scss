@@ -14,11 +14,12 @@
   --oui-panel-width: 320px;
   --oui-panel-gap: 16px;
   --oui-panel-max-height: 560px;
-  --oui-panel-radius: var(--orbita-radius-md);
+  --oui-panel-radius: var(--orbita-radius-lg);
   --oui-panel-docked-border-width: 0 1px 0 0;
   --oui-panel-header-padding: 8px 12px;
   --oui-panel-body-padding: 8px;
-  --oui-panel-shadow: 0 25px 50px -12px rgb(0 0 0 / .5);
+  --oui-panel-shadow: 0 24px 64px var(--orbita-panel-shadow);
+  --oui-control-radius: 999px;
   --oui-control-size: 24px;
   --oui-control-hover: var(--orbita-surface-container-highest);
   --oui-control-active-color: var(--orbita-accent);

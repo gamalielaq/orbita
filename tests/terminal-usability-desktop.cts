@@ -40,7 +40,7 @@ async function run(): Promise<void> {
   const write = (id: string, data: string) => js<TerminalResult<void>>(`window.desktop.terminal.write(${quote(id)},${quote(data)})`).then(unwrap);
   const id = (index = 1) => js<string>(`document.querySelector(${quote(frame(index) + ' orbita-terminal-view')}).dataset.sessionId`);
   const epoch = (key: string) => js<string>(`window.usabilityEpochs[${quote(key)}]`);
-  const read = (index = 1) => js<string>(`Array.from(document.querySelectorAll(${quote(frame(index) + ' .xterm-rows > div')})).map(r=>r.textContent).join(${quote('\n')})`);
+  const read = (index = 1) => js<string>(`Array.from(document.querySelectorAll(${quote(frame(index) + ' .terminal-emulator .xterm-rows > div')})).map(r=>r.textContent).join(${quote('\n')})`);
   const capture = async (name: string) => { await settle(); await writeFile(join(output, name + '.png'), (await contents.capturePage()).toPNG()); };
   const mouse = (type: 'mouseDown' | 'mouseUp' | 'mouseMove', x: number, y: number, held = false) => {
     if (type === 'mouseMove' && !held) contents.sendInputEvent({ type, x: Math.round(x), y: Math.round(y) });

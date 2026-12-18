@@ -2,6 +2,8 @@
 
 ## Estado real
 
+**Seguimiento 2026-12-18:** las secciones 1–5 conservan el estado histórico de aquel ajuste. La nueva implementación del [separador interno](#6-separador-interno-de-terminal-2026-12-18) mantiene el prompt nativo mediante pantallas sincronizadas, sin reactivar el prototipo de saltos de línea descrito aquí.
+
 No se inició empaquetado. Se conservaron los cambios locales existentes al comenzar, incluidos el prompt real `❯`, la tipografía, el selector Stitch y la preferencia de tamaño 800 × 420.
 
 | Solicitud | Estado |
@@ -85,3 +87,70 @@ Durante esta intervención aparecieron cambios en el índice de Git que incluía
 - Recorrido humano con agentes CLI, selección de texto, trackpad, ventanas muy próximas y cambios de monitor/DPI.
 - Mantener la validación prolongada e intermitencias ya documentadas de F08/F08.1.
 - No iniciar empaquetado hasta nueva aprobación explícita.
+
+## 6. Separador interno de terminal (2026-12-18)
+
+### Uso y alcance
+
+Las terminales PowerShell/pwsh con navegación integrada tienen un separador horizontal entre salida y escritura:
+
+- Arrastrar arriba amplía la sección inferior; arrastrar abajo devuelve espacio a la salida. No cambia el marco exterior.
+- Altura inferior inicial de 72 px. Mínimos con fuente de 12 px: 42 px de entrada (ruta + una línea nativa) y 36 px de salida. Los mínimos crecen con la fuente. Si un marco pequeño/restaurado no puede alojarlos, se comprimen proporcionalmente conservando su geometría exterior.
+- Línea de 1 px, zona de agarre de 7 px y cursor `ns-resize`. Conserva los tokens de Órbita; el acento aparece en hover, foco y arrastre.
+- Separador enfocable: ↑/↓ ajustan 8 px, Shift ajusta 32 px, Home/End alcanzan los límites. Escape, pérdida de captura, blur o cambio de workspace cancelan el arrastre y recuperan la altura anterior.
+- Altura preferida independiente por vista; se recupera al ampliar un marco que la había limitado. No se guarda en el layout y vuelve al valor inicial al reconstruir la vista.
+- La ruta permanece debajo del separador; confirmar un cambio de directorio conserva las comprobaciones del prompt libre. El historial superior se desplaza sin mover la ruta ni la edición inferior.
+
+Se conserva **PSReadLine**, incluido historial, selección, autocompletado y pegado seguro existentes. No se añade un editor de comandos propio. Las sesiones sin integración de prompt (CMD, Git Bash, perfiles personalizados y agentes lanzados directamente) conservan su pantalla nativa completa; no tenían el separador/ruta de PowerShell que motiva este ajuste. Ejecutar un programa desde PowerShell mantiene su entrada nativa; en pantalla alternativa usa el área superior disponible.
+
+### Implementación y límites
+
+Se revisaron `orbita-ui` (API pública, catálogo y ContextualPanel) y el resize del marco. El panel solo ofrece resize horizontal de su borde: no sirve de splitter de terminal. Se reutilizan las convenciones de captura, cancelación y teclado, manteniendo este comportamiento privado en `features/terminal/terminal-split.ts`. No cambia la API de Orbita UI.
+
+`TerminalView` conserva su xterm editable y una sola PTY. Para separar salida y prompt sin alterar filas internas, mantiene un segundo xterm **solo de salida**, alimentado con los mismos bytes y dimensiones. Se recortan/desplazan los contenedores completos, manteniendo las coordenadas nativas de selección/cursor. La pantalla de salida no acepta stdin ni responde a consultas de dispositivo; teclado, pegado y respuestas de protocolo pertenecen exclusivamente al xterm original. Copiar desde la salida utiliza la misma política de portapapeles existente.
+
+- Ambas pantallas procesan cada lote antes de confirmar su consumo. Los resizes esperan a que ambas terminen de analizar la salida pendiente, evitando interpretar un mismo lote con dimensiones distintas.
+- Mover el separador con el prompt normal cambia el área visible, manteniendo estable la cuadrícula lógica que abarca ambas secciones. Tampoco se cambia esa cuadrícula al aceptar Enter: el redibujado final de PSReadLine/ConPTY puede llegar después de la pulsación.
+- La pantalla alternativa recibe la altura superior efectiva mediante el `ResizeObserver → FitAddon → resize` existente. Pan/zoom por sí solos no redimensionan la PTY. El arrastre convierte píxeles de pantalla a unidades locales según la escala del lienzo.
+- Se conservan ambos nodos durante el ajuste, el ID de sesión, la salida ANSI y los límites de scrollback configurados. El segundo emulador añade un búfer/renderizador acotado por terminal integrada; no crea otro proceso. No se deduce estabilidad prolongada de las pruebas funcionales.
+- El límite visual al volver de pantalla alternativa depende del redibujado del programa/shell, como en la integración anterior. La prueba utiliza un CLI controlado; no certifica todos los TUI, lectores de pantalla, IME, trackpads o cambios físicos de monitor/DPI.
+
+No se modifican Core, integración de shell, IPC, persistencia, versiones o dependencias. Los prototipos anteriores de forzar líneas/saltos del prompt no se reactivan. Este mecanismo sustituye ese intento para el separador de las terminales integradas.
+
+### Verificación
+
+Windows x64; Node host 24.18.0, Electron 45.7.0, Angular 22.3.3 y xterm 6.0.0. Compilación estricta, incluyendo templates Angular.
+
+```powershell
+npm run build
+node scripts/run-terminal-split.cjs
+$env:ORBITA_TEST_DPI = '1.25'
+node scripts/run-terminal-split.cjs
+Remove-Item Env:ORBITA_TEST_DPI
+```
+
+El runner crea un perfil temporal y exige informe nuevo completo **y exit 0**. El harness drena sus PTY antes de cerrar. Conserva/restaura el portapapeles del sistema. No ejecutar pruebas de foco/portapapeles simultáneamente con otros recorridos gráficos.
+
+| Comprobación | Resultado |
+| --- | --- |
+| `npm run build` | Correcto: Angular, Main y preload estrictos. |
+| `node scripts/run-terminal-split.cjs` | Correcto, informe nuevo y exit 0. Arrastre arriba/abajo, tamaño exterior, límites, teclado/Escape, zoom, dos terminales independientes, misma PTY/nodos, línea larga envuelta, historial PSReadLine, copia de salida, pegado multilínea sin ejecución anticipada, contracción/ampliación exterior, scroll independiente, CLI en pantalla alternativa y retirada de la ruta al salir del proveedor filesystem. |
+| Mismo runner, `ORBITA_TEST_DPI=1.25` | Correcto en el reintento, informe nuevo y exit 0; escala forzada, no monitor físico. |
+| Integración `workspace-terminal-desktop` | Correcta con cuatro PTY, foco, historial, cámara, resize exterior, salida fuera de vista, cierre selectivo y recarga; exit 0. |
+| Integración `directory-desktop` | Correcta: navegación, ruta Unicode, overlay, foco, independencia y rechazo durante un proceso activo. |
+| Integración `terminal-usability-desktop` | Correcta en el reintento, exit 0: ocho bordes exteriores, edición durante resize, CLI controlado, selector flotante, zoom/pan, ruta Unicode y cierre independiente. No sustituye la prueba específica del splitter. |
+
+Evidencia local: `dist/terminal-split/` y `dist/terminal-split-1.25/`: `results.json`, `run.json`, log y capturas. `tests/clipboard-desktop.cjs` selecciona ahora solo la pantalla nativa para evitar contar dos veces las mismas filas; no se ejecutó en este ajuste su recorrido contra agentes reales.
+
+#### Incidencias conservadas
+
+1. Primer prototipo: el emulador de salida respondía también a consultas de dispositivo y aparecía texto de protocolo en el prompt. Se deshabilitó completamente su stdin y se mantuvo una sola ruta de respuestas/entrada.
+2. Reducir/restaurar la cuadrícula al aceptar Enter dejaba restos de una línea envuelta. Se mantuvo estable la cuadrícula normal y se sincronizó el resize con el análisis de ambos emuladores; la prueba final verifica el resultado exacto del comando.
+3. El harness inicial tenía códigos de tecla/escape de texto incorrectos, comprobaba el texto del comando en lugar del resultado y no esperaba al nuevo epoch de prompt. Se corrigieron las comprobaciones, sin relajar el resultado esperado.
+4. La selección del marco inferior mediante foco directo no garantizaba que estuviera al frente; el test usa un clic real en su cabecera antes del arrastre a escala. El recorrido antiguo de workspace también apuntaba al centro completo de xterm, ahora recortado: selecciona el viewport superior para probar scroll.
+5. Un recorrido de workspace terminó con `Render frame was disposed before the request completed`; otro falló en el hit-test antiguo de scroll. Se conservan como intentos fallidos; el recorrido posterior con selector actualizado terminó con exit 0.
+6. Un intento al 125 % perdió el foco nativo durante la entrada y no insertó la línea parcial (`document.hasFocus() === false` en el diagnóstico). El reintento completo pasó. El harness de navegación heredado informa `projects:load` sin handler; este diagnóstico no impidió sus aserciones.
+7. El primer recorrido general de usabilidad falló al esperar la captura nativa del resize exterior. Sin modificar ese mecanismo, el reintento completo terminó con exit 0. Se conserva la intermitencia; no se declara estabilidad prolongada.
+8. Una comprobación final de copia detectó que limpiar la selección desde `onData` también la retiraba ante tráfico de protocolo. La limpieza se vinculó a teclado, eventos de entrada y pegado del usuario; las respuestas de dispositivo/foco no la alteran. Los recorridos finales al 100 % y 125 % verificaron copia y retirada de la selección al volver a escribir/pegar.
+
+No se regeneró ni ejecutó el instalador/candidato. La evidencia corresponde a Electron de desarrollo con datos aislados.

@@ -11,7 +11,7 @@ export function registerSettingsIpc(getWindow: () => BrowserWindow | null, store
         const owner = getWindow();
         if (!owner || owner.isDestroyed()) return;
         const dark = settings.appearance.theme === 'system' ? nativeTheme.shouldUseDarkColors : settings.appearance.theme === 'dark';
-        owner.setTitleBarOverlay({ color: dark ? '#0C0F0A' : '#F7F7EE', symbolColor: dark ? '#E2E3D9' : '#1B1C15', height: 40 });
+        owner.setTitleBarOverlay({ color: dark ? '#08090C' : '#FFFFFF', symbolColor: dark ? '#F3F5F8' : '#172235', height: 48 });
     };
     nativeTheme.on('updated', () => { void applyTheme().catch(() => {}); });
     function route(channel: string, count: number, operation: (args: unknown[], current: () => boolean) => Promise<SettingsState>) {

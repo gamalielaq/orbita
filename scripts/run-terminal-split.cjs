@@ -1,0 +1,22 @@
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '..');
+const output = path.join(root, 'dist', `terminal-split${process.env.ORBITA_TEST_DPI ? '-' + process.env.ORBITA_TEST_DPI : ''}`);
+fs.mkdirSync(output, { recursive: true });
+fs.rmSync(path.join(output, 'results.json'), { force: true });
+const child = spawn(require('electron'), [path.join(root, 'dist/desktop/tests/terminal-split-desktop.cjs')], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
+let log = '', timedOut = false;
+for (const stream of [child.stdout, child.stderr]) stream.on('data', data => { log += data; process.stdout.write(data); });
+const timer = setTimeout(() => { timedOut = true; child.kill(); }, 170000);
+child.on('error', error => { clearTimeout(timer); console.error(error); process.exitCode = 1; });
+child.on('close', (code, signal) => {
+    clearTimeout(timer);
+    const report = path.join(output, 'results.json');
+    const passed = fs.existsSync(report) && JSON.parse(fs.readFileSync(report, 'utf8')).passed === true;
+    const run = { code, signal, timedOut, passed };
+    fs.writeFileSync(path.join(output, 'latest-run.log'), log);
+    fs.writeFileSync(path.join(output, 'run.json'), JSON.stringify(run, null, 2));
+    console.log(run);
+    if (timedOut || code !== 0 || !passed) process.exitCode = 1;
+});

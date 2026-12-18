@@ -12,12 +12,15 @@ import { Welcome } from '../../features/welcome/welcome';
 import { ShellHeader } from '../shell-header/shell-header';
 import { NavigationRail } from '../navigation-rail/navigation-rail';
 import { SettingsDialog } from '../../features/settings/settings-dialog';
+import { ProjectGit } from '../../features/projects/project-git';
+import { ShellStatus } from '../shell-status/shell-status';
+import { AgentLaunchDialog, type AgentSelection } from '../../features/terminal/agent-launch-dialog';
 
 declare global { interface Window { readonly desktop?: DesktopApi; } }
 
 @Component({
   selector: 'application-shell', standalone: true,
-  imports: [SpatialWorkspace, WorkspaceSwitcher, Welcome, ShellHeader, NavigationRail, ContextualPanel, IconButton, ProjectsWorkspace, SettingsDialog],
+  imports: [SpatialWorkspace, WorkspaceSwitcher, Welcome, ShellHeader, NavigationRail, ContextualPanel, IconButton, ProjectsWorkspace, ProjectGit, SettingsDialog, ShellStatus, AgentLaunchDialog],
   templateUrl: './application-shell.html',
 })
 export class ApplicationShell {
@@ -28,6 +31,7 @@ export class ApplicationShell {
     const id = this.collection.state() ? this.activeEntry()?.projectId : this.projects.activeId();
     return this.projects.projects().some(project => project.id === id) ? id ?? null : null;
   });
+  protected readonly activeProject = computed(() => this.projects.projects().find(project => project.id === this.activeProjectId()));
   protected readonly projectAssociations = computed(() => this.projects.associations(this.workspace()?.workspaceId() ?? 'principal'));
   protected projectForWorkspace(id: string | null): Project | undefined { return this.projects.projects().find(project => project.id === id); }
   protected readonly status = signal('Consultando la versión…');
@@ -125,6 +129,15 @@ export class ApplicationShell {
     if (this.collection.activate(id)) { this.welcome.set(false); this.focusWorkspace(); }
   }
 
+  protected readonly projectPanel = viewChild(ProjectsWorkspace);
+
+  protected async removeWorkspace(id: string): Promise<void> {
+    if (await this.collection.remove(id)) {
+      this.switcher()?.close();
+      this.focusWorkspace();
+    }
+  }
+
   protected readonly choosingFolder = signal(false);
   protected readonly workspaceLabels = computed(() => {
     const labels = new Map<string, string>();
@@ -169,6 +182,7 @@ export class ApplicationShell {
   }
 
   protected openSettings(): void { void this.settingsDialog()?.open(); }
+  protected launchAgent(selection: AgentSelection): void { this.welcome.set(false); this.workspace()?.openAgent(selection); }
 
   private focusWorkspace(): void { afterNextRender(() => this.workspace()?.restoreFocus(), { injector: this.injector }); }
 

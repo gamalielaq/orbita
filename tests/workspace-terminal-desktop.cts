@@ -62,7 +62,7 @@ async function run() {
   const button = (title: string) => evaluate(`document.querySelector('button[title="' + ${quote(title)} + '"]').click()`);
   const selector = (id: string) => `spatial-window-frame[data-window-id="${id}"]`;
   const focus = (id: string) => evaluate(`document.querySelector(${quote(`${selector(id)} .xterm-helper-textarea`)}).focus({preventScroll:true})`);
-  const read = (id: string) => evaluate<string>(`[...document.querySelectorAll(${quote(`${selector(id)} .xterm-rows > div`)})].map(row => row.textContent).join(${quote('\n')})`);
+  const read = (id: string, screen = '.terminal-emulator') => evaluate<string>(`[...document.querySelectorAll(${quote(`${selector(id)} ${screen} .xterm-rows > div`)})].map(row => row.textContent).join(${quote('\n')})`);
   const state = (id: string) => api<TerminalState>(`getState(${quote(id)})`);
   const write = (id: string, command: string) => api<void>(`write(${quote(id)}, ${quote(command + '\r')})`);
   const close = (id: string) => evaluate(`document.querySelector(${quote(`${selector(id)} .spatial-window-close`)}).click()`);
@@ -206,7 +206,7 @@ async function run() {
         key('Enter');
         await until(() => hasLine(active, 'portapapeles06'), 'ejecutar el texto pegado');
         const coordinates = await evaluate<{ x: number; y: number; end: number }>(`(() => {
-          const rows = [...document.querySelectorAll(${quote(`${selector(active)} .xterm-rows > div`)})];
+          const rows = [...document.querySelectorAll(${quote(`${selector(active)} .terminal-output-emulator .xterm-rows > div`)})];
           const row = rows.find(line => line.textContent.trim() === 'portapapeles06');
           const bounds = row.getBoundingClientRect();
           const range = document.createRange();
@@ -225,15 +225,15 @@ async function run() {
     assert.equal(await evaluate(`document.querySelector('.workspace-viewport').classList.contains('is-space-pan')`), false);
     await write(ids[3], `1..60 | ForEach-Object { 'HISTORIAL-' + $_ }`);
     await until(async () => (await read(active)).includes('HISTORIAL-60'), 'historial de terminal');
-    const scroll = await point(active, '.xterm-screen');
+    const scroll = await point(active, '.terminal-output-viewport');
     assert.equal(scroll.hits, true);
     const cameraBeforeWheel = await evaluate(`getComputedStyle(document.querySelector('.canvas-world')).transform`);
-    const bottom = await read(active);
+    const bottom = await read(active, '.terminal-output-emulator');
     contents.sendInputEvent({ type: 'mouseWheel', x: scroll.x, y: scroll.y, deltaY: 540, deltaX: 0, wheelTicksY: 4, canScroll: true });
-    await until(async () => (await read(active)) !== bottom, 'rueda desplaza el historial de xterm');
+    await until(async () => (await read(active, '.terminal-output-emulator')) !== bottom, 'rueda desplaza el historial de xterm');
     assert.equal(await evaluate(`getComputedStyle(document.querySelector('.canvas-world')).transform`), cameraBeforeWheel);
     contents.sendInputEvent({ type: 'mouseWheel', x: scroll.x, y: scroll.y, deltaY: -1000, deltaX: 0, wheelTicksY: -8, canScroll: true });
-    await until(async () => (await read(active)).includes('HISTORIAL-60'), 'regreso al final del historial');
+    await until(async () => (await read(active, '.terminal-output-emulator')).includes('HISTORIAL-60'), 'regreso al final del historial');
 
     if (process.env.ORBITA_TEST_CODEX === '1') {
       await write(ids[3], 'opencode --version');

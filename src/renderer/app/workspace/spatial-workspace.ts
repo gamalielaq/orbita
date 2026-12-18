@@ -23,13 +23,10 @@ const defaultTerminal: SavedTerminal = { profile: 'auto', cwd: null };
   imports: [WorkspaceViewport, SpatialWindowFrame, TerminalView, TerminalProfileEditor, AgentLaunchDialog, DemoWindowContent],
   template: `
     <workspace-viewport [worldBounds]="windows.windows()" [outsideResize]="outsideResize" [attr.inert]="loading() || closing() || collectionClosing() || !visible() ? '' : null">
-      <div workspace-toolbar class="canvas-controls canvas-creation-toolbar orbita-chrome">
+      <div workspace-toolbar class="canvas-controls canvas-creation-toolbar orbita-chrome" [hidden]="headerActions()">
         <button #createButton type="button" [title]="demo ? 'Nueva ventana' : 'Nueva terminal'" (click)="create()"><span class="material-symbols-outlined text-body-sm text-accent" aria-hidden="true">terminal</span><span>{{ demo ? '+ Ventana' : 'Terminal' }}</span></button>
         @if (!demo) {
-          @if (initialLayout()) { <orbita-agent-launch-dialog [defaultProfile]="profile()" [defaultProject]="activeProject()?.id" (launched)="openAgent($event)" /> }
-          @for (item of futureTools; track item.icon) {
-            <button type="button" aria-disabled="true" title="Not available yet" (click)="unavailable.emit(item.label)"><span class="material-symbols-outlined text-body-sm" aria-hidden="true">{{ item.icon }}</span><span>{{ item.label }}</span></button>
-          }
+          @if (initialLayout() && !headerActions()) { <orbita-agent-launch-dialog [defaultProfile]="profile()" [defaultProject]="activeProject()?.id" (launched)="openAgent($event)" /> }
         }
       </div>
       @if (!demo) {
@@ -78,6 +75,7 @@ export class SpatialWorkspace {
   readonly unavailable = output<string>();
   readonly associationCleared = output<string>();
   readonly initialLayout = input<WorkspaceSnapshot>();
+  readonly headerActions = input(false);
   readonly activeProject = input<{ readonly id: string; readonly directory: string }>();
   readonly visible = input(true);
   readonly collectionClosing = input(false);
@@ -86,11 +84,12 @@ export class SpatialWorkspace {
   protected readonly projectTargets = signal<ReadonlyMap<string, { id: string; worktree?: string }>>(new Map());
   workspaceId(): string { return this.workspace.id; }
   openProjectTerminal(projectId: string, directory: string, worktree?: string): void { this.create(projectId, directory, worktree); }
-  protected readonly futureTools = [{ icon: 'code', label: 'Editor' }, { icon: 'public', label: 'Browser' }, { icon: 'sticky_note_2', label: 'Note' }];
   workspaceName(): string { return this.workspace.name; }
   terminalCount(): number { return this.windows.windows().filter(window => window.kind === 'terminal').length; }
   liveTerminalCount(): number { return this.terminals().filter(view => view.headerState().running).length; }
   openTerminal(): void { this.create(); }
+  ready(): boolean { return !this.loading() && !this.closing() && !this.collectionClosing() && this.visible(); }
+  terminalProfile(): SavedTerminal['profile'] { return this.profile(); }
   focusViewport(): void { this.viewport().focus(); }
   restoreFocus(): void { this.focusAfterRender(this.windows.activeId()); }
   resetViewport(): void { this.viewport().resetViewport(); }
@@ -238,7 +237,7 @@ export class SpatialWorkspace {
     }
   }
 
-  protected openAgent(selection: AgentSelection): void {
+  openAgent(selection: AgentSelection): void {
     if (this.loading() || this.collectionClosing() || !this.visible()) return;
     const window = this.windows.create('terminal', `${AGENTS[selection.agent]} · CLI`, this.viewport().visibleWorld());
     this.setConfiguration(window.id, { profile: selection.profile, cwd: selection.projectId ? null : this.directory() ?? null, agent: selection.agent });
@@ -261,6 +260,7 @@ export class SpatialWorkspace {
       if (id) {
         if (!this.terminals().find(view => view.windowId() === id)?.focus()) this.frames().find(frame => frame.model().id === id)?.focusFrame();
       }
+      else if (this.headerActions()) this.viewport().focus();
       else this.createButton().nativeElement.focus({ preventScroll: true });
     }, { injector: this.injector });
   }

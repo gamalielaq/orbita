@@ -33,7 +33,7 @@ try {
       }
       if (-not $global:OrbitaRefresh) { [Console]::Write([char]13); [Console]::Write([char]10) }
       [Console]::Write(([string][char]27 + ']9781;' + $global:OrbitaEpoch + ';' + $encoded + [char]7))
-      return ($esc + '[38;2;212;140;70m' + [char]0x276F + $esc + '[39m ')
+      return ($esc + '[38;2;0;205;255m' + [char]0x276F + $esc + '[39m ')
     }
     [Console]::Write(([string][char]27 + ']9781;unavailable' + [char]7))
     & $global:OrbitaBasePrompt

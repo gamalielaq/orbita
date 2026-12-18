@@ -1,20 +1,31 @@
-import { Component, effect, input, output, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import type { GitBranch, GitSnapshot } from '../../../../shared/git-api';
+import { ProjectGitStates } from './project-git-state';
 
 @Component({
   selector: 'orbita-project-git', standalone: true,
-  host: { '(window:focus)': 'refreshOnFocus()' },
+  host: { '(window:focus)': 'refreshOnFocus()', '(window:resize)': 'positionSelector()' },
   template: `
-    <section class="project-git" aria-label="Repositorio Git" [attr.aria-busy]="busy()">
+    @if (selector()) {
+      <button #trigger type="button" class="shell-context-trigger branch-selector" aria-label="Seleccionar rama Git" aria-haspopup="dialog"
+        [attr.aria-expanded]="selectorOpen()" [title]="message() || snapshot()?.root || projectName()" (click)="toggleSelector()">
+        <span class="material-symbols-outlined" aria-hidden="true">account_tree</span><span class="branch-project-name">{{ projectName() }}</span>
+        <span class="branch-current">{{ snapshot()?.branch ?? (snapshot() ? 'HEAD separado' : busy() ? 'Consultando…' : 'Git local') }}</span>
+        <span class="material-symbols-outlined selector-chevron" aria-hidden="true">{{ selectorOpen() ? 'expand_less' : 'expand_more' }}</span>
+      </button>
+    }
+    <section #surface [class.project-git]="!selector()" [class.project-branch-popover]="selector()" [attr.popover]="selector() ? 'auto' : null"
+      [attr.role]="selector() ? 'dialog' : null" aria-label="Repositorio Git" [attr.aria-busy]="busy()" (toggle)="selectorToggled()">
       <div class="project-section-heading">
-        <button type="button" [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">Git local</button>
-        @if (expanded()) { <button type="button" [disabled]="busy()" (click)="refresh()">Actualizar</button> }
+        @if (selector()) { <strong>{{ projectName() }}</strong> }
+        @else { <button type="button" [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">Git local</button> }
+        @if (expanded() || selector()) { <button type="button" [disabled]="busy()" (click)="refresh()">Actualizar</button> }
       </div>
-      @if (expanded()) {
+      @if (expanded() || selector()) {
         @if (message()) { <p role="status">{{ message() }}</p> }
         @if (busy() && !snapshot()) { <p role="status">Consultando Git…</p> }
         @if (snapshot(); as repo) {
-          <p class="project-git-head" [title]="repo.root">{{ repo.branch ?? 'HEAD separado' }}{{ repo.oid ? '' : ' · sin commits' }} @if (repo.submodule) { · submódulo }</p>
+          <p [class.project-git-head]="!selector()" class="git-current-heading" [title]="repo.root">{{ repo.branch ?? 'HEAD separado' }}{{ repo.oid ? '' : ' · sin commits' }} @if (repo.submodule) { · submódulo }</p>
           <p>{{ repo.staged }} preparados · {{ repo.unstaged }} modificados · {{ repo.untracked }} sin seguimiento @if (repo.conflicts) { · {{ repo.conflicts }} conflictos }</p>
           @if (repo.upstream) { <p>{{ repo.upstream }} @if (repo.ahead !== null && repo.behind !== null) { · ↑{{ repo.ahead }} ↓{{ repo.behind }} }</p> }
           <details>
@@ -60,79 +71,63 @@ import type { GitBranch, GitSnapshot } from '../../../../shared/git-api';
 })
 export class ProjectGit {
   readonly projectId = input.required<string>();
+  readonly projectName = input('Proyecto');
+  readonly selector = input(false);
   readonly terminalRequested = output<string>();
   protected readonly expanded = signal(false);
-  protected readonly snapshot = signal<GitSnapshot | null>(null);
-  protected readonly busy = signal(false);
-  protected readonly message = signal('');
-  private sequence = 0;
+  protected readonly selectorOpen = signal(false);
+  private readonly states = inject(ProjectGitStates);
+  private readonly state = computed(() => this.states.forProject(this.projectId()));
+  protected readonly snapshot = computed(() => this.state().snapshot());
+  readonly worktreeCount = computed(() => this.snapshot()?.worktrees.length);
+  protected readonly busy = computed(() => this.state().busy());
+  protected readonly message = computed(() => this.state().message());
+  private readonly trigger = viewChild<ElementRef<HTMLButtonElement>>('trigger');
+  private readonly surface = viewChild.required<ElementRef<HTMLElement>>('surface');
 
   constructor() {
+    const destroy = inject(DestroyRef);
+    afterNextRender(() => {
+      const observer = new ResizeObserver(() => this.positionSelector());
+      const trigger = this.trigger()?.nativeElement;
+      if (trigger) observer.observe(trigger);
+      observer.observe(this.surface().nativeElement);
+      destroy.onDestroy(() => observer.disconnect());
+    });
     effect(() => {
       const id = this.projectId();
-      const expanded = this.expanded();
-      this.sequence++;
-      this.snapshot.set(null);
-      this.message.set('');
-      this.busy.set(false);
-      if (expanded) void this.inspect(id);
+      const active = this.expanded() || this.selector();
+      if (active) untracked(() => { void this.states.forProject(id).inspect(); });
     });
   }
 
-  protected refresh(): void { void this.inspect(this.projectId()); }
+  protected refresh(): void { void this.state().inspect(); }
 
-  protected refreshOnFocus(): void { if (this.expanded() && !this.busy()) this.refresh(); }
+  protected refreshOnFocus(): void { if ((this.expanded() || this.selector()) && !this.busy()) this.refresh(); }
 
-  private async inspect(id: string): Promise<void> {
-    const api = window.desktop?.projects.git;
-    if (!api) return;
-    const token = ++this.sequence;
-    this.busy.set(true);
-    this.snapshot.set(null);
-    this.message.set('');
-    try {
-      const result = await api.inspect(id);
-      if (token !== this.sequence || id !== this.projectId()) return;
-      if (result.ok) this.snapshot.set(result.value);
-      else this.message.set(result.error.message);
-    } catch { if (token === this.sequence) this.message.set('No se pudo consultar Git.'); }
-    finally { if (token === this.sequence) this.busy.set(false); }
+  protected toggleSelector(): void {
+    const panel = this.surface().nativeElement;
+    if (panel.matches(':popover-open')) panel.hidePopover();
+    else { panel.showPopover(); this.positionSelector(); this.refresh(); }
   }
 
-  protected async switchBranch(repo: GitSnapshot, branch: GitBranch): Promise<void> {
-    const api = window.desktop?.projects.git;
-    if (!api || this.busy()) return;
-    const token = ++this.sequence;
-    const projectId = this.projectId();
-    this.busy.set(true);
-    this.message.set('');
-    try {
-      const result = await api.switchBranch({ projectId, branch: branch.name, expectedRoot: repo.root, expectedBranch: repo.branch, expectedHead: repo.oid, expectedTarget: branch.oid });
-      if (token !== this.sequence || projectId !== this.projectId()) return;
-      if (result.ok) this.snapshot.set(result.value);
-      else this.message.set(result.error.message);
-    } catch { if (token === this.sequence) this.message.set('No se pudo cambiar de rama.'); }
-    finally { if (token === this.sequence) this.busy.set(false); }
+  protected selectorToggled(): void { if (this.selector()) this.selectorOpen.set(this.surface().nativeElement.matches(':popover-open')); }
+
+  protected positionSelector(): void {
+    const trigger = this.trigger()?.nativeElement;
+    const panel = this.surface().nativeElement;
+    if (!trigger || !panel.matches(':popover-open')) return;
+    const rect = trigger.getBoundingClientRect();
+    const top = Math.max(8, rect.bottom + 10);
+    panel.style.maxHeight = `${Math.max(0, innerHeight - top - 8)}px`;
+    panel.style.top = `${top}px`;
+    panel.style.left = `${Math.max(8, Math.min(rect.left, innerWidth - panel.getBoundingClientRect().width - 8))}px`;
   }
 
-  protected async createWorktree(event: Event, repo: GitSnapshot, folder: string, existing: string, newBranch: string, source: string): Promise<void> {
+  protected switchBranch(repo: GitSnapshot, branch: GitBranch): void { void this.state().switchBranch(repo, branch); }
+
+  protected createWorktree(event: Event, repo: GitSnapshot, folder: string, existing: string, newBranch: string, source: string): void {
     event.preventDefault();
-    const api = window.desktop?.projects.git;
-    if (!api || this.busy()) return;
-    const branch = existing || newBranch.trim();
-    const reference = existing || source;
-    const expectedSource = reference ? repo.branches.find(item => !item.remote && item.name === reference)?.oid : repo.oid;
-    if (!branch || !expectedSource) { this.message.set('Selecciona una rama existente o indica el nombre de la nueva.'); return; }
-    const token = ++this.sequence;
-    const projectId = this.projectId();
-    this.busy.set(true);
-    this.message.set('');
-    try {
-      const result = await api.createWorktree({ projectId, expectedRoot: repo.root, folder, branch, newBranch: !existing, source: reference || 'HEAD', expectedSource });
-      if (token !== this.sequence || this.projectId() !== projectId) return;
-      if (result.ok) { this.snapshot.set(result.value); this.message.set('Worktree creado. Puedes abrir su terminal desde la lista.'); }
-      else this.message.set(result.error.message);
-    } catch { if (token === this.sequence) this.message.set('No se pudo crear el worktree.'); }
-    finally { if (token === this.sequence) this.busy.set(false); }
+    void this.state().createWorktree(repo, folder, existing, newBranch, source);
   }
 }

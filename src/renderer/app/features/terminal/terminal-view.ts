@@ -12,6 +12,7 @@ import { BUILTIN_PROFILES, isBuiltinProfile, isCustomProfile } from '../../../..
 import { TerminalProfilesService } from './terminal-profiles.service';
 import { AGENTS, type AgentId } from '../../../../shared/agent-api';
 import { SettingsService } from '../settings/settings.service';
+import { TerminalSplit } from './terminal-split';
 
 const TERMINAL_FONT = 'Geist Mono, monospace';
 const TERMINAL_FONT_SIZE = 12;
@@ -30,19 +31,28 @@ function calibrateTerminalLineHeight(terminal: Terminal, host: HTMLElement): voi
     selector: 'orbita-terminal-view',
     standalone: true,
     imports: [DirectoryPicker],
-    template: `<div class="terminal-view-surface">
-      <div class="terminal-emulator" #surface (contextmenu)="openClipboardMenu($event)"></div>
+    template: `<div class="terminal-view-surface" #splitArea>
+      <div class="terminal-input-region" [attr.id]="windowId() ? windowId() + '-terminal-input' : null">
+        <div class="terminal-live-viewport">
+          <div class="terminal-emulator" #surface (contextmenu)="openClipboardMenu($event)"></div>
+        </div>
+        @if (directoryCwd(); as directory) {
+          @if (directoryPosition(); as position) {
+            <orbita-directory-picker [cwd]="directory" [offset]="position.top" [rowHeight]="position.row" [surfaceHeight]="position.height"
+              [list]="listDirectories" [change]="changeDirectory" [recent]="recentDirectories()" (closed)="focus()" />
+          }
+        }
+      </div>
+      <div class="terminal-output-viewport" aria-label="Salida de la terminal">
+        <div class="terminal-output-emulator" #historySurface (contextmenu)="openClipboardMenu($event, true)"></div>
+      </div>
+      <div class="terminal-splitter" #splitter role="separator" aria-orientation="horizontal" aria-label="Altura del área de escritura"
+        [attr.aria-controls]="windowId() ? windowId() + '-terminal-input' : null" tabindex="-1" title="Arrastra para ajustar salida y escritura; ↑/↓ para ajustar con teclado"></div>
       <div class="terminal-clipboard-menu" #clipboardMenu popover="auto" role="group" aria-label="Portapapeles de la terminal">
         <button type="button" [disabled]="!canCopy()" (click)="useClipboard('copy')"><span class="material-symbols-outlined" aria-hidden="true">content_copy</span>Copiar<kbd>Ctrl+Shift+C</kbd></button>
         <button type="button" [disabled]="session()?.status !== 'running'" (click)="useClipboard('paste')" autofocus><span class="material-symbols-outlined" aria-hidden="true">content_paste</span>Pegar<kbd>Ctrl+V</kbd></button>
       </div>
       <p class="terminal-clipboard-notice" role="status" [hidden]="!clipboardNotice()">{{ clipboardNotice() }}</p>
-      @if (directoryPrompt(); as prompt) {
-        @if (directoryPosition(); as position) {
-          <orbita-directory-picker [cwd]="prompt.cwd" [offset]="position.top" [rowHeight]="position.row" [surfaceHeight]="position.height"
-            [list]="listDirectories" [change]="changeDirectory" [recent]="recentDirectories()" (closed)="focus()" />
-        }
-      }
     </div>
     <div><p class="terminal-view-status" [class.in-header]="windowId() && !failed() && session()?.status !== 'exited'" role="status" [title]="session()?.cwd ?? cwd() ?? ''">{{ status() }}</p>
      @if (waitingForStart()) { <button type="button" class="terminal-profile-button" (click)="startRestored()">{{ agent() ? 'Iniciar agente CLI' : 'Iniciar perfil personalizado' }}</button> }
@@ -86,6 +96,13 @@ export class TerminalView {
     readonly configurationChange = output<SavedTerminal>();
     readonly canAutoFocus = input<(id: string) => boolean>();
     private readonly surface = viewChild.required<ElementRef<HTMLElement>>('surface');
+    private readonly splitArea = viewChild.required<ElementRef<HTMLElement>>('splitArea');
+    private readonly splitter = viewChild.required<ElementRef<HTMLElement>>('splitter');
+    private readonly historySurface = viewChild.required<ElementRef<HTMLElement>>('historySurface');
+    private split?: TerminalSplit;
+    private historyElement?: HTMLElement;
+    private copyHistory = false;
+    private selectedText: () => string = () => '';
     private readonly clipboardMenu = viewChild.required<ElementRef<HTMLElement>>('clipboardMenu');
     protected readonly canCopy = signal(false);
     protected readonly clipboardNotice = signal('');
@@ -112,6 +129,7 @@ export class TerminalView {
         return { icon: agent ? 'smart_toy' : 'terminal', label: this.session()?.profileName ?? (agent ? AGENTS[agent] : isBuiltinProfile(shell) ? BUILTIN_PROFILES[shell] : undefined), status, running };
     });
     protected readonly directoryPrompt = signal<{ cwd: string; epoch: string } | null>(null);
+    protected readonly directoryCwd = signal<string | null>(null);
     protected readonly directoryPosition = signal<{ top: number; row: number; height: number } | null>(null);
     private navigate?: (path: string, epoch: string) => Promise<TerminalResult<void>>;
     protected readonly listDirectories = (path: string | null, search: string): Promise<TerminalResult<DirectoryListing>> => {
@@ -137,14 +155,16 @@ export class TerminalView {
 
     protected focusOnChrome(event: PointerEvent): void {
         // xterm handles pointer input inside its own DOM, including selection and mouse reporting.
-        if (event.button !== 0 || !(event.target instanceof Node) || this.terminalElement?.contains(event.target) ||
-            (event.target instanceof Element && event.target.closest('.terminal-repair, .terminal-clipboard-menu, orbita-directory-picker'))) return;
+        if (event.button !== 0 || !(event.target instanceof Node) || this.terminalElement?.contains(event.target) || this.historyElement?.contains(event.target) ||
+            (event.target instanceof Element && event.target.closest('.terminal-splitter, .terminal-repair, .terminal-clipboard-menu, orbita-directory-picker'))) return;
         if (this.focus()) event.preventDefault();
     }
 
-    protected openClipboardMenu(event: MouseEvent): void {
-        if (!this.clipboardActions || !this.terminalElement?.contains(event.target as Node)) return;
+    protected openClipboardMenu(event: MouseEvent, history = false): void {
+        if (!this.clipboardActions || !(history ? this.historyElement : this.terminalElement)?.contains(event.target as Node)) return;
         event.preventDefault();
+        this.copyHistory = history;
+        this.canCopy.set(!!this.selectedText());
         this.focus();
         const menu = this.clipboardMenu().nativeElement;
         menu.showPopover();
@@ -184,7 +204,7 @@ export class TerminalView {
 
     constructor() {
         const destroy = inject(DestroyRef);
-        effect(() => { if (this.visible()) this.refreshGrid?.(); });
+        effect(() => { if (this.visible()) this.refreshGrid?.(); else this.split?.cancel(); });
         effect(() => {
             const preferences = this.settings.value().terminal;
             if (this.visible()) this.applyTypography?.(preferences.fontSize, preferences.scrollback);
@@ -194,6 +214,9 @@ export class TerminalView {
             const clipboard = window.desktop?.clipboard;
             if (!api || !clipboard) { this.status.set('El puente de terminal no está disponible.'); return; }
             const host = this.surface().nativeElement;
+            const viewEvents = new AbortController();
+            const area = this.splitArea().nativeElement;
+            const historyHost = this.historySurface().nativeElement;
             const initialFocus = host.ownerDocument.activeElement;
             const windowId = this.windowId();
             const frame = windowId ? host.closest('spatial-window-frame') : null;
@@ -201,12 +224,17 @@ export class TerminalView {
                 const styles = getComputedStyle(host);
                 const background = styles.getPropertyValue('--orbita-surface-container-low').trim();
                 return { background, foreground: styles.getPropertyValue('--orbita-on-surface').trim(),
-                    cursor: styles.getPropertyValue('--orbita-accent').trim(), cursorAccent: background };
+                    cursor: styles.getPropertyValue('--orbita-accent').trim(), cursorAccent: background,
+                    yellow: styles.getPropertyValue('--orbita-terminal-yellow').trim(), brightYellow: styles.getPropertyValue('--orbita-terminal-yellow').trim(),
+                    scrollbarSliderBackground: styles.getPropertyValue('--orbita-outline-variant').trim(),
+                    scrollbarSliderHoverBackground: styles.getPropertyValue('--orbita-outline').trim(),
+                    scrollbarSliderActiveBackground: styles.getPropertyValue('--orbita-accent').trim() };
             };
             const preferences = this.settings.value().terminal;
             const terminal = new Terminal({ scrollback: preferences.scrollback, fontFamily: TERMINAL_FONT, fontSize: preferences.fontSize,
                 fontWeight: 400, letterSpacing: 0, lineHeight: 1, cursorStyle: 'block', theme: readTheme() });
-            const themeObserver = new MutationObserver(() => { terminal.options.theme = readTheme(); });
+            let history: Terminal | undefined;
+            const themeObserver = new MutationObserver(() => { terminal.options.theme = readTheme(); if (history) history.options.theme = readTheme(); });
             themeObserver.observe(host.ownerDocument.documentElement, { attributes: true, attributeFilter: ['class'] });
             const fit = new FitAddon();
             let id: string | undefined;
@@ -218,6 +246,8 @@ export class TerminalView {
             let resizeFrame = 0;
             let resizing = false;
             let resizePending = false;
+            let outputPending = 0;
+            let resizeAfterOutput = false;
             let size: TerminalSize | undefined;
             const error = () => { if (!disposed) this.status.set('La terminal no pudo completar la operación.'); };
 
@@ -228,27 +258,30 @@ export class TerminalView {
             let promptLine = -1;
             let positionFrame = 0;
             const positionPrompt = () => {
-                if (!this.directoryPrompt() || positionFrame || disposed) return;
+                if (positionFrame || disposed) return;
                 positionFrame = requestAnimationFrame(() => {
                     positionFrame = 0;
                     const buffer = terminal.buffer.active;
                     const row = (terminal.element?.offsetHeight ?? 0) / terminal.rows;
-                    const line = (promptMarker && !promptMarker.isDisposed ? promptMarker.line : promptLine) - buffer.viewportY;
-                    const height = host.clientHeight;
-                    const next = buffer.type === 'normal' && line >= 0 && line < terminal.rows && row > 0 && height > 0
-                        ? { top: line * row, row, height } : null;
+                    const absoluteLine = promptMarker && !promptMarker.isDisposed ? promptMarker.line : promptLine;
+                    const line = absoluteLine - buffer.viewportY;
+                    const height = area.clientHeight;
+                    const editing = !!this.directoryPrompt() && buffer.type === 'normal' && absoluteLine >= 0;
+                    this.split?.setPrompt(editing ? absoluteLine : null);
+                    const next = (editing || this.split && this.directoryCwd()) && row > 0 && height > 0
+                        ? { top: this.split ? 0 : line * row, row, height } : null;
                     this.directoryPosition.update(previous => previous?.top === next?.top && previous?.row === next?.row && previous?.height === next?.height ? previous : next);
                 });
             };
-            const clearPrompt = () => { promptMarker?.dispose(); promptMarker = undefined; promptLine = -1; this.directoryPrompt.set(null); this.directoryPosition.set(null); };
+            const clearPrompt = () => { promptMarker?.dispose(); promptMarker = undefined; promptLine = -1; this.directoryPrompt.set(null); if (!this.split) this.directoryPosition.set(null); this.split?.setPrompt(null); };
             const promptHandler = terminal.parser.registerOscHandler(9781, payload => {
                 if (!integration) return false;
                 const match = /^([0-9a-f]{32});([A-Za-z0-9+/=]{1,16384})$/.exec(payload);
-                if (!match || terminal.buffer.active.type !== 'normal') { clearPrompt(); return true; }
+                if (!match || terminal.buffer.active.type !== 'normal') { this.directoryCwd.set(null); clearPrompt(); return true; }
                 try {
                     const bytes = Uint8Array.from(atob(match[2]), char => char.charCodeAt(0));
                     const cwd = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-                    if (!/^[A-Za-z]:\\[^\u0000-\u001f]*$/.test(cwd)) { clearPrompt(); return true; }
+                    if (!/^[A-Za-z]:\\[^\u0000-\u001f]*$/.test(cwd)) { this.directoryCwd.set(null); clearPrompt(); return true; }
                     this.clipboardActions?.resetApplication();
                     promptMarker?.dispose();
                     const buffer = terminal.buffer.active;
@@ -256,8 +289,9 @@ export class TerminalView {
                     promptLine = Math.max(0, cursor - 1);
                     promptMarker = terminal.registerMarker(promptLine - cursor);
                     this.directoryPrompt.set({ cwd, epoch: match[1] });
+                    this.directoryCwd.set(cwd);
                     positionPrompt();
-                } catch { clearPrompt(); }
+                } catch { this.directoryCwd.set(null); clearPrompt(); }
                 return true;
             });
             const promptListeners = [terminal.onWriteParsed(positionPrompt), terminal.onScroll(positionPrompt), terminal.onResize(positionPrompt), terminal.buffer.onBufferChange(positionPrompt)];
@@ -273,12 +307,15 @@ export class TerminalView {
                         const cols = Math.min(500, Math.max(2, proposed.cols));
                         const rows = Math.min(300, Math.max(1, proposed.rows));
                         if (cols !== terminal.cols || rows !== terminal.rows) terminal.resize(cols, rows);
+                        if (history && (cols !== history.cols || rows !== history.rows)) history.resize(cols, rows);
                     }
                 }
                 return { cols: terminal.cols, rows: terminal.rows };
             };
             const resize = async () => {
                 if (!id || disposed || !this.visible()) return;
+                // Both native screens must parse each batch at the same dimensions.
+                if (outputPending) { resizeAfterOutput = true; return; }
                 if (resizing) { resizePending = true; return; }
                 resizing = true;
                 try {
@@ -298,6 +335,7 @@ export class TerminalView {
                 }
             };
             const scheduleResize = () => {
+                this.split?.refresh();
                 if (!disposed && !resizeFrame) resizeFrame = requestAnimationFrame(() => { resizeFrame = 0; void resize(); });
                 positionPrompt();
             };
@@ -305,13 +343,16 @@ export class TerminalView {
             this.refreshGrid = scheduleResize;
             this.applyTypography = (fontSize, scrollback) => {
                 if (terminal.options.scrollback !== scrollback) terminal.options.scrollback = scrollback;
+                if (history && history.options.scrollback !== scrollback) history.options.scrollback = scrollback;
                 if (terminal.options.fontSize === fontSize) return;
                 terminal.options.lineHeight = 1;
                 terminal.options.fontSize = fontSize;
                 calibrateTerminalLineHeight(terminal, host);
+                if (history) { history.options.lineHeight = terminal.options.lineHeight; history.options.fontSize = fontSize; }
                 scheduleResize();
             };
             observer.observe(host);
+            observer.observe(area);
             void host.ownerDocument.fonts.ready.then(scheduleResize);
             const write = async () => {
                 if (!id || writing || inputState !== 'ready') return;
@@ -335,7 +376,19 @@ export class TerminalView {
                 pendingInput += data;
                 void write();
             };
-            const selection = terminal.onSelectionChange(() => this.canCopy.set(terminal.hasSelection()));
+            const selection = terminal.onSelectionChange(() => {
+                if (terminal.hasSelection()) { this.copyHistory = false; history?.clearSelection(); }
+                this.canCopy.set(terminal.hasSelection() || !!history?.hasSelection());
+            });
+            const clearHistorySelection = () => {
+                history?.clearSelection();
+                this.copyHistory = false;
+                this.canCopy.set(terminal.hasSelection());
+            };
+            // Clear the output selection for USER input, not device/focus protocol replies.
+            const inputSelection = terminal.onKey(clearHistorySelection);
+            host.addEventListener('input', clearHistorySelection, { signal: viewEvents.signal });
+            this.selectedText = () => this.copyHistory ? history?.getSelection() ?? '' : terminal.getSelection();
             this.clipboardActions = bindTerminalClipboard(terminal, host, clipboard,
                 () => !disposed && inputState === 'ready', message => this.showClipboardNotice(message), async text => {
                     const prompt = this.directoryPrompt();
@@ -344,7 +397,7 @@ export class TerminalView {
                     }
                     const result = await api.insertPowerShellPaste(id, text, prompt.epoch);
                     return result.ok ? undefined : result.error.message;
-                }, acceptInput);
+                }, acceptInput, () => this.selectedText(), clearHistorySelection);
 
             const start = async () => {
                 const profile = this.profile();
@@ -362,11 +415,38 @@ export class TerminalView {
                 if (disposed) { await api.closeSession(key); return; }
                 id = key;
                 integration = !!result.value.directoryNavigation;
+                if (integration) {
+                    history = new Terminal({ ...terminal.options, cols: terminal.cols, rows: terminal.rows, disableStdin: true, cursorInactiveStyle: 'none' });
+                    history.open(historyHost);
+                    history.textarea!.tabIndex = -1;
+                    this.historyElement = history.element;
+                    // Output is read-only: in particular it MUST NOT answer PTY device queries.
+                    // There is exactly one native keyboard/paste/protocol response route.
+                    this.split = new TerminalSplit(area, this.splitter().nativeElement, terminal, history, scheduleResize);
+                    this.split.enable();
+                    history.onWriteParsed(positionPrompt);
+                    history.onSelectionChange(() => {
+                        if (history!.hasSelection()) { this.copyHistory = true; terminal.clearSelection(); }
+                        this.canCopy.set(history!.hasSelection() || terminal.hasSelection());
+                    });
+                    historyHost.addEventListener('pointerup', () => { this.focus(); });
+                }
                 this.session.set(result.value);
                 stop = this.service.watch(key, {
-                    data: event => terminal.write(event.data, () => {
-                        if (!disposed) void api.acknowledge(key, event.sequence).catch(error);
-                    }),
+                    data: event => {
+                        outputPending++;
+                        let remaining = history ? 2 : 1;
+                        const parsed = () => {
+                            if (--remaining) return;
+                            outputPending--;
+                            if (!disposed) {
+                                void api.acknowledge(key, event.sequence).catch(error);
+                                if (!outputPending && resizeAfterOutput) { resizeAfterOutput = false; scheduleResize(); }
+                            }
+                        };
+                        terminal.write(event.data, parsed);
+                        history?.write(event.data, parsed);
+                    },
                     error: event => this.status.set(event.error.message),
                     exit: event => {
                         clearPrompt();
@@ -406,7 +486,12 @@ export class TerminalView {
                 this.refreshGrid = undefined;
                 this.applyTypography = undefined;
                 this.terminalElement = undefined;
+                this.split?.dispose(); this.split = undefined;
+                this.historyElement = undefined;
+                this.selectedText = () => '';
                 clearTimeout(this.noticeTimer);
+                viewEvents.abort();
+                inputSelection.dispose();
                 selection.dispose();
                 this.clipboardActions?.dispose();
                 this.clipboardActions = undefined;
@@ -418,7 +503,7 @@ export class TerminalView {
                 observer.disconnect();
                 themeObserver.disconnect();
                 if (resizeFrame) cancelAnimationFrame(resizeFrame);
-                stop?.(); terminal.dispose();
+                stop?.(); terminal.dispose(); history?.dispose();
                 if (id) void api.closeSession(id).catch(() => { });
             });
             const launch = () => { void start().catch(() => {

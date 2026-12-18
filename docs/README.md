@@ -16,11 +16,15 @@ Fase 19: **candidato local 0.2.0**, [build, prueba aislada y backup](especificac
 
 Orbita UI: [arquitectura y procedimiento de incorporación](arquitectura/orbita-ui.md) · [librería y catálogo](../projects/orbita-ui/README.md) · [validación](validacion/orbita-ui/README.md).
 
+Interfaz Floating: [análisis de las cuatro referencias, responsabilidades, decisiones visuales y validación](arquitectura/estructura-del-proyecto.md#adaptación-visual-floating-2026-12-18).
+
 Instalación local Windows v0.1.0: [Fase 09 y comandos](especificaciones/fase-09.md) · [artefactos, pruebas y limitaciones](validacion/release-0.1.0/README.md).
 
 Ajustes previos al empaquetado: [informe de terminales y limitaciones](especificaciones/ajustes-terminales-finales.md) · [capturas comparativas](validacion/terminal-usability/README.md).
 
 Portapapeles de terminal: [incidencia, corrección y pruebas en Windows instalado](especificaciones/portapapeles-terminal.md).
+
+Separador interno de terminal: [uso, conservación del prompt nativo y validación](especificaciones/ajustes-terminales-finales.md#6-separador-interno-de-terminal-2026-12-18).
 
 | Sección | Documento |
 | --- | --- |

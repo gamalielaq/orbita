@@ -14,14 +14,14 @@
 :root {
   --color-background: var(--orbita-background);
   --color-surface: var(--orbita-surface-container-low);
-  --color-surface-raised: var(--orbita-surface-container);
+  --color-surface-raised: var(--orbita-surface-elevated);
   --color-border: var(--orbita-outline-variant);
   --color-text: var(--orbita-on-surface);
   --color-text-muted: var(--orbita-on-surface-variant);
   --color-accent: var(--orbita-accent);
-  --color-accent-surface: var(--orbita-surface-container-high);
+  --color-accent-surface: var(--orbita-surface-container-highest);
   --color-focus: var(--orbita-accent);
-  --color-grid: rgba(142, 145, 147, 0.14);
+  --color-grid: var(--orbita-grid);
 
   --space-1: 4px;
   --space-2: 8px;

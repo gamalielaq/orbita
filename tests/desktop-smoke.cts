@@ -74,8 +74,9 @@ async function run(): Promise<void> {
         const page = document.scrollingElement;
         resolve({
           fullWindow: root.width === innerWidth && root.height === innerHeight,
-          stackedBars: title.top === 0 && title.height === 40 && activity.top === title.bottom && status.top >= title.top && status.bottom <= title.bottom,
-          centralRegion: viewport.width > 0 && viewport.height > 0 && viewport.left === activity.right && activity.width === 44 &&
+          stackedBars: title.top === 0 && title.height === 48 && activity.top >= title.bottom && activity.bottom <= root.bottom &&
+            (status.height === 0 || status.top >= viewport.top && status.bottom <= root.bottom),
+          centralRegion: viewport.width > 0 && viewport.height > 0 && viewport.left === root.left && activity.width === 36 &&
             viewport.top === title.bottom && viewport.bottom === root.bottom && viewport.right === root.right,
           noPageOverflow: page.scrollWidth === page.clientWidth && page.scrollHeight === page.clientHeight,
         });

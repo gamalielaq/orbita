@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { ProjectService } from './project.service';
 import { ProjectEditor } from './project-editor';
 import { ProjectList } from './project-list';
@@ -29,6 +29,8 @@ import { ProjectGit } from './project-git';
     </div>`,
 })
 export class ProjectsWorkspace {
+  private readonly git = viewChild(ProjectGit);
+  readonly worktreeCount = computed(() => this.git()?.worktreeCount());
   readonly activeProjectId = input<string | null>(null);
   readonly projectSelected = output<string | null>();
   protected readonly projects = inject(ProjectService);

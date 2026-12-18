@@ -9,7 +9,7 @@ import { TerminalProfilesService } from './terminal-profiles.service';
 export interface AgentSelection { agent: AgentId; profile: ProfileId | 'auto'; projectId?: string; worktree?: string }
 
 @Component({ selector: 'orbita-agent-launch-dialog', standalone: true, imports: [IconButton], template: `
-  <button type="button" [title]="manage() ? 'Configurar agentes CLI' : 'Lanzar agente CLI'" (click)="open()"><span class="material-symbols-outlined" aria-hidden="true">smart_toy</span><span>{{ manage() ? 'Configurar agentes…' : 'Agente CLI' }}</span></button>
+  <button type="button" [disabled]="disabled()" [class.shell-context-trigger]="compact()" [title]="manage() ? 'Configurar agentes CLI' : 'Lanzar agente CLI'" aria-haspopup="dialog" (click)="open()"><span class="material-symbols-outlined" aria-hidden="true">smart_toy</span><span>{{ manage() ? 'Configurar agentes…' : compact() ? 'Agentes CLI' : 'Agente CLI' }}</span>@if (compact()) { <span class="material-symbols-outlined selector-chevron" aria-hidden="true">expand_more</span> }</button>
   <dialog #panel class="terminal-profile-dialog orbita-chrome" [attr.aria-label]="manage() ? 'Configurar agentes CLI' : 'Lanzar agente CLI'">
     <header><strong>{{ manage() ? 'Configurar agentes CLI' : 'Lanzar agente CLI' }}</strong><button ouiIconButton label="Cerrar lanzador" (click)="panel.close()"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></header>
     @if (message()) { <p role="status">{{message()}}</p> }
@@ -36,11 +36,13 @@ export interface AgentSelection { agent: AgentId; profile: ProfileId | 'auto'; p
         @for (entry of worktrees(); track entry.directory) { <option [value]="entry.directory">{{entry.branch ?? 'HEAD separado'}} · {{entry.directory}}</option> }
       </select></label> }
       }
-      <button type="submit" [disabled]="busy() || (manage() ? !catalog()?.writable : !selected()?.available) || !profileAvailable()">{{ manage() ? 'Guardar preferencia' : 'Abrir terminal dedicada' }}</button>
+      <button type="submit" [disabled]="disabled() || busy() || (manage() ? !catalog()?.writable : !selected()?.available) || !profileAvailable()">{{ manage() ? 'Guardar preferencia' : 'Abrir terminal dedicada' }}</button>
     </form>
   </dialog>` })
 export class AgentLaunchDialog {
   readonly manage = input(false);
+  readonly compact = input(false);
+  readonly disabled = input(false);
   readonly defaultProfile = input<ProfileId | 'auto'>('auto');
   readonly defaultProject = input<string>();
   readonly launched = output<AgentSelection>();
@@ -63,6 +65,7 @@ export class AgentLaunchDialog {
   private revision = 0;
 
   protected async open(): Promise<void> {
+    if (this.disabled()) return;
     this.panel().nativeElement.showModal();
     this.profile.set(this.defaultProfile());
     this.selectProject(this.defaultProject() ?? null);
@@ -92,7 +95,7 @@ export class AgentLaunchDialog {
   }
   protected async submit(event: Event): Promise<void> {
     event.preventDefault();
-    if (this.busy() || !this.profileAvailable()) return;
+    if (this.disabled() || this.busy() || !this.profileAvailable()) return;
     if (this.manage()) {
       if (!this.api || !this.catalog()?.writable) return;
       this.busy.set(true);

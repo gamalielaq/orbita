@@ -1,0 +1,81 @@
+<button #trigger type="button" class="workspace-switch-trigger" [attr.aria-label]="'Espacio de trabajo: ' + name() + '. Cambiar espacio de trabajo'" aria-haspopup="dialog" aria-controls="workspace-switch-panel" [attr.aria-expanded]="open()" [disabled]="busy()" [title]="name()" (pointerenter)="hover($event)" (pointerleave)="cancelHover()" (click)="toggle()">
+      <span class="material-symbols-outlined workspace-trigger-icon" aria-hidden="true">workspaces</span>
+      <span class="workspace-trigger-name">{{ name() }}</span><span class="material-symbols-outlined" aria-hidden="true">unfold_more</span>
+    </button>
+<section #panel id="workspace-switch-panel" popover="auto" class="workspace-switch-panel orbita-chrome" role="dialog" aria-labelledby="workspace-switch-title" (beforetoggle)="resetPreview()" (keydown.escape)="dismissFromKeyboard($event)" (toggle)="open.set(panel.matches(':popover-open'))">
+    <header class="overview">
+      <h2 id="workspace-switch-title">Tus espacios de trabajo</h2><span class="counter">{{ collection().workspaces.length }}</span>
+      <p>Selecciona un espacio de trabajo para continuar</p>
+    </header>
+    <div class="cards">
+      @for (entry of collection().workspaces; track entry.layout.id) {
+        @let id = entry.layout.id;
+        @let active = collection().activeId === id;
+        @let project = projectById().get(entry.projectId ?? '');
+        @let label = labels().get(id) ?? entry.layout.name;
+        @let count = project && project.id === countedProject() ? worktreeCount() : undefined;
+        @let sessions = live().get(id) ?? 0;
+        @let terminals = entry.layout.windows.length;
+        <div class="card">
+          <button class="workspace-choice" [attr.aria-current]="active ? 'true' : null" [disabled]="busy()" (click)="close(); activated.emit(id)" [title]="project?.directory ?? label">
+            <span class="material-symbols-outlined tile" aria-hidden="true">{{ project ? 'hub' : terminals ? 'terminal' : 'layers' }}</span>
+            @if (active) { <span class="badge">Activo</span> }
+            <span class="workspace-choice-heading"><span>{{ label }}</span></span>
+            <span class="path">{{ project?.directory ?? 'Sin proyecto' }}</span>
+            @if (count !== undefined) {
+              <span class="trees"><span class="material-symbols-outlined" aria-hidden="true">account_tree</span>{{ count }} {{ count === 1 ? 'worktree' : 'worktrees' }}</span>
+            }
+            <small class="sr-only">{{ sessions }} {{ sessions === 1 ? 'sesión activa' : 'sesiones activas' }} · {{ terminals }} {{ terminals === 1 ? 'terminal' : 'terminales' }}</small>
+            @if (count === undefined) {
+              <span class="trees" aria-hidden="true">{{ terminals ? sessions + (sessions === 1 ? ' activa · ' : ' activas · ') + terminals + ' term.' : 'Lienzo' }}</span>
+            }
+          </button>
+          @if (!active && writable()) {
+            <button ouiIconButton class="remove" [label]="'Eliminar ' + label" [disabled]="busy()" (click)="removed.emit(id)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+          }
+        </div>
+      }
+      <button class="workspace-new" [disabled]="!writable() || busy() || collection().workspaces.length >= 16" (click)="startCreation()">
+        <span class="material-symbols-outlined" aria-hidden="true">add</span>Nuevo espacio de trabajo
+      </button>
+    </div>
+    @if (collection().workspaces.length >= 16) { <p>Límite de 16 espacios alcanzado.</p> }
+    @if (!writable()) { <p>Espacios en modo de solo lectura.</p> }
+</section>
+<dialog #launcher class="workspace-switch-panel launcher orbita-chrome" aria-labelledby="launcher-title" closedby="any" (keydown.escape)="dismissFromKeyboard($event)">
+    <header class="launcher-title">
+      <button ouiIconButton class="launcher-back" label="Volver a espacios de trabajo" (click)="back()"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span></button>
+      <div><h2 id="launcher-title">Nuevo espacio de trabajo</h2><p>Elige cómo quieres comenzar a trabajar</p></div>
+      <kbd>Esc</kbd>
+      <button ouiIconButton label="Cerrar panel" (click)="close()"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+    </header>
+    <div class="columns">
+      <div class="options">
+        <button class="workspace-folder" [disabled]="busy() || !folderEnabled()" (click)="create.emit('folder')">
+          <span class="material-symbols-outlined tile" aria-hidden="true">folder_open</span>
+          <span class="material-symbols-outlined forward" aria-hidden="true">arrow_forward</span>
+          <strong>Abrir carpeta local</strong>
+          <span>{{ folderEnabled() ? 'Selecciona un proyecto o directorio existente del equipo.' : 'Revisa el estado de Proyectos o termina la selección pendiente.' }}</span>
+        </button>
+        <div class="workspace-clones">
+          <button disabled><span class="material-symbols-outlined tile" aria-hidden="true">code_blocks</span><span>Clonar desde GitHub<small>No disponible</small></span></button>
+          <button disabled><span class="material-symbols-outlined tile" aria-hidden="true">link</span><span>Clonar desde una URL<small>No disponible</small></span></button>
+        </div>
+        <button class="workspace-blank" [disabled]="busy()" (click)="create.emit('blank')"><span class="material-symbols-outlined" aria-hidden="true">grid_view</span><span>Comenzar desde un lienzo en blanco</span></button>
+      </div>
+      <div class="library">
+        <label><span class="material-symbols-outlined" aria-hidden="true">search</span><input disabled placeholder="Buscar proyectos recientes…" aria-label="Buscar proyectos recientes, no disponible"><kbd>/</kbd></label>
+        <h3>Favoritos <small>No disponible</small></h3>
+        <h3>Recientes <small>No disponible</small></h3>
+        @if (projects().length) {
+          <h3>Proyectos registrados <span>{{ projects().length }}</span></h3>
+          <ul>@for (project of projects(); track project.id) {
+            <li [title]="project.directory"><span class="material-symbols-outlined tile" aria-hidden="true">folder</span>
+              <div><strong>{{ project.name }}</strong><span class="path">{{ project.directory }}</span></div>
+            </li>
+          }</ul>
+        }
+        <footer>Búsqueda y accesos rápidos no disponibles</footer>
+      </div>
+    </div>
+</dialog>

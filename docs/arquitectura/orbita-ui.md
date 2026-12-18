@@ -50,6 +50,8 @@ Dos terminales: `npm run watch:ui`, esperar primer build, y `npm run serve:rende
 
 ## Temas y tokens como API
 
+**Adaptación Floating (2026-12-18):** la aplicación actualiza únicamente el adaptador del consumidor con la paleta negro-azulada, radios y elevación de las nuevas referencias. Los apartados Warm Graphite describen la integración inicial. [Análisis y pruebas vigentes](estructura-del-proyecto.md#adaptación-visual-floating-2026-12-18). No se cambian API, defaults, peers ni versión de Orbita UI.
+
 Los componentes usan `var(--oui-..., fallback)` sin fijar defaults en cada host. Permiten personalización global, por contenedor y por instancia. El tema neutro opcional es opt-in, sin reset de html/body ni reglas sobre botones/inputs ajenos. No usa Tailwind, fuentes externas, `::ng-deep` o `!important`.
 
 Paleta, tipografía, bordes, espaciado, dimensiones, estados y sombras se detallan en `projects/orbita-ui/docs/tokens.md`; esos nombres/defaults son parte del contrato público. Los valores `--_oui-*` son privados. Inputs funcionales, como width y límites, no se sustituyen por tokens decorativos; la precedencia está documentada.

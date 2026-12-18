@@ -101,18 +101,18 @@ workspace-viewport {
       font: inherit;
       cursor: pointer;
 
-      &:hover:not(:disabled) { background: var(--color-surface-raised); }
+      &:hover:not(:disabled) { background: var(--orbita-surface-container-highest); }
       &:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
       &:disabled { color: var(--color-text-muted); opacity: 0.65; cursor: default; }
     }
   }
 
-  .canvas-controls:not(.canvas-creation-toolbar) { bottom: 64px; font: 400 11px/16px 'Geist', sans-serif; }
+  .canvas-controls:not(.canvas-creation-toolbar) { bottom: 16px; border-radius: 20px; padding: 6px; box-shadow: 0 8px 24px var(--orbita-panel-shadow); font: 400 11px/16px 'Geist', sans-serif; }
 
   .canvas-creation-toolbar {
     inset: var(--orbita-space-md) auto auto 50%; transform: translateX(-50%);
     z-index: 2; flex-wrap: nowrap; gap: 4px; padding: 4px 8px;
-    border-radius: var(--orbita-radius-md); background: var(--orbita-surface-container);
+    border-radius: 999px; background: var(--orbita-surface-container-low); box-shadow: 0 8px 24px var(--orbita-panel-shadow);
     button { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; min-width: 0; padding: 4px 8px; white-space: nowrap; font: 500 11px/14px 'Geist', sans-serif; color: var(--orbita-on-surface-variant); }
     button:first-child { color: var(--orbita-on-surface); }
     @media (max-width: 550px) { button[aria-disabled] { display: none; } }

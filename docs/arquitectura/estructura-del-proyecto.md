@@ -8,6 +8,67 @@ El working tree incorpora `core/git/git-repository.cts`, `persistence/workspace-
 
 Especificaciones [F15](../especificaciones/fase-15.md), [F16](../especificaciones/fase-16.md), [F17](../especificaciones/fase-17.md), [F18](../especificaciones/fase-18.md), [F19](../especificaciones/fase-19.md) y plan consolidado documentan contratos/evolución. F19 añade `make-v02-candidate.cjs`, inspección versionada y fixtures `release-v02-*`. La coordinación de cierre aguarda el drenaje de PTYS propias antes de terminar Main. El inventario y árbol históricos siguientes no sustituyen estos módulos nuevos.
 
+## Adaptación visual Floating (2026-12-18)
+
+Etapa de estructura y sistema visual autorizada, continuando con el alcance recibido tras confirmar el corte del punto 5. La aplicación sigue en 0.2.0 de desarrollo; el candidato empaquetado anterior no se regeneró. Orbita UI permanece 0.1.0, sin cambios de API, dependencias o defaults del paquete.
+
+### Análisis de las referencias
+
+Se leyeron los cuatro HTML locales de `docs/template/stitch_rbita_spatial_developer_workspace/` y el documento de diseño previo. No se cargan sus CDN, fuentes remotas ni scripts en la aplicación.
+
+| Referencia | Aportación al sistema común |
+| --- | --- |
+| `concept_floating_workspace_reposo` | Cabecera de 48 px, selectores pill, lienzo abierto, terminales flotantes y controles de creación compactos. |
+| `concept_floating_workspace_paneles_abiertos` | Tarjetas interiores de popover, separación tonal, foco del disparador y elevación de paneles. |
+| `orbita_floating_reposo` | Creación agrupada en cabecera, acceso lateral colapsado y ausencia de una columna permanente. |
+| `orbita_floating_selectores_abiertos` | Selectores independientes de espacios, proyecto/ramas y agentes; radios y jerarquía consistentes entre estados. |
+
+Las referencias comparten composición, Sora/Geist/Geist Mono, iconos locales equivalentes, bordes finos y estados destacados. Hay dos variantes de acento: celeste `#7DD3FC` y azul `#5B9CF6`. Se adopta el azul de la pareja `orbita_floating_*`, sobre lienzo `#07080B`, chrome `#0C0D12`, terminal `#111319` y popover `#1B1F2A`. El tema claro existente se conserva con superficies frías equivalentes y acento más oscuro para texto/controles. El anterior documento Warm Graphite representa la identidad previa, no la paleta vigente.
+
+Los tokens del consumidor están en `styles/design-system/tokens.json`. El plugin existente de Tailwind genera las variables semánticas; acento y on-accent usan canales RGB por tema para que también funcionen las utilidades con opacidad. Radios de controles, tarjetas y popovers: 999 / 12–16 / 20 px. Las fuentes siguen siendo locales. Las sombras y cuadrícula dependen del tema; los indicadores combinan icono/texto con color.
+
+### Reutilización y responsabilidades
+
+| Pieza | Adaptación y responsabilidad |
+| --- | --- |
+| `App` / `ApplicationShell` | Composición y coordinación de workspace/proyecto seleccionado; mantiene montado el árbol de espacios visitados y delega las acciones al espacio activo. |
+| `ShellHeader` | Presentación de identidad, slots de selectores y creación. «Core Systems» corresponde al selector real de espacios; «orbita-runtime» al contexto Git del proyecto real. Los controles usan los estados de carga/cierre existentes. |
+| `WorkspaceSwitcher` | Conserva catálogo, hover/clic, selección, cancelación, creación desde carpeta/lienzo y eliminación. Se adapta a una lista compacta flotante; su lanzador existente conserva el flujo modal. |
+| `ProjectGit` / `project-git-state.ts` | Dos presentaciones del mismo estado por ProjectId: panel de proyectos y selector de cabecera. Comparten snapshot, busy y errores. Se extraen las operaciones existentes a `ProjectGitState`; las validaciones, confirmaciones y la autoridad del repositorio siguen en Main/Core. No se añaden operaciones Git. |
+| `AgentLaunchDialog` | Se reutiliza el lanzador en la cabecera, con la selección/detección/configuración real existente. Conserva el diálogo modal y los defaults del workspace. «Agentes CLI» no representa un contador de agentes activos ni métricas de proveedor. |
+| `NavigationRail` | Accesos flotantes a espacios, Proyectos y restablecer la vista; no reserva una columna al lienzo. Configuración queda en la cabecera. |
+| `SpatialWorkspace` / `WorkspaceViewport` | Conservan cámara, ventanas, perfiles y directorio. En el workspace de producción las acciones de cabecera sustituyen visualmente el toolbar superior, sin cambiar la creación ni las configuraciones de las vistas. El modo de laboratorio/demo conserva sus controles propios. |
+| `SpatialWindowFrame` / `TerminalView` / `TerminalSplit` | Nuevos bordes, radios, superficies y colores; se mantienen tamaño lógico, fuente de terminal, drag/resize, edición nativa, splitter, historial y PTY. El tema de xterm coordina fondo, texto, cursor y scrollbar; el amarillo se oscurece en tema claro. |
+| `SettingsDialog`, `ContextualPanel`, `IconButton` | Reutilizados. Orbita UI solo recibe los tokens públicos existentes desde `_orbita-ui.scss`; el negocio y la identidad siguen en la aplicación. |
+| Main y prompt PowerShell | Solo se adaptan altura/colores del titlebar nativo y el RGB del marcador `❯`. No cambian integración de shell, mensajes OSC, permisos, aislamiento, protocolos IPC o persistencia. |
+
+La geometría del mundo permanece independiente del layout del Shell. Abrir selectores, paneles, Configuración o alternar workspaces no sustituye configuraciones ni recrea vistas. La barra inferior contiene controles reales de cámara/perfiles/directorio y estado de persistencia/número de terminales; no muestra costes, modelos ni telemetría ficticia. No se implementan buscador global, editor, navegador, notas, perfil de usuario, Assistant o automatizaciones por aparecer en una referencia. Los placeholders previos de estas funciones se retiran de la cabecera/lienzo; no se presentan como disponibles.
+
+### Pruebas y evidencia
+
+Windows x64, Node host 24.18.0, Angular 22.3.3, Electron 45.7.0 / Chromium 156.0.8078.129 y Node embebido 24.23.0. Perfiles temporales aislados; ningún instalador ni datos reales se utilizaron como fixture. Se exige cierre con exit 0 y se conserva el drenaje de ConPTY.
+
+| Comando / recorrido | Resultado |
+| --- | --- |
+| `npm run build` | Build estricto de librería, renderer, Main y preload correcto. |
+| `node tests/floating-design-desktop.cjs` | Aplicación real: cabecera, espacios/Git/agentes/Configuración, temas, lista flotante y viewport emulado de 480×640 sin overflow. Misma geometría, nodos y PTY al abrir paneles, cambiar tema y alternar espacios; cierre exit 0. |
+| `node scripts/run-projects-desktop.cjs` | Registro, cambio/cancelación de rama, worktree real, cabecera sincronizada, docking/foco/borrador, permisos y conservación de PTY correctos. Selector nativo/confirmación inyectados en el fixture; no es prueba manual del diálogo de Windows. |
+| `node scripts/run-workspace-tests.cjs` | Migración, A/B con salida en segundo plano, creación/cancelación, eliminación selectiva, reinicio y **resize nativo 1100×730 → 480×360 → 1100×730** correctos; reporte nuevo, exit 0. |
+| `node tests/settings-desktop.cjs` | Preferencias, temas flotante/anclado, tipografía sin recrear sesión, defaults, reinicio y reset correctos. |
+| `node tests/agent-launcher-desktop.cjs` | Lanzamiento desde cabecera con fixture CLI, argv/cwd, dos PTY, salida 17, alternancia y restauración manual correctos; cierre de app exit 0. |
+| `desktop-smoke.cjs` bajo Electron | Layout full-bleed, cabecera nativa, ventana compacta real, foco por Tab, pan/zoom, drag/resize y CSP del documento demo correctos; exit 0. |
+| `node --test dist/desktop/tests/git-repository.test.cjs dist/desktop/tests/settings.test.cjs dist/desktop/tests/spatial.test.cjs` | 17/17 correctas. |
+| `node scripts/run-terminal-split.cjs` | Arrastre, mínimos, teclado/Escape, zoom, independencia, historial/pegado y buffer alternativo correctos, sin recreación de PTY; reporte nuevo, exit 0. El último recorrido usa foco de documento emulado por CDP, no certifica foco nativo del SO. |
+| `directory-desktop.cjs` bajo Electron | Ruta Unicode, unidades, filtro, confirmación de cwd, foco, top layer, zoom/pan, resize y rechazo durante CLI correctos; color del prompt actualizado y exit 0. |
+
+Capturas y resultado de aplicación: `dist/floating-design/{01-empty,02-workspace,03-workspaces,04-branches,05-projects,06-agents,07-settings,08-light,09-compact}.png` y `results.json`. Git: `dist/phase-12-validation/desktop.json`; workspaces: `dist/workspace-consolidation/`; splitter: `dist/terminal-split/`. El test visual usa el programa real con CDP y datos fixture, no código de aplicación sustituido por mocks. El tamaño compacto de ese test es emulación de viewport; la prueba F15 y el smoke ejercitan ventanas nativas.
+
+Incidencias conservadas: primer build excedió 120 s y se completó al ampliar el plazo; un slot de proyección anidado no mostraba Git y se corrigió con un contenedor explícito; el test visual solicitó un método Browser CDP no implementado por Electron y pasó a declarar emulación de viewport. El harness de proyectos apuntaba al textarea del segundo renderizador de la primera terminal; se acotó al xterm editable. F15 todavía exigía tres columnas: ahora comprueba la lista de una columna. Dos recorridos de splitter perdieron foco del SO durante entrada/arrastre; un intento de armar CDP antes de cargar la página terminó por timeout. El recorrido final arma el foco emulado tras la navegación y pasó con exit 0. No se ocultan estos fallos ni se convierten en garantía de estabilidad prolongada.
+
+Un recorrido de navegación comparó 17/18 filas al capturar su estado inicial. El harness espera ahora acuerdo entre la cuadrícula renderizada y la PTY antes de tomar la línea base; conserva la comparación completa de estado tras abrir/filtrar el selector. El recorrido posterior pasó. Los fixtures heredados sin todos los adaptadores informan handlers ausentes de preferencias/perfiles/proyectos y, en la prueba de emisor ajeno, un rechazo IPC esperado; la aplicación real del test visual no registró errores.
+
+Quedan fuera de esta evidencia aceptación humana final del diseño, lectores de pantalla, todos los TUI/agentes reales, DPI/multimonitor físicos y otras plataformas. No se amplía soporte por compilar ni se actualiza el candidato/instalador anterior.
+
 ## Fase 12 — proyectos locales
 
 [Arquitectura y catálogo detallados](proyectos-locales.md): `shared/project-api.ts`, `core/projects/{project-validation,project-manager,project-directory,git-detector}.cts`, `core/filesystem/local-directory.cts`, `core/persistence/project-store.cts`, `main/project-ipc.cts` y `renderer/app/features/projects/{project.service,projects-workspace,project-list,project-editor}.ts` con `_projects.scss`. `tests/projects.test.cts`, `projects-desktop.cts` y `projects-packaged.cjs` verifican las capas. Shell coordina el dominio y SpatialWorkspace conserva la infraestructura; no se añade negocio a Orbita UI. El árbol histórico de fases anteriores se mantiene debajo como referencia.

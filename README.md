@@ -2,6 +2,19 @@
 
 Órbita es una aplicación de escritorio para organizar terminales reales en un lienzo navegable.
 
+## Interfaz Floating · desarrollo actual
+
+Cabecera compacta con espacios de trabajo, ramas Git del proyecto seleccionado, creación de terminales, lanzador de agentes CLI y Configuración. El lienzo ocupa toda la anchura; los accesos laterales y los selectores son flotantes. Tema oscuro negro-azulado y tema claro coordinado, conservando terminales, splitter, cámara y sesiones al abrir paneles o alternar espacios.
+
+Las cuatro referencias se integran como estados de un mismo sistema visual. [Análisis, responsabilidades, pruebas y límites](docs/arquitectura/estructura-del-proyecto.md#adaptación-visual-floating-2026-12-18). El instalador/candidato generado anteriormente no se regeneró con esta adaptación.
+
+```powershell
+npm run build
+npm start
+# Recorrido aislado de la interfaz y capturas en dist/floating-design
+node tests/floating-design-desktop.cjs
+```
+
 ## Candidato local Órbita 0.2.0 · Project Workspace
 
 Incluye proyectos, Git y worktrees, workspaces independientes, perfiles de terminal, lanzador CLI y preferencias. Conserva las PTYS al alternar espacios; no relanza agentes o perfiles personalizados al reiniciar sin acción explícita. Orbita UI conserva su versión independiente **0.1.0**.
@@ -48,7 +61,7 @@ npm.cmd run test:ui:desktop
 
 Para iniciar la UI web usa `npm run serve:renderer`: prepara automáticamente Orbita UI si falta su paquete compilado (declaraciones, bundle y CSS). Si aparece TS2307 para `orbita-ui` con errores NG1010 derivados, reinicia el servidor después de ese build; no cambies los imports a fuentes internas. `ng serve` directo no ejecuta esta preparación.
 
-Para desarrollo simultáneo: `npm run watch:ui` y, tras el primer build, `npm run serve:renderer` en otra terminal si no está ocupado el puerto 4300. No recargar automáticamente Electron con sesiones activas. Órbita importa el paquete compilado mediante su API pública; su tema Warm Graphite permanece en el consumidor.
+Para desarrollo simultáneo: `npm run watch:ui` y, tras el primer build, `npm run serve:renderer` en otra terminal si no está ocupado el puerto 4300. No recargar automáticamente Electron con sesiones activas. Órbita importa el paquete compilado mediante su API pública; el tema de la aplicación permanece en el consumidor, separado de Orbita UI.
 
 ## Instalador Windows v0.1.0
 

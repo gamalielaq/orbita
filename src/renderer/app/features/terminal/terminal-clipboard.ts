@@ -8,7 +8,7 @@ const WINDOWS_SHIFT_ENTER = '\x1b[13;28;13;1;16;1_\x1b[13;28;13;0;16;1_';
 
 export function bindTerminalClipboard(terminal: Terminal, host: HTMLElement, clipboard: DesktopApi['clipboard'],
     ready: () => boolean, notice: (message: string) => void, insertPowerShellPaste: (text: string) => Promise<string | undefined>,
-    acceptInput: (data: string) => void) {
+    acceptInput: (data: string) => void, selection: () => string = () => terminal.getSelection(), inputStarted: () => void = () => {}) {
     const textarea = terminal.textarea!;
     const abort = new AbortController();
     const options = { signal: abort.signal };
@@ -37,6 +37,7 @@ export function bindTerminalClipboard(terminal: Terminal, host: HTMLElement, cli
             return;
         }
         const multiline = /[\r\n\t]/.test(text);
+        inputStarted();
         if (multiline && !terminal.modes.bracketedPasteMode) {
             const before = revision;
             const result = await insertPowerShellPaste(text);
@@ -87,7 +88,7 @@ export function bindTerminalClipboard(terminal: Terminal, host: HTMLElement, cli
         } finally { reading = false; }
     };
     const copy = async () => {
-        const text = terminal.getSelection();
+        const text = selection();
         if (!text) return;
         try { await clipboard.writeText(text); }
         catch { if (!abort.signal.aborted) notice('No se pudo copiar la selección.'); }
@@ -117,7 +118,7 @@ export function bindTerminalClipboard(terminal: Terminal, host: HTMLElement, cli
             if (!event.repeat) void paste();
             return false;
         }
-        if (key === 'c' && event.ctrlKey && (event.shiftKey || terminal.hasSelection())) {
+        if (key === 'c' && event.ctrlKey && (event.shiftKey || !!selection())) {
             event.preventDefault();
             if (!event.repeat) void copy();
             return false;

@@ -96,7 +96,7 @@ export function createWindow(show = true, nativeTitlebar = true): BrowserWindow 
         width: 1440, height: 900,
         frame: nativeTitlebar,
         titleBarStyle: nativeTitlebar ? 'hidden' : undefined,
-        titleBarOverlay: nativeTitlebar ? { color: '#0C0F0A', symbolColor: '#E2E3D9', height: 40 } : false,
+        titleBarOverlay: nativeTitlebar ? { color: '#08090C', symbolColor: '#F3F5F8', height: 48 } : false,
         webPreferences: {
             preload: join(__dirname, '../preload/index.cjs'),
             nodeIntegration: false,

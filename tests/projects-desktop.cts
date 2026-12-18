@@ -99,11 +99,12 @@ async function run(): Promise<void> {
   await click('.project-git li button');
   await until(() => js<string>('document.querySelector(".project-git-head")?.textContent ?? ""'), text => text.includes('secundaria'), 'cambio Git reflejado en el panel');
   assert.equal(git('branch', '--show-current'), 'secundaria');
+  await until(() => js<string>('document.querySelector(".branch-current")?.textContent ?? ""'), text => text === 'secundaria', 'selector superior sincronizado con el panel Git');
   assert.equal(gitPrompts, 2);
   await click('.project-git details:nth-of-type(2) summary');
   nextSelection = profile;
-  await js(`(() => {const inputs=document.querySelectorAll('.worktree-create input');inputs[0].value='Árbol paralelo';inputs[1].value='paralela';})()`);
-  await click('.worktree-create button');
+  await js(`(() => {const inputs=document.querySelectorAll('.project-git .worktree-create input');inputs[0].value='Árbol paralelo';inputs[1].value='paralela';})()`);
+  await click('.project-git .worktree-create button');
   await until(() => js<string>('document.querySelector(".project-git details:nth-of-type(2) ul")?.textContent ?? ""'), text => text.includes('paralela'), 'worktree real creado desde la UI');
   await click('.project-git details:nth-of-type(2) li:last-child button');
   const worktreeSession = (await until(ids, value => value.length === 1, 'terminal del worktree'))[0];
@@ -126,7 +127,7 @@ async function run(): Promise<void> {
   const configurationsBefore = await Promise.all(twoIds.map(getState));
   const geometry = () => js(`({camera:document.querySelector('.canvas-world').style.transform,frames:[...document.querySelectorAll('spatial-window-frame')].map(e=>[e.dataset.windowId,e.style.left,e.style.top,e.style.width,e.style.height])})`);
   const geometryBefore = await geometry();
-  await js('document.querySelectorAll(".xterm-helper-textarea")[1].focus()'); await window.webContents.insertText('borrador_preservado');
+  await js('document.querySelectorAll(".terminal-emulator .xterm-helper-textarea")[1].focus()'); await window.webContents.insertText('borrador_preservado');
   const draftVisible = () => js<boolean>('document.querySelectorAll("orbita-terminal-view")[1].innerText.includes("borrador_preservado")');
   await until(draftVisible, Boolean, 'borrador recibido por la terminal antes de anclar');
 

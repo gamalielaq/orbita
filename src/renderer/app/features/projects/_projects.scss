@@ -14,8 +14,8 @@
 .project-search { display: flex; align-items: center; gap: 8px; padding: 3px 8px; border: 1px solid var(--orbita-outline-variant); background: var(--orbita-surface-container-low); border-radius: 4px; color: var(--orbita-on-surface-variant); input { flex: 1; width: 100%; border: 0; background: transparent; padding: 4px 0; } }
 .project-section-heading { display: flex; justify-content: space-between; padding: 16px 8px 8px; color: var(--orbita-on-surface-variant); font-size: 11px; }
 .project-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
-.project-card { min-width: 0; border: 1px solid transparent; border-radius: 6px; padding: 4px; background: var(--orbita-surface-container-low); }
-.project-card.is-active { border-color: color-mix(in srgb, var(--orbita-accent) 45%, transparent); background: color-mix(in srgb, var(--orbita-accent) 6%, var(--orbita-surface-container-low)); }
+.project-card { min-width: 0; border: 1px solid transparent; border-radius: 14px; padding: 8px; background: var(--orbita-surface-container-high); }
+.project-card.is-active { border-color: color-mix(in srgb, var(--orbita-accent) 45%, transparent); background: var(--orbita-surface-container-highest); }
 .project-select { display: flex; align-items: flex-start; gap: 8px; width: 100%; text-align: left; }
 .project-summary { display: grid; flex: 1; min-width: 0; strong { overflow-wrap: anywhere; font-size: 13px; font-weight: 500; } }
 .project-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 11px/16px 'Geist Mono', monospace; color: var(--orbita-on-surface-variant); }
@@ -35,8 +35,8 @@
 .project-error, .project-storage-notice { padding: 8px; overflow-wrap: anywhere; border: 1px solid var(--orbita-outline-variant); border-radius: 4px; }
 .project-error { color: var(--orbita-accent); }
 .project-remove-confirmation { margin: 8px; padding: 8px; border: 1px solid var(--orbita-outline-variant); border-radius: 4px; p { margin: 0 0 8px; } button { margin: 2px; border: 1px solid var(--orbita-outline-variant); } }
-.project-git {
-  display: grid;
+.project-git { display: grid; }
+.project-git, .project-branch-popover {
   gap: var(--space-1);
   padding: var(--space-2);
   border: 1px solid var(--orbita-outline-variant);
@@ -44,10 +44,23 @@
   background: var(--orbita-surface-container-low);
   font-size: var(--font-small);
   p { margin: 0; overflow-wrap: anywhere; }
-  .project-git-head { font-family: var(--font-mono); color: var(--orbita-accent); }
+  .git-current-heading { font-family: var(--font-mono); color: var(--orbita-accent); }
   ul { max-height: 12rem; overflow: auto; padding: 0; list-style: none; }
   li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); padding-block: 2px; }
   li span { overflow-wrap: anywhere; min-width: 0; }
   .worktree-create, .worktree-create label { display: grid; gap: var(--space-1); }
   .worktree-create input, .worktree-create select { min-width: 0; width: 100%; }
+}
+.project-branch-popover {
+  inset: auto; position: fixed; margin: 0; width: min(340px, calc(100vw - 16px)); padding: 12px;
+  color: var(--orbita-on-surface); background: var(--orbita-surface-container); border-radius: 20px;
+  box-shadow: 0 24px 64px var(--orbita-panel-shadow); overflow: auto; overscroll-behavior: contain;
+  font: 400 12px/18px Geist, sans-serif; -webkit-app-region: no-drag;
+  &:popover-open { display: grid; gap: 8px; }
+  .project-section-heading { padding: 10px; align-items: center; background: var(--orbita-surface-container-high); border-radius: 12px; font-size: 12px; }
+  button, input, select { padding: 5px 8px; font: inherit; color: inherit; border: 1px solid var(--orbita-outline-variant); border-radius: 8px; background: var(--orbita-surface-container-high); }
+  button { cursor: pointer; &:hover:not(:disabled) { background: var(--orbita-surface-container-highest); } &:disabled { opacity: .45; cursor: default; } }
+  details { padding: 10px; border: 1px solid var(--orbita-outline-variant); border-radius: 12px; background: var(--orbita-surface-container-high); }
+  summary { cursor: pointer; font-weight: 500; }
+  ul { margin-bottom: 0; }
 }
