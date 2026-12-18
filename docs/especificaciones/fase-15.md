@@ -2,7 +2,7 @@
 
 ## Uso
 
-Abre el selector de la barra superior para crear, alternar, renombrar o quitar workspaces. Cada espacio recuerda cámara, ventanas, directorio y shell por defecto, proyecto activo y modo/ancho del panel. El selector indica cuántas terminales tiene cada espacio y cuántas sesiones están activas. Quitar exige confirmación y cierra únicamente las terminales de ese espacio; se conserva al menos uno.
+El único selector superior muestra el nombre activo. Abre «Espacios de trabajo» desde allí o desde el acceso lateral. Escribe solo un nombre y pulsa Crear. El nuevo lienzo se activa sin exigir proyecto y ofrece abrir una terminal. Selecciona una fila para volver a su lienzo. Escape y el clic exterior descartan la edición del nombre. Cada fila permite renombrar y quitar. Cada espacio recuerda cámara, ventanas, directorio y shell por defecto, proyecto activo y modo/ancho del panel. El selector indica cuántas terminales tiene cada espacio y cuántas sesiones están activas. Quitar exige confirmación y cierra únicamente las terminales de ese espacio; se conserva al menos uno.
 
 Al volver a un workspace durante la misma ejecución, sus terminales siguen siendo las mismas. Tras cerrar y volver a abrir Órbita se restaura el espacio activo con PTY nuevas; los demás se restauran al visitarlos. El layout no guarda salida, procesos ni comandos para repetir.
 
@@ -11,6 +11,12 @@ Al volver a un workspace durante la misma ejecución, sus terminales siguen sien
 - `workspace-collection.cts` valida el catálogo v2 `workspaces.json`, con respaldo `.bak`. Cada entrada contiene un layout v1. Si el catálogo no existe, se importa el layout anterior y su selección de proyecto; `workspace.json` queda intacto. El catálogo se crea con la primera modificación. Un esquema futuro bloquea la escritura; una copia recuperada se usa en solo lectura.
 - `workspace-ipc.cts` valida el documento y serializa escritura, confirmación de baja y guardado final. El guardado ordinario no puede omitir workspaces existentes. Tras quitar uno, se cierran sus sesiones y se reconcilian sus asociaciones. El almacenamiento del catálogo y el registro de proyectos siguen siendo archivos independientes.
 - En Main, las sesiones y la configuración de terminal terminada se vinculan por workspace y marco. El renderer mantiene montados los espacios visitados, y los oculta e inertiza al alternar. xterm sigue consumiendo y confirmando salida; el espacio oculto no recibe foco ni recalcula su cuadrícula hasta volver a activarse. El portal nativo y los botones del selector consumen los tokens de Órbita y `IconButton` de la API pública de Orbita UI.
+
+### Contención al guardar en Windows
+
+El guardado de la colección sincroniza cada temporal una sola vez. Si el reemplazo por rename devuelve EBUSY o EPERM en Windows, reutiliza el mismo temporal y reintenta tras 20, 40, 80 y 160 ms. Antes de cada intento compara el catálogo y el respaldo con el contenido esperado para esa etapa. Una diferencia, corrupción o versión futura cancela la escritura. Las comprobaciones y el rename son operaciones distintas y no constituyen un bloqueo entre procesos. No se reintentan errores de escritura, sincronización ni falta de espacio.
+
+Renombrar actualiza el estado en memoria antes de programar el guardado. El cierre recoge ese estado aunque falte el debounce de 350 ms. Main serializa el guardado final y rechaza omisiones o reincorporaciones de espacios eliminados. El cierre dispone de 4 s frente a 600 ms de espera programada máxima por guardado de ambos archivos. La cola y la latencia del sistema de archivos pueden exceder ese margen.
 
 ## Evidencia en Windows x64
 

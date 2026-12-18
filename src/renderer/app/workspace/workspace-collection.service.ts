@@ -68,8 +68,11 @@ export class WorkspaceCollectionService {
     const current = this.state();
     if (!current || this.busy() || this.closing() || !current.workspaces.some(entry => entry.layout.id === id)) return false;
     if (current.activeId === id) return true;
+    this.collect();
+    const collected = this.state();
+    if (!collected) return false;
     this.visited.update(ids => new Set([...ids, id]));
-    this.state.set({ ...current, activeId: id });
+    this.state.set({ ...collected, activeId: id });
     this.schedule();
     return true;
   }

@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { randomUUID } from 'node:crypto';
 import { open, rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -74,14 +75,28 @@ async function inspect(path: string): Promise<DiskFile> {
   } catch (error) { return { status: code(error) === 'ENOENT' ? 'missing' : 'unreadable' }; }
 }
 
-export async function replaceWorkspaceFile(path: string, contents: string, authorized: () => boolean = () => true): Promise<void> {
+export async function replaceWorkspaceFile(path: string, contents: string, authorized: () => boolean = () => true,
+  unchanged?: () => Promise<boolean>): Promise<void> {
   const temporary = `${path}.${randomUUID()}.tmp`;
   try {
     const handle = await open(temporary, 'wx', 0o600);
     try { await handle.writeFile(contents, 'utf8'); await handle.sync(); }
     finally { await handle.close(); }
-    if (!authorized()) throw new Error('La solicitud ya no está autorizada.');
-    await rename(temporary, path);
+    // Retry only a guarded rename. A Windows reader may temporarily deny delete sharing.
+    const backoff = [20, 40, 80, 160];
+    for (let attempt = 0; ; attempt++) {
+      if (unchanged && !await unchanged()) throw new Error('El archivo cambió durante el guardado.');
+      if (!authorized()) throw new Error('La solicitud ya no está autorizada.');
+      try {
+        await rename(temporary, path);
+        break;
+      } catch (error) {
+        const { code, syscall } = error as NodeJS.ErrnoException;
+        const contention = code === 'EBUSY' || (process.platform === 'win32' && code === 'EPERM');
+        if (!unchanged || syscall !== 'rename' || !contention || attempt >= backoff.length) throw error;
+        await delay(backoff[attempt]);
+      }
+    }
   } finally { await unlink(temporary).catch(() => {}); }
 }
 

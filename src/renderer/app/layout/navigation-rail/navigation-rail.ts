@@ -13,8 +13,9 @@ const items = [
   template: `<nav aria-label="Workspace navigation" class="shell-activity w-rail shrink-0 flex flex-col items-center justify-between py-md border-r border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest z-20">
     <div class="flex flex-col items-center gap-sm" [class.opacity-60]="welcome()">
       @for (item of visibleItems(); track item.icon) {
-        <button type="button" [attr.aria-label]="item.label" [attr.aria-disabled]="!welcome() && projectsEnabled() && item.icon === 'folder_open' ? null : 'true'" [title]="!welcome() && projectsEnabled() && item.icon === 'folder_open' ? 'Projects' : 'Not available yet'" (click)="activate(item.label, item.icon)"
-          [attr.aria-expanded]="!welcome() && projectsEnabled() && item.icon === 'folder_open' ? projectsOpen() : null" [attr.aria-controls]="!welcome() && projectsEnabled() && item.icon === 'folder_open' ? 'orbita-project-panel' : null"
+        <button type="button" [attr.aria-label]="item.label" [attr.aria-disabled]="enabled(item.icon) ? null : 'true'" [title]="enabled(item.icon) ? (item.icon === 'workspaces' ? 'Espacios de trabajo' : 'Projects') : 'Not available yet'" (click)="activate(item.label, item.icon)"
+          [attr.aria-haspopup]="item.icon === 'workspaces' && workspacesEnabled() ? 'dialog' : null"
+          [attr.aria-expanded]="!welcome() && projectsEnabled() && item.icon === 'folder_open' ? projectsOpen() : null" [attr.aria-controls]="item.icon === 'workspaces' && workspacesEnabled() ? 'workspace-switch-panel' : !welcome() && projectsEnabled() && item.icon === 'folder_open' ? 'orbita-project-panel' : null"
           [attr.aria-current]="!welcome() && item.icon === 'workspaces' ? 'page' : null"
           [class.rail-current]="!welcome() && item.icon === 'workspaces'"
           class="relative w-8 h-8 rounded flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">
@@ -41,10 +42,14 @@ export class NavigationRail {
   readonly projectsOpen = input(false);
   readonly projectsEnabled = input(true);
   readonly projectsRequested = output<void>();
+  readonly workspacesEnabled = input(false);
+  readonly workspacesRequested = output<void>();
   readonly settingsEnabled = input(false);
   readonly settingsRequested = output<void>();
+  protected enabled(icon: string): boolean { return icon === 'workspaces' ? this.workspacesEnabled() : icon === 'folder_open' && !this.welcome() && this.projectsEnabled(); }
   protected activate(label: string, icon: string): void {
-    if (!this.welcome() && this.projectsEnabled() && icon === 'folder_open') this.projectsRequested.emit();
+    if (icon === 'workspaces' && this.workspacesEnabled()) this.workspacesRequested.emit();
+    else if (!this.welcome() && this.projectsEnabled() && icon === 'folder_open') this.projectsRequested.emit();
     else this.pending.emit(label);
   }
   readonly resetViewport = output<void>();

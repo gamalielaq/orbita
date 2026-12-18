@@ -50,11 +50,30 @@ workspace-viewport {
 
   .canvas-empty {
     position: absolute;
-    inset: 40% 0 auto;
+    inset: 64px 0 144px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     margin: 0;
     color: var(--color-text-muted);
     text-align: center;
     pointer-events: none;
+  }
+
+  .workspace-empty-state {
+    max-width: min(440px, calc(100% - 32px)); margin: 0 auto; font: 400 13px/20px 'Geist', sans-serif;
+    > .material-symbols-outlined { color: var(--orbita-accent); font-size: 28px; }
+    h2 { margin: 8px 0; font: 500 18px/26px 'Sora', sans-serif; color: var(--orbita-on-surface); overflow-wrap: anywhere; }
+    p { margin: 8px 0; }
+    .workspace-empty-terminal { pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; margin: 8px 0; padding: 8px 12px; border: 1px solid var(--orbita-outline-variant); border-radius: var(--orbita-radius-md); background: var(--orbita-surface-container); color: var(--orbita-on-surface); font: inherit; .material-symbols-outlined { font-size: 16px; color: var(--orbita-accent); } }
+    .workspace-empty-terminal:disabled { opacity: .45; cursor: not-allowed; }
+    .workspace-empty-hint { font-size: 11px; line-height: 16px; }
+    @media (max-height: 520px) {
+      > .material-symbols-outlined, .workspace-empty-hint { display: none; }
+      h2 { margin: 4px 0; font-size: 14px; line-height: 20px; }
+      p, .workspace-empty-terminal { margin: 4px 0; }
+    }
+    @media (max-height: 380px) { h2, p { display: none; } }
   }
 
   .canvas-controls {

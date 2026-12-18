@@ -1,3 +1,6 @@
+import fs from 'node:fs/promises';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -51,3 +54,70 @@ test('conserva backup y rechaza catálogo futuro, corrupción y cambios externos
   assert.equal((await new WorkspaceCollectionStore(directory).load()).status, 'blocked');
   assert.equal(await readFile(store.path, 'utf8'), '{"schemaVersion":99}');
 });
+
+
+const named = (name: string) => initialWorkspace({ ...initialWorkspace().workspaces[0].layout, name });
+
+test('Windows retries a real sharing violation after the reader releases the file', { skip: process.platform !== 'win32', timeout: 15000 }, async t => {
+  const { store, directory } = await fixture(t);
+  await store.load();
+  assert.ok((await store.save(named('A'))).ok);
+  const child = spawn(join(process.env.SystemRoot!, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+    ['-NoProfile', '-NonInteractive', '-Command', "$f=[IO.File]::Open($env:TARGET,'Open','Read','ReadWrite'); try { [Console]::WriteLine('locked'); [Console]::ReadLine() | Out-Null } finally { $f.Dispose() }"],
+    { env: { ...process.env, TARGET: store.path }, windowsHide: true });
+  const closed = once(child, 'close');
+  try {
+    const ready = await Promise.race([once(child.stdout, 'data'), closed]);
+    assert.equal(String(ready[0]).trim(), 'locked');
+    const rename = fs.rename;
+    let failures = 0;
+    t.mock.method(fs, 'rename', async (...args: Parameters<typeof rename>) => {
+      try { await rename(...args); }
+      catch (error) {
+        const { code, errno, syscall } = error as NodeJS.ErrnoException;
+        t.diagnostic(JSON.stringify({ code, errno, syscall }));
+        assert.equal(args[1], store.path);
+        failures++;
+        child.stdin.end('release\n');
+        await closed;
+        throw error;
+      }
+    });
+    const saved = await store.save(named('B'));
+    assert.equal(failures, 1);
+    assert.deepEqual(saved, { ok: true });
+    assert.deepEqual(JSON.parse(await readFile(store.backup, 'utf8')), named('A'));
+    assert.deepEqual(JSON.parse(await readFile(store.path, 'utf8')), named('B'));
+    assert.ok((await store.save(named('C'))).ok);
+    assert.equal((await fs.readdir(directory)).length, 2);
+  } finally { child.stdin.end(); await closed; }
+});
+
+for (const mode of ['external', 'corrupt', 'future backup', 'permanent', 'busy', 'backup retry']) {
+  test('catalog contention: ' + mode, async t => {
+    const { store, directory } = await fixture(t);
+    await store.load();
+    assert.ok((await store.save(named('A'))).ok);
+    const rename = fs.rename;
+    let attempts = 0;
+    const target = mode === 'backup retry' ? store.backup : store.path;
+    const mock = t.mock.method(fs, 'rename', async (...args: Parameters<typeof rename>) => {
+      if (args[1] !== target) return rename(...args);
+      if (++attempts === 1 || mode === 'busy') {
+        if (mode === 'corrupt') await writeFile(store.path, '{');
+        if (mode === 'external') await writeFile(store.path, JSON.stringify(named('Other')));
+        if (mode === 'future backup') await writeFile(store.backup, '{"schemaVersion":99}');
+        throw Object.assign(new Error(), { code: mode === 'permanent' ? 'ENOSPC' : 'EBUSY', syscall: 'rename' });
+      }
+      return rename(...args);
+    });
+    assert.equal((await store.save(named('B'))).ok, mode === 'backup retry');
+    assert.equal(attempts, mode === 'busy' ? 5 : mode === 'backup retry' ? 2 : 1);
+    if (mode === 'corrupt') assert.equal(await readFile(store.path, 'utf8'), '{');
+    else assert.deepEqual(JSON.parse(await readFile(store.path, 'utf8')), named(mode === 'external' ? 'Other' : mode === 'backup retry' ? 'B' : 'A'));
+    assert.deepEqual(JSON.parse(await readFile(store.backup, 'utf8')), mode === 'future backup' ? { schemaVersion: 99 } : named('A'));
+    assert.equal((await fs.readdir(directory)).length, 2);
+    mock.mock.restore();
+    if (mode === 'busy') assert.ok((await store.save(named('C'))).ok);
+  });
+}

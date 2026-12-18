@@ -53,3 +53,34 @@
 - [F19: uso, build y backup](../especificaciones/fase-19.md) · [matriz, comandos, fallos y artefactos](../validacion/release-0.2.0/README.md). No hubo stage, commit, publicación, firma, instalación o desinstalación.
 - Seguimiento de desarrollo TS2307/NG1010: el renderer resolvía exclusivamente `dist/orbita-ui`, pero serve/watch no preparaban un output ausente. Se agregó guard para compilar con Angular oficial solo si faltan manifest/declaraciones/bundle/CSS; no cambia los imports públicos ni interfiere con watch listo. `test:ui:prerequisite` 4/4, bootstrap real en output temporal y build de producción pasaron. Si el servidor conserva el error, reiniciarlo con `npm run serve:renderer`. No se regeneró el candidato: ajuste de scripts de desarrollo, sin cambios de runtime.
 - **Siguiente acción:** revisión manual en perfil aislado y, solo en VM/entorno autorizado, instalación limpia/actualización/desinstalación desde datos fixture. No ejecutar Setup ni abrir el candidato sin `--user-data-dir` aislado sobre los datos reales. Pendientes ACL, lectores de pantalla, DPI/multimonitor físicos, soak y toolchain audit. Las fases 12–19 no necesitan rehacerse para continuar desde este checkpoint.
+
+## Consolidación de Workspaces · 2026-12-17
+
+- Windows x64, Node 24.18.0, npm de NVM, Electron 45.7.0. Se continuó el trabajo existente en Shell, selector, rail, lienzo, colección, IPC y prueba F15. [Uso actualizado](../especificaciones/fase-15.md). Sin cambios de esquema, dependencias ni API de Orbita UI. No se regeneró el instalador.
+- El selector único usa el popover nativo. El cierre descarta el borrador, incluso al pulsar fuera. Tras una eliminación confirmada se cierra también para un espacio inactivo, evitando renombrar un ID eliminado. El runner exige exit 0 y las 16 verificaciones de un informe nuevo.
+- Previo: npm run build pasó. npm run test:workspaces:desktop falló dentro del sandbox por ACL del runtime. Fuera de ese entorno pasó con perfil de datos temporal (484 MiB). No se modificaron permisos ni aislamiento de Electron.
+- TDD: falló la comprobación de Escape por retener «Principal». En el ajuste inicial un manejador Angular devolvía false e impedía abrir el panel (dos fallos de foco, uno al esperar la edición y otro al comprobar apertura). Se corrigió con un manejador void. Otra lectura inmediata observó el valor anterior. La prueba ahora espera la edición y el repintado. La prueba del informe falló antes de crear el validador y luego pasó.
+- npm run build y la recompilación final npm run build:desktop pasaron. node --test tests/workspace-report.test.cjs dist/desktop/tests/workspace*.test.cjs pasó 5/5. Un intento Electron llegó al renombre y falló el reemplazo del catálogo, con aviso de conservación de la última versión válida. Causa sin confirmar. La prueba lee el archivo por ruta cada 50 ms sin mantener un descriptor abierto entre lecturas. Dos repeticiones consecutivas sin cambios pasaron (477 y 482 MiB RSS de Electron, dos PTY). Mantener en seguimiento el reemplazo bajo concurrencia en Windows.
+- Evidencia local en dist/workspace-consolidation: run.json, results.json y capturas de ambos temas, ventana compacta y lienzo vacío. Se cubren alternancia y salida en segundo plano, geometría y cámara, renombrado, cancelación, cierre selectivo, conservación de archivos y reapertura con nuevas PTY en el mismo harness. Diálogo de confirmación inyectado. No certifica diálogo real, DPI físico ni reinicio del SO.
+
+### Evidencia TDD y revisión final
+
+| Área | Fallo inicial | Resultado final | Ajuste |
+| --- | --- | --- | --- |
+| Selector | Escape conservaba Principal | Dos recorridos Electron con exit 0 | Limpieza en beforetoggle y espera del repintado |
+| Informe | Faltaba el módulo de validación | Node 6/6 con el mismo comando tras ampliar el caso positivo | Separación del runner y validación individual de los 16 resultados |
+
+El inventario de validación incorpora `scripts/workspace-report.cjs` y `tests/workspace-report.test.cjs`. El caso completo debe aprobar. Al retirar cada marca, ponerla a false o sustituirla por texto, debe rechazarse.
+
+### Contención del catálogo · 2026-12-18
+
+Windows x64, Node 24.18.0, npm 11.16.0. En un fixture temporal, PowerShell abrió workspaces.json permitiendo lectura y escritura pero sin compartir borrado. El primer rename devolvió EPERM (-4048). La prueba libera el handle al observar ese error, sin espera arbitraria. Esto reproduce un mecanismo real de fallo, sin identificar retrospectivamente al causante del intento anterior.
+
+| TDD | RED | GREEN | Revisión |
+| --- | --- | --- | --- |
+| Guardado | 9/12, fallaron bloqueo real, EBUSY persistente y bloqueo del respaldo | 12/12 con reemplazo acotado y revalidado | 13/13 al incluir corrupción durante el intento |
+| Ventana | Electron exit 1 al restaurar tamaño. Las capturas de fallo y compacta eran ambas de 1440×900 | Esperar reducción efectiva y comparar ambas dimensiones del viewport al restaurar | Tres recorridos, 1440×900 → 480×360 → 1440×900, DPR 1 |
+
+- npm run build:desktop y npm run build, exit 0. node --test tests/workspace-report.test.cjs dist/desktop/tests/workspace*.test.cjs pasó 13/13. tests/workspace-collection.test.cts incluye cambios externos, versión futura del respaldo, error permanente ENOSPC sin reintentos, limpieza y siguiente guardado. workspace-store.cts habilita los reintentos solo cuando workspace-collection.cts aporta comprobación del estado previo.
+- Tras recompilar el harness tests/workspace-collection-desktop.cts, npm run test:workspaces:desktop salió 0 tres veces consecutivas con informe fresco y completo. Muestras de RSS de Electron 484, 485 y 487 MiB. Perfiles temporales, sin cambios de ACL. Guardado del renombre confirmado, reapertura con PTY nuevas y cierre selectivo en las tres ejecuciones.
+- [Límites y cierre](../especificaciones/fase-15.md). Pendiente seguimiento de E/S prolongada y de contención con otros procesos. No se modificó el esquema ni se regeneró el candidato.

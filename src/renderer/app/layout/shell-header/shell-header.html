@@ -1,5 +1,5 @@
 <header class="shell-title h-topbar shrink-0 flex items-center justify-between px-md border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest z-30">
-      <div class="flex items-center gap-md">
+      <div class="shell-primary-context flex items-center gap-md">
         <!-- Native Desktop Window Controls -->
         <div class="shell-brand-spacer" aria-hidden="true"></div>
 
@@ -14,28 +14,12 @@
 
         <span class="text-light-outline-variant dark:text-dark-outline-variant">/</span>
 
-        @if (welcome()) {
-<span class="font-label text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant">New Workspace</span>
-} @else {
-<!-- Workspace Selector -->
+        <!-- Single primary navigation control; projects remain in the rail. -->
         <ng-content select="orbita-workspace-switcher" />
         @if (!workspaceSwitcher()) {
-        <button type="button" (click)="pending.emit('Multiple workspaces')" aria-disabled="true" title="Not available yet" class="inline-flex items-center gap-xs px-sm py-xs rounded hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change">
-          <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">{{ workspaceName() }}</span>
-          <span class="material-symbols-outlined text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">unfold_more</span>
-        </button>
+        <span class="shell-workspace-label"><span class="material-symbols-outlined" aria-hidden="true">workspaces</span>{{ workspaceName() }}</span>
         }
 
-        <div class="h-3.5 w-px bg-light-outline-variant dark:bg-dark-outline-variant"></div>
-
-        <!-- Quick Project Switcher -->
-        <button type="button" (click)="projectsRequested.emit()" [disabled]="!projectsEnabled()" title="Seleccionar proyecto local" class="inline-flex items-center gap-xs px-sm py-xs rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change">
-          <span class="w-1.5 h-1.5 rounded-full bg-accent" aria-hidden="true"></span>
-          <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">{{ activeProjectName() }}</span>
-          <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">local</span>
-          <span class="material-symbols-outlined text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">expand_more</span>
-        </button>
-      }
       </div>
 
      

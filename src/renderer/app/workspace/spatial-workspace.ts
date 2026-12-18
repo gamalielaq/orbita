@@ -32,6 +32,15 @@ const defaultTerminal: SavedTerminal = { profile: 'auto', cwd: null };
           }
         }
       </div>
+      @if (!demo) {
+        <section workspace-empty class="workspace-empty-state orbita-chrome" aria-label="Espacio de trabajo vacío">
+          <span class="material-symbols-outlined" aria-hidden="true">workspaces</span>
+          <h2>{{ initialLayout()?.name ?? workspaceName() }}</h2>
+          <p>Tu espacio está listo. Abre una terminal para comenzar.</p>
+          <button type="button" class="workspace-empty-terminal" [disabled]="loading() || closing() || collectionClosing()" (click)="create()"><span class="material-symbols-outlined" aria-hidden="true">terminal</span>Abrir terminal</button>
+          <p class="workspace-empty-hint">No necesitas asociar un proyecto. Puedes añadirlo después desde Proyectos.</p>
+        </section>
+      }
       <button workspace-action type="button" [hidden]="demo" [disabled]="choosing()" [attr.title]="directory() ?? 'Usar el directorio personal por defecto'" (click)="chooseDirectory()">Directorio…</button>
       @if (!demo) {
         <select workspace-action class="terminal-profile" aria-label="Shell de nuevas terminales" [value]="profile()" (change)="setProfile($event)">

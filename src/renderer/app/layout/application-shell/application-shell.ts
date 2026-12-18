@@ -1,6 +1,7 @@
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild, viewChildren } from '@angular/core';
 import { ContextualPanel, IconButton, type PanelMode } from 'orbita-ui';
 import type { DesktopApi } from '../../../../shared/desktop-api';
+import type { Project } from '../../../../shared/project-api';
 import { SpatialWorkspace } from '../../workspace/spatial-workspace';
 import { WorkspacePersistence } from '../../workspace/workspace-persistence';
 import { WorkspaceCollectionService } from '../../workspace/workspace-collection.service';
@@ -28,8 +29,7 @@ export class ApplicationShell {
     return this.projects.projects().some(project => project.id === id) ? id ?? null : null;
   });
   protected readonly projectAssociations = computed(() => this.projects.associations(this.workspace()?.workspaceId() ?? 'principal'));
-  protected readonly activeProjectName = computed(() => this.projects.projects().find(project => project.id === this.activeProjectId())?.name ?? 'Projects');
-  protected readonly activeProject = computed(() => this.projects.projects().find(project => project.id === this.activeProjectId()));
+  protected projectForWorkspace(id: string | null): Project | undefined { return this.projects.projects().find(project => project.id === id); }
   protected readonly status = signal('Consultando la versión…');
   private readonly legacyPersistence = inject(WorkspacePersistence).status;
   protected readonly persistence = computed(() => this.collection.state() ? this.collection.status() : this.legacyPersistence());
@@ -119,18 +119,23 @@ export class ApplicationShell {
     else void this.projects.select(id);
   }
 
+  protected showWorkspaces(): void { this.switcher()?.show(); }
+
   protected activateWorkspace(id: string): void {
-    if (this.collection.activate(id)) this.focusWorkspace();
+    if (this.collection.activate(id)) { this.welcome.set(false); this.focusWorkspace(); }
   }
 
   protected async saveWorkspace(request: { id: string | null; name: string }): Promise<void> {
     if (request.id) this.collection.rename(request.id, request.name);
-    else if (await this.collection.create(request.name)) { this.switcher()?.close(); this.focusWorkspace(); }
+    else if (await this.collection.create(request.name)) { this.welcome.set(false); this.switcher()?.close(); this.focusWorkspace(); }
   }
 
   protected async removeWorkspace(id: string): Promise<void> {
     const active = id === this.collection.state()?.activeId;
-    if (await this.collection.remove(id) && active) { this.switcher()?.close(); this.focusWorkspace(); }
+    if (await this.collection.remove(id)) {
+      this.switcher()?.close();
+      if (active) this.focusWorkspace();
+    }
   }
 
   protected openSettings(): void { void this.settingsDialog()?.open(); }

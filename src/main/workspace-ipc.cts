@@ -110,8 +110,8 @@ export function registerWorkspaceIpc(directory: string, getWindow: () => Browser
                 if (!entry || !collectionWritable || epoch !== generation || !authorized(event, args, 2)) return denied;
                 const count = hooks.collection!.sessionCount(owner, id);
                 const confirm = hooks.collection!.confirm ?? (async (window: BrowserWindow, name: string, sessions: number) => (await dialog.showMessageBox(window, {
-                    type: 'warning', title: 'Quitar workspace', message: `¿Quitar «${name}»?`,
-                    detail: sessions ? `Se cerrarán las ${sessions} sesiones de terminal de este espacio.` : 'Se quitará su layout guardado. No se borrarán archivos de proyectos.',
+                    type: 'warning', title: 'Eliminar espacio de trabajo', message: `¿Eliminar el espacio «${name}»?`,
+                    detail: (sessions ? `Se cerrarán únicamente las ${sessions} sesiones de terminal de este espacio. ` : 'Se quitará su distribución guardada. ') + 'No se eliminarán archivos físicos de ningún proyecto.',
                     buttons: ['Cancelar', 'Quitar'], cancelId: 0, defaultId: 0, noLink: true,
                 })).response === 1);
                 if (!await confirm(owner, entry.layout.name, count)) return cancelled;

@@ -57,6 +57,11 @@ async function inspect(path: string): Promise<FileState> {
   } catch (error) { return { kind: (error as NodeJS.ErrnoException | null)?.code === 'ENOENT' ? 'missing' : 'invalid' }; }
 }
 
+async function matchesFile(path: string, expected: string | undefined): Promise<boolean> {
+  const current = await inspect(path);
+  return expected === undefined ? current.kind === 'missing' : current.kind === 'valid' && current.raw === expected;
+}
+
 export class WorkspaceCollectionStore {
   readonly path: string;
   readonly backup: string;
@@ -120,8 +125,15 @@ export class WorkspaceCollectionStore {
       const backup = await inspect(this.backup);
       if (backup.kind !== 'valid' && backup.kind !== 'missing') return { ok: false, message: 'La copia del catálogo no es compatible. Se conservó.' };
       try {
-        if (this.raw !== undefined) await replaceWorkspaceFile(this.backup, this.raw);
-        await replaceWorkspaceFile(this.path, raw);
+        const previous = this.raw;
+        const primaryUnchanged = () => matchesFile(this.path, previous);
+        if (previous !== undefined) {
+          const priorBackup = backup.kind === 'valid' ? backup.raw : undefined;
+          await replaceWorkspaceFile(this.backup, previous, undefined,
+            async () => await primaryUnchanged() && await matchesFile(this.backup, priorBackup));
+        }
+        await replaceWorkspaceFile(this.path, raw, undefined,
+          async () => await matchesFile(this.backup, previous) && await primaryUnchanged());
       } catch { return { ok: false, message: 'No se pudo guardar el catálogo; se conservó la última versión válida.' }; }
       this.loaded = { status: 'ready', value };
       this.raw = raw;

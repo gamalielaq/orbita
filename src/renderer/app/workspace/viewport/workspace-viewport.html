@@ -5,7 +5,7 @@
     <ng-content />
   </div>
   @if (!worldBounds().length) {
-    <p class="canvas-empty">Aún no hay elementos en este espacio.</p>
+    <div class="canvas-empty"><ng-content select="[workspace-empty]"><p>Aún no hay elementos en este espacio.</p></ng-content></div>
   }
   <ng-content select="[workspace-toolbar]" />
   <div class="canvas-controls" role="group" aria-label="Navegación del lienzo">
