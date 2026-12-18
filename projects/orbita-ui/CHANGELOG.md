@@ -2,6 +2,10 @@
 
 Versionado independiente del ejecutable Órbita. Sin publicación externa.
 
+## Sin publicar
+
+- Popover conectado por servicio o directiva, resultados, foco y anidamiento. Nuevos peers Angular CDK y RxJS. [Uso y compatibilidad](docs/popover.md).
+
 ## 0.1.0 — 2026-12-16
 
 - Primera base APF con builder oficial Angular 22 y API pública sin deep imports.

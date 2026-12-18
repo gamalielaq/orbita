@@ -68,3 +68,15 @@ El anclado puede mostrar foco visible ocre; ese outline es un estado accesible, 
 - No se implementó negocio de Project Workspace, Git, agentes o persistencia de paneles. No se migraron terminales, DirectoryPicker ni SpatialWindowFrame.
 
 Los cambios concurrentes del usuario, incluido el índice Git y las correcciones de portapapeles, se conservaron. No se ejecutaron operaciones de stage o commit. La evidencia corresponde al working tree probado, no a un commit limpio.
+
+## Popover · 2026-12-18
+
+Windows x64, Node 24.18.0, npm 11.16.0, Angular Core/CDK/Forms 22.3.3, CLI 22.3.1, Electron 45.7.0. El paquete privado permanece en 0.1.0. No se publicó ni se instaló la aplicación.
+
+- La consulta inicial al registro npm falló con EACCES en el entorno restringido. La instalación de CDK sin fijar Forms produjo ERESOLVE con Forms 22.3.4. Se instalaron ambos a 22.3.3 y se actualizó el lockfile.
+- `npm run test:ui` falló inicialmente al resolver la API. Se corrigió la ruta relativa de las pruebas y se validaron 15 casos. Dos regresiones adicionales reprodujeron el cierre en ngOnInit y el foco al abandonar una vista previa. Tras corregirlas pasaron 17/17 pruebas con Vitest y jsdom. La validación final, incluyendo dimensiones, cierre configurable y foco, pasó 18/18 con código 0.
+- `npm run build`, `npm run build:desktop` y `npm run build:renderer` finalizaron con código 0. SHA-256 del renderer main-4UJD2KRP.js `20423CA6A9A5A2E84F6E2230EF6D117069CC6921BBBC8905B6111F44FF0D01DF`.
+- `npm run test:ui:package` validó los peers, APF y la compilación del consumidor de npm pack. SHA-256 del paquete actualizado `BBAC55073A9E15053A76FA504F868362454C5154146473506EF290B08218BFBE`. SHA-1 inicial `6d9c8113f18c5ed1f5446d9a2b9ece9529d76d34`.
+- `node tests/floating-design-desktop.cjs` verificó selector, paleta, ramas y posición alternativa junto al borde inferior derecho con cierre limpio. `npm run test:workspaces:desktop` alcanzó la comprobación de 480 × 360 y falló después por consultar una tarjeta tras desmontar la plantilla. Se movió la aserción antes del cierre. La siguiente ejecución falló al comprobar la baja persistida con el selector cerrado. Se reabre cuando corresponde para verificar las cuatro tarjetas.
+- No se certificaron otros sistemas, SSR, Shadow DOM ni navegadores externos.
+- Tras recompilar Desktop con código 0, el intento local de repetición quedó bloqueado antes del arranque por la ACL de Electron en el entorno restringido. No se modificaron permisos. Queda pendiente confirmar el cierre completo de F15 fuera de ese entorno.

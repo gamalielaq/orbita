@@ -1,8 +1,9 @@
-<button #trigger type="button" class="workspace-switch-trigger" [attr.aria-label]="'Espacio de trabajo: ' + name() + '. Cambiar espacio de trabajo'" aria-haspopup="dialog" aria-controls="workspace-switch-panel" [attr.aria-expanded]="open()" [disabled]="busy()" [title]="name()" (pointerenter)="hover($event)" (pointerleave)="cancelHover()" (click)="toggle()">
+<button #trigger type="button" class="workspace-switch-trigger" [attr.aria-label]="'Espacio de trabajo: ' + name() + '. Cambiar espacio de trabajo'" aria-haspopup="dialog" aria-controls="workspace-switch-panel" [ouiPopover]="panel" [popoverConfig]="{trigger: 'hover', gap: 4, maxHeight: 560}" [disabled]="busy()" [title]="name()">
       <span class="material-symbols-outlined workspace-trigger-icon" aria-hidden="true">workspaces</span>
       <span class="workspace-trigger-name">{{ name() }}</span><span class="material-symbols-outlined" aria-hidden="true">unfold_more</span>
     </button>
-<section #panel id="workspace-switch-panel" popover="auto" class="workspace-switch-panel orbita-chrome" role="dialog" aria-labelledby="workspace-switch-title" (beforetoggle)="resetPreview()" (keydown.escape)="dismissFromKeyboard($event)" (toggle)="open.set(panel.matches(':popover-open'))">
+<ng-template #panel>
+<section id="workspace-switch-panel" class="workspace-switch-panel orbita-chrome" role="dialog" aria-labelledby="workspace-switch-title">
     <header class="overview">
       <h2 id="workspace-switch-title">Tus espacios de trabajo</h2><span class="counter">{{ collection().workspaces.length }}</span>
       <p>Selecciona un espacio de trabajo para continuar</p>
@@ -42,6 +43,7 @@
     @if (collection().workspaces.length >= 16) { <p>Límite de 16 espacios alcanzado.</p> }
     @if (!writable()) { <p>Espacios en modo de solo lectura.</p> }
 </section>
+</ng-template>
 <dialog #launcher class="workspace-switch-panel launcher orbita-chrome" aria-labelledby="launcher-title" closedby="any" (keydown.escape)="dismissFromKeyboard($event)">
     <header class="launcher-title">
       <button ouiIconButton class="launcher-back" label="Volver a espacios de trabajo" (click)="back()"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span></button>

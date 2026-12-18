@@ -2,6 +2,13 @@
 
 Órbita es una aplicación de escritorio para organizar terminales reales en un lienzo navegable.
 
+## Inicio rápido en Windows x64
+
+Desde la raíz del proyecto, usar Node.js 24 (desde 24.15.0) y npm 11 (desde 11.16.0). Ejecutar `npm ci` la primera vez o al cambiar el lockfile.
+
+- `npm run dev` compila e inicia Órbita en Electron.
+- `npm run release` compila y empaqueta con Electron Forge y Squirrel. El instalador queda en `release/Orbita-<versión>-Setup.exe` (actualmente `release/Orbita-0.2.0-Setup.exe`). El comando no instala ni abre la aplicación.
+
 ## Interfaz Floating · desarrollo actual
 
 Cabecera compacta con espacios de trabajo, ramas Git del proyecto seleccionado, creación de terminales, lanzador de agentes CLI y Configuración. El lienzo ocupa toda la anchura; los accesos laterales y los selectores son flotantes. Tema oscuro negro-azulado y tema claro coordinado, conservando terminales, splitter, cámara y sesiones al abrir paneles o alternar espacios.

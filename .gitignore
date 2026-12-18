@@ -2,4 +2,5 @@
 /dist/
 /.angular/
 /out/
+/release/
 /docs/

@@ -66,7 +66,7 @@ async function run() {
     const geometry = await js(`JSON.stringify([...document.querySelectorAll('spatial-window-frame')].map(e=>[e.style.left,e.style.top,e.style.width,e.style.height]))`);
     await capture('02-workspace');
     await click('.workspace-switch-trigger');
-    assert.equal(await js(`document.querySelector('#workspace-switch-panel').matches(':popover-open')`), true);
+    assert.equal(await js(`document.querySelector('#workspace-switch-panel').closest('.oui-popover') !== null`), true);
     const palette = await js(`(() => {
       const color=(selector,property='backgroundColor')=>getComputedStyle(document.querySelector(selector))[property];
       return {canvas:color('.canvas-background'),header:color('.shell-title'),terminal:color('.terminal-emulator .xterm-scrollable-element'),
@@ -79,10 +79,13 @@ async function run() {
       popover: 'rgb(20, 22, 29)', card: 'rgb(27, 30, 39)', selection: 'rgb(34, 38, 49)', text: 'rgb(243, 245, 248)',
       muted: 'rgb(142, 150, 164)', accent: 'rgb(0, 205, 255)', onAccent: 'rgb(3, 19, 26)', success: 'rgb(110, 231, 183)', warning: '#FCD34D' });
     evidence.palette = palette;
-    const settingsPoint = await js(`(() => {const r=document.querySelector('.shell-settings').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
-    await desktop.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...settingsPoint });
+    await desktop.send('DOM.enable'); await desktop.send('CSS.enable');
+    const { root } = await desktop.send('DOM.getDocument');
+    const { nodeId } = await desktop.send('DOM.querySelector', { nodeId: root.nodeId, selector: '.shell-settings' });
+    await desktop.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: ['hover'] });
     await until(() => js(`getComputedStyle(document.querySelector('.shell-settings')).backgroundColor`), value => value === 'rgb(34, 38, 49)', 'hover con la superficie de selección');
-    await desktop.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1400, y: 500 });
+    await desktop.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: [] });
+    evidence.checks.hoverPalette = 'Chromium CSS :hover emulation';
     await capture('03-workspaces');
     await desktop.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-contrast', value: 'more' }] });
     await until(() => js(`getComputedStyle(document.querySelector('#workspace-switch-panel .path')).color`), value => value === 'rgb(175, 181, 190)', 'texto secundario de alto contraste');
@@ -91,13 +94,21 @@ async function run() {
     await capture('03a-high-contrast');
     await desktop.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-contrast', value: 'no-preference' }] });
     await until(() => js(`getComputedStyle(document.querySelector('#workspace-switch-panel .path')).color`), value => value === 'rgb(142, 150, 164)', 'restaurar contraste normal');
-    await js(`document.querySelector('#workspace-switch-panel').hidePopover()`);
+    await js(`document.querySelector('.workspace-switch-trigger').style.cssText='position:fixed;bottom:2px;right:2px;top:auto;left:auto'`);
+    await js(`window.dispatchEvent(new Event('resize'))`);
+    await until(() => js(`(() => {
+      const anchor = document.querySelector('.workspace-switch-trigger').getBoundingClientRect();
+      const panel = document.querySelector('#workspace-switch-panel').getBoundingClientRect();
+      return panel.bottom <= anchor.top && panel.left >= 7 && panel.top >= 7 && panel.right <= innerWidth - 7;
+    })()`), Boolean, 'posición alternativa junto al borde inferior derecho');
+    await js(`document.querySelector('.workspace-switch-trigger').removeAttribute('style')`);
+    await js(`document.querySelector('.workspace-switch-trigger').click()`);
     await click('button[aria-label="Seleccionar rama Git"]');
-    await until(() => js(`document.querySelector('.project-branch-popover')?.matches(':popover-open')`), Boolean, 'selector Git en top layer');
+    await until(() => js(`document.querySelector('.project-branch-popover')?.closest('.oui-popover') != null`), Boolean, 'selector Git en top layer');
     await js(`document.querySelector('.project-branch-popover details').open=true`);
     assert.equal(await js(`document.querySelector('.project-branch-popover').textContent.includes('feature/layout')`), true);
     await capture('04-branches');
-    await js(`document.querySelector('.project-branch-popover').hidePopover()`);
+    await js(`document.querySelector('.branch-selector').click()`);
     await click('button[aria-label="Projects"]');
     await capture('05-projects');
     await click('button[aria-label="Close panel"]');

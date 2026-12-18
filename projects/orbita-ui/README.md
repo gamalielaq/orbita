@@ -6,8 +6,9 @@ Librería Angular standalone pequeña, reutilizable y sin lógica de negocio. Ve
 
 - `ContextualPanel`: panel no modal oculto, flotante o anclado, con resize y proyección estable.
 - `IconButton`: componente sobre un botón HTML nativo.
-- Angular peers `@angular/core` y `@angular/common` >=22.3.3 <23; comprobado con 22.3.3. Dependencia `tslib ^2.9.1`.
-- No requiere Tailwind, Electron, CDK, Material Symbols, fuentes, servicios o tokens de Órbita.
+- [Popover](docs/popover.md): panel contextual conectado por servicio o directiva.
+- Angular peers `@angular/core`, `@angular/common` y `@angular/cdk` >=22.3.3 <23; comprobado con 22.3.3. RxJS ^7.8.2 y Forms compatible como peer de CDK. Dependencia `tslib ^2.9.1`.
+- No requiere Tailwind, Electron, Material Symbols, fuentes, servicios o tokens de Órbita.
 - Runtime de navegador con Popover API y ResizeObserver. Validación real en Chromium 156/Electron 45.7 Windows x64; otros navegadores, SSR/hidratación y Shadow DOM no certificados.
 - Builder oficial instalado de Angular 22: `@angular/build:library`, APF ESM/declaraciones y compilación **partial** para distribución. No usa el builder de ng-packagr deprecado.
 

@@ -23,7 +23,7 @@ try {
       for (const match of text.matchAll(/(?:from\s*|import\s*\()['"]([^'"]+)['"]/g)) {
         const specifier = match[1];
         if (specifier.startsWith('.')) assert.ok(path.resolve(path.dirname(file), specifier).startsWith(sourceRoot + path.sep), 'Import escapes library: ' + specifier);
-        else assert.ok(['@angular/core', '@angular/common', 'tslib'].includes(specifier), 'Unapproved runtime dependency: ' + specifier);
+        else assert.ok(['@angular/core', '@angular/common', 'tslib', 'rxjs', '@angular/cdk/a11y', '@angular/cdk/portal', '@angular/cdk/overlay', '@angular/cdk/scrolling'].includes(specifier), 'Unapproved runtime dependency: ' + specifier);
       }
     }
   }
@@ -32,9 +32,9 @@ try {
   const sourceManifest = JSON.parse(fs.readFileSync('projects/orbita-ui/package.json', 'utf8'));
   assert.equal(manifest.version, sourceManifest.version);
   assert.equal(manifest.private, true);
-  for (const file of ['README.md', 'CHANGELOG.md', 'docs/tokens.md', 'docs/contextual-panel.md', 'docs/icon-button.md']) assert.ok(fs.existsSync(path.join('dist/orbita-ui', file)), 'Missing distributed documentation: ' + file);
+  for (const file of ['README.md', 'CHANGELOG.md', 'docs/tokens.md', 'docs/contextual-panel.md', 'docs/icon-button.md', 'docs/popover.md']) assert.ok(fs.existsSync(path.join('dist/orbita-ui', file)), 'Missing distributed documentation: ' + file);
   assert.deepEqual(Object.keys(manifest.dependencies), ['tslib']);
-  assert.deepEqual(Object.keys(manifest.peerDependencies).sort(), ['@angular/common', '@angular/core']);
+  assert.deepEqual(Object.keys(manifest.peerDependencies).sort(), ['@angular/cdk', '@angular/common', '@angular/core', 'rxjs']);
   const fesm = fs.readFileSync('dist/orbita-ui/fesm2022/orbita-ui.mjs', 'utf8');
   assert.match(fesm, /ngDeclareComponent/);
   assert.match(fesm, /var\(--oui-/);

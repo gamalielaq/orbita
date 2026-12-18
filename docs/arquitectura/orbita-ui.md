@@ -64,7 +64,7 @@ Warm Graphite mapea los tokens semánticos a `--orbita-*` y conserva fuentes/ico
 
 El panel se instancia solo en los documentos de workspace/bienvenida; la condición es constante durante la vida del documento, no depende del modo. Así la ruta demo mantiene su CSP estricta sin inyectar estilos de componentes adicionales; no se amplía CSP ni IPC. Una única sección y proyección se mantienen entre todos los modos, incluido hidden. Cambiar Popover API/visibilidad no recrea el editor proyectado. Se restaura el foco retenido tras hidePopover; el cierre no roba foco de otro contenido. No hay trap modal. El separador ofrece resize por teclado y puntero, con cancelación y limpieza. El contenido oculto sigue vivo: sus operaciones son responsabilidad de su propietario.
 
-Se mantiene Popover API nativa porque escapa clipping/transformaciones conservando la ascendencia de tema. CDK no está justificado para este panel no modal. Reevaluar ante un diálogo modal, portales o posicionamiento avanzado; cualquier overlay movido bajo body deberá recibir su tema explícitamente. No sustituir top layer por un z-index más alto.
+Para ContextualPanel se mantiene Popover API nativa porque escapa clipping/transformaciones conservando la ascendencia de tema. CDK no está justificado para este panel no modal. Reevaluar ante un diálogo modal, portales o posicionamiento avanzado; cualquier overlay movido bajo body deberá recibir su tema explícitamente. No sustituir top layer por un z-index más alto.
 
 ## Procedimiento obligatorio para próximas incorporaciones
 
@@ -86,3 +86,7 @@ Vitest 5.1.2 + jsdom 31.3.0 son dependencias **solo de desarrollo**, usadas por 
 `verify-ui-package.cjs` comprueba imports, peers, FESM partial, CSS instalado y bloqueo de deep imports. El consumidor usa las dependencias Angular existentes sin duplicarlas. [Resultados reales y pendientes](../validacion/orbita-ui/README.md).
 
 La versión inicial independiente es 0.1.0. Se bloquea publicación accidental con private=true y se conserva UNLICENSED hasta decidir licencia. En 0.x, cambios incompatibles requieren minor y guía de migración, fixes compatibles patch. Revisar compatibilidad en cada cambio; no se promete soporte probado fuera de Angular 22.3.3/Chromium del entorno registrado. La publicación npm, SSR/hidratación, Shadow DOM, navegadores adicionales y certificación con lectores de pantalla quedan pendientes.
+
+## Popover conectado · 2026-12-18
+
+[Popover](../../projects/orbita-ui/docs/popover.md) usa CDK Overlay, Portal y accesibilidad para anclaje, alternativas de posición y contenido dinámico. CDK 22.3.3 se comparte como peer y requiere Forms, fijado en la aplicación a 22.3.3 para alinear Core. El portal se inserta junto al origen en top layer para conservar el tema. El selector de espacios y las ramas consumen plantillas. Crear un espacio, agentes y perfiles conservan sus diálogos modales. No se cambia ContextualPanel ni el ciclo de vida de terminales.

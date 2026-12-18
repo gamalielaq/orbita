@@ -103,7 +103,7 @@ async function run(): Promise<void> {
       await js('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))))');
       await writeFile(join(evidence, name), (await main!.webContents.capturePage()).toPNG());
     };
-    const popover = () => js<boolean>(`!!document.querySelector('.workspace-switch-panel:is(:popover-open,:modal)')`);
+    const popover = () => js<boolean>(`!!document.querySelector('#workspace-switch-panel,.workspace-switch-panel:modal')`);
     const close = async () => { const window = main!; const closed = once(window, 'closed'); window.close(); await closed; main = null; };
 
     await open();
@@ -147,7 +147,7 @@ async function run(): Promise<void> {
     main!.setContentSize(480, 360);
     const compact = await until(viewport, ([w, h]) => w < width && h < height, 'viewport compacto');
     console.log('F15 compact', compact);
-    await until(() => js<boolean>(`(()=>{const r=document.querySelector('.workspace-switch-panel:is(:popover-open,:modal)').getBoundingClientRect();return r.left>=7&&r.right<=innerWidth-7&&r.top>=40&&r.bottom<=innerHeight-7})()`), Boolean, 'panel acotado en ventana pequeña');
+    await until(() => js<boolean>(`(()=>{const r=document.querySelector('#workspace-switch-panel,.workspace-switch-panel:modal').getBoundingClientRect();return r.left>=7&&r.right<=innerWidth-7&&r.top>=40&&r.bottom<=innerHeight-7})()`), Boolean, 'panel acotado en ventana pequeña');
     await capture('selector-compacto.png');
     main!.setContentSize(initialSize[0], initialSize[1]);
     await until(viewport, ([w, h]) => Math.abs(w - width) <= 1 && Math.abs(h - height) <= 1, 'restaurar tamaño');
@@ -237,8 +237,9 @@ async function run(): Promise<void> {
     await click(newTerminal);
     const thirdSession = await until(() => session(third), Boolean, 'terminal de proyecto');
     await until(() => js<string>(`window.desktop.terminal.getState(${JSON.stringify(thirdSession)}).then(r=>r.value?.cwd)`), cwd => cwd === folder, 'directorio del proyecto');
-    await click(trigger); await capture('selector-carpetas.png'); await click(trigger);
+    await click(trigger); await capture('selector-carpetas.png');
     assert.match(await js<string>(`document.querySelector('.workspace-choice[aria-current] small').textContent`), /1 sesión activa · 1 terminal$/);
+    await click(trigger);
     const fourth = await openFolder();
     assert.equal(await js(`document.querySelector('.workspace-trigger-name').textContent.trim()`), 'Proyecto á (2)');
     const entries = (await data())!.workspaces;
@@ -288,6 +289,7 @@ async function run(): Promise<void> {
     await until(async () => terminal.count, n => n === 1, 'cierre selectivo');
     assert.equal(dialogs, 2);
     await until(activeId, id => id === 'principal', 'catálogo tras la baja');
+    if (!await popover()) await click(trigger);
     await until(() => js(`document.querySelectorAll('.workspace-choice').length`), count => count === 4, 'baja persistida');
     assert.equal(await readFile(join(profile, 'conservar.txt'), 'utf8'), 'archivo físico intacto');
     await writeFile(join(evidence, 'results.json'), JSON.stringify({ singleTopSelector: true, nativeEscapeAndFocus: true, nativeOutsideDismiss: true, railUsesSameSelector: true,

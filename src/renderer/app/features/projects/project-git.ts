@@ -1,21 +1,25 @@
-import { Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { PopoverDirective } from 'orbita-ui';
+import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import type { GitBranch, GitSnapshot } from '../../../../shared/git-api';
 import { ProjectGitStates } from './project-git-state';
 
 @Component({
-  selector: 'orbita-project-git', standalone: true,
-  host: { '(window:focus)': 'refreshOnFocus()', '(window:resize)': 'positionSelector()' },
+  selector: 'orbita-project-git', standalone: true, imports: [NgTemplateOutlet, PopoverDirective],
+  host: { '(window:focus)': 'refreshOnFocus()' },
   template: `
     @if (selector()) {
       <button #trigger type="button" class="shell-context-trigger branch-selector" aria-label="Seleccionar rama Git" aria-haspopup="dialog"
-        [attr.aria-expanded]="selectorOpen()" [title]="message() || snapshot()?.root || projectName()" (click)="toggleSelector()">
+        [ouiPopover]="surface" [popoverConfig]="{gap: 10}" (opened)="selectorOpen.set(true); refresh()" (closed)="selectorOpen.set(false)" [title]="message() || snapshot()?.root || projectName()">
         <span class="material-symbols-outlined" aria-hidden="true">account_tree</span><span class="branch-project-name">{{ projectName() }}</span>
         <span class="branch-current">{{ snapshot()?.branch ?? (snapshot() ? 'HEAD separado' : busy() ? 'Consultando…' : 'Git local') }}</span>
         <span class="material-symbols-outlined selector-chevron" aria-hidden="true">{{ selectorOpen() ? 'expand_less' : 'expand_more' }}</span>
       </button>
     }
-    <section #surface [class.project-git]="!selector()" [class.project-branch-popover]="selector()" [attr.popover]="selector() ? 'auto' : null"
-      [attr.role]="selector() ? 'dialog' : null" aria-label="Repositorio Git" [attr.aria-busy]="busy()" (toggle)="selectorToggled()">
+    @else { <ng-container [ngTemplateOutlet]="surface" /> }
+    <ng-template #surface>
+    <section [class.project-git]="!selector()" [class.project-branch-popover]="selector()"
+      [attr.role]="selector() ? 'dialog' : null" aria-label="Repositorio Git" [attr.aria-busy]="busy()">
       <div class="project-section-heading">
         @if (selector()) { <strong>{{ projectName() }}</strong> }
         @else { <button type="button" [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">Git local</button> }
@@ -67,7 +71,8 @@ import { ProjectGitStates } from './project-git-state';
           </details>
         }
       }
-    </section>`,
+    </section>
+    </ng-template>`,
 })
 export class ProjectGit {
   readonly projectId = input.required<string>();
@@ -82,18 +87,8 @@ export class ProjectGit {
   readonly worktreeCount = computed(() => this.snapshot()?.worktrees.length);
   protected readonly busy = computed(() => this.state().busy());
   protected readonly message = computed(() => this.state().message());
-  private readonly trigger = viewChild<ElementRef<HTMLButtonElement>>('trigger');
-  private readonly surface = viewChild.required<ElementRef<HTMLElement>>('surface');
 
   constructor() {
-    const destroy = inject(DestroyRef);
-    afterNextRender(() => {
-      const observer = new ResizeObserver(() => this.positionSelector());
-      const trigger = this.trigger()?.nativeElement;
-      if (trigger) observer.observe(trigger);
-      observer.observe(this.surface().nativeElement);
-      destroy.onDestroy(() => observer.disconnect());
-    });
     effect(() => {
       const id = this.projectId();
       const active = this.expanded() || this.selector();
@@ -104,25 +99,6 @@ export class ProjectGit {
   protected refresh(): void { void this.state().inspect(); }
 
   protected refreshOnFocus(): void { if ((this.expanded() || this.selector()) && !this.busy()) this.refresh(); }
-
-  protected toggleSelector(): void {
-    const panel = this.surface().nativeElement;
-    if (panel.matches(':popover-open')) panel.hidePopover();
-    else { panel.showPopover(); this.positionSelector(); this.refresh(); }
-  }
-
-  protected selectorToggled(): void { if (this.selector()) this.selectorOpen.set(this.surface().nativeElement.matches(':popover-open')); }
-
-  protected positionSelector(): void {
-    const trigger = this.trigger()?.nativeElement;
-    const panel = this.surface().nativeElement;
-    if (!trigger || !panel.matches(':popover-open')) return;
-    const rect = trigger.getBoundingClientRect();
-    const top = Math.max(8, rect.bottom + 10);
-    panel.style.maxHeight = `${Math.max(0, innerHeight - top - 8)}px`;
-    panel.style.top = `${top}px`;
-    panel.style.left = `${Math.max(8, Math.min(rect.left, innerWidth - panel.getBoundingClientRect().width - 8))}px`;
-  }
 
   protected switchBranch(repo: GitSnapshot, branch: GitBranch): void { void this.state().switchBranch(repo, branch); }
 

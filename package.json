@@ -8,6 +8,8 @@
     "npm": ">=11.16.0 <12"
   },
   "scripts": {
+    "dev": "npm run build && npm start",
+    "release": "npm run build && node scripts/release-windows.cjs",
     "build": "npm run build:renderer && npm run build:desktop",
     "build:renderer": "npm run build:ui && ng build workspace-espacial",
     "build:ui": "ng build orbita-ui --configuration production",
@@ -54,8 +56,10 @@
     "test:release:benchmark": "electron dist/desktop/tests/release-v02-benchmark.cjs"
   },
   "dependencies": {
+    "@angular/cdk": "22.3.3",
     "@angular/common": "22.3.3",
     "@angular/core": "22.3.3",
+    "@angular/forms": "22.3.3",
     "@angular/platform-browser": "22.3.3",
     "@xterm/addon-fit": "0.11.0",
     "@xterm/xterm": "6.0.0",

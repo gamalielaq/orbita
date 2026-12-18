@@ -52,11 +52,11 @@
   .worktree-create input, .worktree-create select { min-width: 0; width: 100%; }
 }
 .project-branch-popover {
-  inset: auto; position: fixed; margin: 0; width: min(340px, calc(100vw - 16px)); padding: 12px;
+  max-width: 100%; margin: 0; width: min(340px, calc(100vw - 16px)); padding: 12px;
   color: var(--orbita-on-surface); background: var(--orbita-surface-container); border-radius: 20px;
   box-shadow: 0 24px 64px var(--orbita-panel-shadow); overflow: auto; overscroll-behavior: contain;
   font: 400 12px/18px Geist, sans-serif; -webkit-app-region: no-drag;
-  &:popover-open { display: grid; gap: 8px; }
+  display: grid; gap: 8px;
   .project-section-heading { padding: 10px; align-items: center; background: var(--orbita-surface-container-high); border-radius: 12px; font-size: 12px; }
   button, input, select { padding: 5px 8px; font: inherit; color: inherit; border: 1px solid var(--orbita-outline-variant); border-radius: 8px; background: var(--orbita-surface-container-high); }
   button { cursor: pointer; &:hover:not(:disabled) { background: var(--orbita-surface-container-highest); } &:disabled { opacity: .45; cursor: default; } }
