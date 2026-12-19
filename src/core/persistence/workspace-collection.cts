@@ -9,8 +9,9 @@ const MAX_BYTES = 4 * 1024 * 1024;
 const MAX_WORKSPACES = 16;
 const malformed = () => new Error('El catálogo no coincide con el esquema de workspaces.');
 
-function fields(input: unknown, keys: readonly string[]): Record<string, unknown> {
-  if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).length !== keys.length || keys.some(key => !Object.hasOwn(input, key))) throw malformed();
+function fields(input: unknown, keys: readonly string[], optional: readonly string[] = []): Record<string, unknown> {
+  if (!input || typeof input !== 'object' || Array.isArray(input) ||
+    Object.keys(input).some(key => !keys.includes(key) && !optional.includes(key)) || keys.some(key => !Object.hasOwn(input, key))) throw malformed();
   return input as Record<string, unknown>;
 }
 
@@ -25,14 +26,22 @@ export function validateWorkspaceCollection(input: unknown): WorkspaceCollection
   if (data.schemaVersion !== 2 || typeof data.activeId !== 'string' || !Array.isArray(data.workspaces) || !data.workspaces.length || data.workspaces.length > MAX_WORKSPACES) throw malformed();
   const ids = new Set<string>();
   const workspaces = data.workspaces.map((item: unknown): WorkspaceEntry => {
-    const { layout, panel, projectId } = fields(item, ['layout', 'panel', 'projectId']);
+    const data = fields(item, ['layout', 'panel', 'projectId'], ['navigation']);
+    const { layout, panel, projectId } = data;
     const snapshot = validateWorkspace(layout);
     const { mode, width } = fields(panel, ['mode', 'width']);
     if (ids.has(snapshot.id) || (mode !== 'hidden' && mode !== 'floating' && mode !== 'docked') ||
       typeof width !== 'number' || !Number.isFinite(width) || width < 0 || width > 640 ||
       (projectId !== null && (typeof projectId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(projectId)))) throw malformed();
     ids.add(snapshot.id);
-    return { layout: snapshot, projectId, panel: { mode, width } };
+    let navigation: WorkspaceEntry['navigation'];
+    if (Object.hasOwn(data, 'navigation')) {
+      const { favorite, lastOpenedAt } = fields(data.navigation, ['favorite', 'lastOpenedAt']);
+      if (typeof favorite !== 'boolean' || (lastOpenedAt !== null && (typeof lastOpenedAt !== 'number' ||
+        !Number.isSafeInteger(lastOpenedAt) || lastOpenedAt < 0 || lastOpenedAt > 8640000000000000))) throw malformed();
+      navigation = { favorite, lastOpenedAt };
+    }
+    return { layout: snapshot, projectId, panel: { mode, width }, ...(navigation ? { navigation } : {}) };
   });
   if (!ids.has(data.activeId)) throw malformed();
   return { schemaVersion: 2, activeId: data.activeId, workspaces };

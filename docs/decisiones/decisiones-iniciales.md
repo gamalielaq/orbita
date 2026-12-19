@@ -77,6 +77,14 @@ Las cuatro nuevas referencias se interpretan como estados de un solo sistema, ad
 
 Se reutilizan WorkspaceSwitcher, ProjectGit, AgentLaunchDialog, SettingsDialog y las capacidades públicas de Orbita UI. `ProjectGitState` centraliza por ProjectId el estado de las dos presentaciones de Git; ambas conservan las operaciones, confirmaciones y parámetros esperados que Main/Core ya validan. ApplicationShell coordina las acciones de cabecera y el workspace activo; la cámara y el ciclo de vida de terminales no pasan al layout. No cambian esquemas, dependencias o API del paquete de UI. [Responsabilidades, pruebas, incidencias y límites](../arquitectura/estructura-del-proyecto.md#adaptación-visual-floating-2026-12-18).
 
+## Administración y nombre visible de espacios — ADR-024
+
+La plantilla actual de `docs/template/code.html` se adapta al administrador modal, reutilizando la directiva nativa de Orbita UI y la composición de encabezado personalizada. Lista e inspector no cambian el espacio activo al inspeccionar una fila. Favoritos y eliminación se ofrecen exclusivamente en el administrador; crear delega en el formulario existente. No hay gestor modal nuevo, dependencias o IPC adicional.
+
+Por aprobación expresa, `layout.name` identifica al espacio en cabecera/selector, también si está asociado a un proyecto. Renombrar no cambia el proyecto ni su carpeta. Favorito conserva el metadato existente y el inicio preferido reutiliza el único `Settings.workspace.startupId`. Catálogo y preferencias conservan almacenes independientes; el administrador informa resultados parciales y permite reintentar la preferencia sin repetir el guardado del catálogo.
+
+Se acordó mantener «Icono» y «Cambiar ruta» visibles pero deshabilitados hasta definir sus contratos y el impacto sobre proyectos compartidos. La incorporación se entrega sin pruebas, compilación, validaciones automatizadas o empaquetado por instrucción vigente. [Uso y pendientes](../especificaciones/fase-15.md#administrador-de-espacios).
+
 ## Decisiones pendientes
 
 | Fase | Decisión pendiente | Evidencia necesaria |

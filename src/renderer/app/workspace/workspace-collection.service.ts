@@ -7,6 +7,7 @@ import { SettingsService } from '../features/settings/settings.service';
 const blank = (id: string, name: string, preferences: Settings): WorkspaceEntry => ({
   layout: { schemaVersion: 1, id, name, camera: { x: 0, y: 0, scale: 1 }, activeId: null, windows: [], defaultTerminal: { cwd: null, profile: preferences.terminal.defaultProfile } },
   projectId: null, panel: { mode: 'hidden', width: preferences.workspace.panelWidth },
+  navigation: { favorite: false, lastOpenedAt: Date.now() },
 });
 
 @Injectable({ providedIn: 'root' })
@@ -43,8 +44,9 @@ export class WorkspaceCollectionService {
       this.writable.set(result.status === 'ready');
       this.baseline = JSON.stringify(restored);
       this.visited.set(new Set([value.activeId]));
-      this.state.set(value);
+      this.state.set(result.status === 'ready' ? this.opened(value, value.activeId) : value);
       if ('message' in result) this.status.set(result.message);
+      this.schedule();
     }, () => {
       if (destroy.destroyed) return;
       this.state.set({ schemaVersion: 2, activeId: 'principal', workspaces: [] });
@@ -74,13 +76,36 @@ export class WorkspaceCollectionService {
     const collected = this.state();
     if (!collected) return false;
     this.visited.update(ids => new Set([...ids, id]));
-    this.state.set({ ...collected, activeId: id });
+    const selected = { ...collected, activeId: id };
+    this.state.set(this.writable() ? this.opened(selected, id) : selected);
     this.schedule();
     return true;
   }
 
-  rename(id: string, name: string): void {
-    if (this.writable() && !this.busy() && !this.closing() && name.trim()) this.update(id, entry => ({ ...entry, layout: { ...entry.layout, name: name.trim() } }));
+  rename(id: string, name: string): Promise<boolean> {
+    return this.updateDetails(id, { name });
+  }
+
+  async updateDetails(id: string, patch: { readonly name?: string; readonly favorite?: boolean }): Promise<boolean> {
+    if (!this.state()?.workspaces.some(entry => entry.layout.id === id)) return false;
+    const name = patch.name?.trim();
+    if (name !== undefined && (!name || name.length > 120 || /[\u0000-\u001f]/.test(name))) {
+      this.status.set('El nombre debe contener entre 1 y 120 caracteres, sin caracteres de control.');
+      return false;
+    }
+    return this.change(value => ({ ...value, workspaces: value.workspaces.map(entry => entry.layout.id === id ? {
+      ...entry,
+      ...(name === undefined ? {} : { layout: { ...entry.layout, name } }),
+      ...(patch.favorite === undefined ? {} : { navigation: {
+        favorite: patch.favorite, lastOpenedAt: entry.navigation?.lastOpenedAt ?? null,
+      } }),
+    } : entry) }));
+  }
+
+  private opened(value: WorkspaceCollection, id: string, lastOpenedAt = Date.now()): WorkspaceCollection {
+    return { ...value, workspaces: value.workspaces.map(entry => entry.layout.id === id ? {
+      ...entry, navigation: { favorite: entry.navigation?.favorite ?? false, lastOpenedAt },
+    } : entry) };
   }
 
   async create(name: string, project?: { id: string; directory: string }): Promise<boolean> {
@@ -99,9 +124,11 @@ export class WorkspaceCollectionService {
   async remove(id: string): Promise<boolean> {
     const current = this.state();
     if (!current || current.workspaces.length < 2 || !current.workspaces.some(entry => entry.layout.id === id)) return false;
+    const openedAt = Date.now();
     return this.change(value => {
       const workspaces = value.workspaces.filter(entry => entry.layout.id !== id);
-      return { ...value, activeId: value.activeId === id ? workspaces[0].layout.id : value.activeId, workspaces };
+      const next = { ...value, activeId: value.activeId === id ? workspaces[0].layout.id : value.activeId, workspaces };
+      return value.activeId === id ? this.opened(next, next.activeId, openedAt) : next;
     }, id);
   }
 

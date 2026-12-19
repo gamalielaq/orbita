@@ -4,6 +4,9 @@ Versionado independiente del ejecutable Órbita. Sin publicación externa.
 
 ## Sin publicar
 
+- `ModalPanelDirective` sobre `<dialog>`: apertura/cierre nativos, descarte por Escape/exterior configurable, eventos, retorno de foco explícito y limpieza del propietario. Sin presentación impuesta ni cambios en paneles existentes.
+- `PanelHeader` opcional sobre `<header>`: título/subtítulo, icono y acciones proyectados, cierre ocultable o sustituible por template, con una única intención de cierre. Tres tokens tipográficos neutros adicionales y documentación de composición libre.
+- API pública verificada con TestBed, consumidor local APF y recorrido modal de creación de espacios en Electron.
 - Popover conectado por servicio o directiva, resultados, foco y anidamiento. Nuevos peers Angular CDK y RxJS. [Uso y compatibilidad](docs/popover.md).
 
 ## 0.1.0 — 2026-12-16

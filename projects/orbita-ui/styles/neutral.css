@@ -22,6 +22,9 @@
   --oui-panel-docked-shadow: none;
   --oui-panel-header-padding: 8px 12px;
   --oui-panel-title-weight: 600;
+  --oui-panel-title-font-family: initial;
+  --oui-panel-title-font-size: 14px;
+  --oui-panel-subtitle-font-size: 12px;
   --oui-panel-body-padding: 12px;
   --oui-control-size: 32px;
   --oui-control-radius: 4px;

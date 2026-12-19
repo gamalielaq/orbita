@@ -3,8 +3,8 @@
   [workspaceReady]="workspace()?.ready() ?? false" [settingsEnabled]="!!collection.state()" (terminalRequested)="workspace()?.openTerminal()" (settingsRequested)="openSettings()"
   (dismissWelcome)="dismissWelcome()" (showWelcome)="showWelcome()" (pending)="unavailable($event)">
   @if (collection.state(); as catalog) {
-    <orbita-workspace-switcher [collection]="catalog" [projects]="projects.projects()" [countedProject]="activeProjectId()" [worktreeCount]="projectPanel()?.worktreeCount()" [labels]="workspaceLabels()" [name]="workspaceLabels().get(catalog.activeId) ?? 'Espacios de trabajo'" [folderEnabled]="projects.writable() && !projects.busy() && !projects.draft()?.selection" [busy]="choosingFolder() || collection.busy() || collection.closing()" [writable]="collection.writable()" [live]="live()"
-      (removed)="removeWorkspace($event)" (activated)="activateWorkspace($event)" (create)="createWorkspace($event)" />
+    <orbita-workspace-switcher [observations]="projects.state()?.observations ?? []" [collection]="catalog" [projects]="projects.projects()" [countedProject]="activeProjectId()" [worktreeCount]="projectPanel()?.worktreeCount()" [labels]="workspaceLabels()" [name]="workspaceLabels().get(catalog.activeId) ?? 'Espacios de trabajo'" [folderEnabled]="projects.writable() && !projects.busy() && !projects.draft()?.selection" [busy]="choosingFolder() || collection.busy() || collection.closing()" [writable]="collection.writable()" [live]="live()"
+      (activated)="activateWorkspace($event)" (create)="createWorkspace($event)" (manageRequested)="manageWorkspaces($event)" />
   }
   <div shell-branches class="shell-branch-slot">
   @if (projectPanelSupported && !welcome()) {
@@ -15,12 +15,16 @@
     }
   }
   </div>
-  @if (collection.state()) {
-    <orbita-agent-launch-dialog shell-agents [compact]="true" [disabled]="!workspace()?.ready()" [defaultProfile]="workspace()?.terminalProfile() ?? 'auto'" [defaultProject]="activeProjectId() ?? undefined" (launched)="launchAgent($event)" />
+  @if (collection.state(); as catalog) {
+    <orbita-agent-panel shell-agents [entries]="agentEntries()" [workspaceName]="workspaceLabels().get(catalog.activeId) ?? 'Espacio actual'" [projectNames]="projectNames()"
+      [disabled]="!workspace()?.ready()" [defaultProfile]="workspace()?.terminalProfile() ?? 'auto'" [defaultProject]="activeProjectId() ?? undefined" (focused)="focusAgent($event)" (launched)="launchAgent($event)" />
   }
 </orbita-shell-header>
 <orbita-navigation-rail [workspacesEnabled]="!!collection.state() && !collection.closing()" (workspacesRequested)="showWorkspaces()" [welcome]="welcome()" [projectsOpen]="panelMode() !== 'hidden'" [projectsEnabled]="projectPanelSupported" [settingsEnabled]="!!collection.state()" (settingsRequested)="openSettings()" (projectsRequested)="toggleProjects()" (pending)="unavailable($event)" (resetViewport)="workspace()?.resetViewport()" />
-@if (collection.state(); as catalog) { <orbita-settings [collection]="catalog" [version]="status()" /> }
+@if (collection.state(); as catalog) {
+  <orbita-settings [collection]="catalog" [version]="status()" />
+  <orbita-workspace-manager [labels]="workspaceLabels()" [live]="live()" [disabled]="choosingFolder()" (createRequested)="createFromManager()" />
+}
 <div #shellContent class="shell-content" [class.has-docked-panel]="panelMode() === 'docked'" [style.--shell-panel-width.px]="panelWidth() ?? 320">
   @if (projectPanelSupported) {
   <div class="shell-panel-slot orbita-ui-theme">
@@ -44,9 +48,15 @@
     @if (collection.state(); as catalog) {
       @for (entry of catalog.workspaces; track entry.layout.id) {
         @if (collection.visited().has(entry.layout.id)) {
-          <div class="workspace-slot" [class.workspace-background]="entry.layout.id !== catalog.activeId" [attr.inert]="entry.layout.id === catalog.activeId ? null : ''" [attr.data-workspace-id]="entry.layout.id">
+          <div class="workspace-slot" [class.workspace-background]="entry.layout.id !== catalog.activeId" [class.has-assistant-composer]="projectPanelSupported" [attr.inert]="entry.layout.id === catalog.activeId ? null : ''" [attr.data-workspace-id]="entry.layout.id">
             <spatial-workspace [initialLayout]="entry.layout" [headerActions]="true" [activeProject]="projectForWorkspace(entry.projectId)" [visible]="entry.layout.id === catalog.activeId && !welcome()" [collectionClosing]="collection.closing()"
-              [projectAssociations]="projects.associations(entry.layout.id)" (snapshotChanged)="collection.record($event)" (associationCleared)="projects.forget($event, entry.layout.id)" (unavailable)="unavailable($event)" />
+               [projectAssociations]="projects.associations(entry.layout.id)" (snapshotChanged)="collection.record($event)" (associationCleared)="projects.forget($event, entry.layout.id)" (unavailable)="unavailable($event)" />
+            @if (projectPanelSupported) {
+              <div #assistantDock class="shell-assistant-dock">
+                <orbita-assistant-composer [agents]="assistantAgents()" [selection]="assistantInitialSelection" [active]="entry.layout.id === catalog.activeId && !welcome()"
+                  [disabled]="collection.closing()" title="Compositor con agentes y modelos de demostración" (submitted)="assistantSent()" (agentRequested)="addAssistantAgent($event)" />
+              </div>
+            }
           </div>
         }
       }

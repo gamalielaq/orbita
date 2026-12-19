@@ -7,6 +7,7 @@ Librería Angular standalone pequeña, reutilizable y sin lógica de negocio. Ve
 - `ContextualPanel`: panel no modal oculto, flotante o anclado, con resize y proyección estable.
 - `IconButton`: componente sobre un botón HTML nativo.
 - [Popover](docs/popover.md): panel contextual conectado por servicio o directiva.
+- [ModalPanelDirective y PanelHeader](docs/modal-panel.md): ciclo de diálogo nativo y encabezado opcional, con composición libre (ampliación aditiva sin publicar).
 - Angular peers `@angular/core`, `@angular/common` y `@angular/cdk` >=22.3.3 <23; comprobado con 22.3.3. RxJS ^7.8.2 y Forms compatible como peer de CDK. Dependencia `tslib ^2.9.1`.
 - No requiere Tailwind, Electron, Material Symbols, fuentes, servicios o tokens de Órbita.
 - Runtime de navegador con Popover API y ResizeObserver. Validación real en Chromium 156/Electron 45.7 Windows x64; otros navegadores, SSR/hidratación y Shadow DOM no certificados.
@@ -114,6 +115,6 @@ El consumidor de pruebas comparte las dependencias Angular existentes mediante r
 
 Antes de crear UI, revisar este catálogo. Mantener lo genérico aquí, los temas en el consumidor y los datos/operaciones en features. No añadir variantes o componentes hipotéticos. Toda modificación pública —incluidos tokens, slots, tipos y comportamiento de foco— requiere documentación, pruebas, evaluación de compatibilidad y entrada en [CHANGELOG](CHANGELOG.md).
 
-[ContextualPanel](docs/contextual-panel.md) · [IconButton](docs/icon-button.md) · [Tokens](docs/tokens.md).
+[ContextualPanel](docs/contextual-panel.md) · [IconButton](docs/icon-button.md) · [ModalPanel / PanelHeader](docs/modal-panel.md) · [Tokens](docs/tokens.md).
 
 En el repositorio, la arquitectura y el procedimiento de incorporación están en `docs/arquitectura/orbita-ui.md` (documento del proyecto, fuera del paquete).

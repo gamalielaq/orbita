@@ -1,0 +1,26 @@
+:host {
+  display: flex;
+  align-items: center;
+  gap: var(--oui-space, 8px);
+  padding: var(--oui-panel-header-padding, 8px 12px);
+  background: var(--oui-panel-header-surface, var(--oui-surface, #fff));
+  color: var(--oui-text, #111827);
+  border-block-end: var(--oui-border-width, 1px) solid var(--oui-border, #d1d5db);
+  font-family: var(--oui-font-family, system-ui, sans-serif);
+}
+.oui-heading { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
+h2 {
+  margin: 0;
+  font-family: var(--oui-panel-title-font-family, var(--oui-font-family, system-ui, sans-serif));
+  font-size: var(--oui-panel-title-font-size, 14px);
+  font-weight: var(--oui-panel-title-weight, 600);
+  line-height: 1.3;
+}
+p {
+  margin: 2px 0 0;
+  color: var(--oui-text-muted, #4b5563);
+  font-size: var(--oui-panel-subtitle-font-size, 12px);
+  line-height: var(--oui-line-height, 1.5);
+}
+.oui-heading-actions { display: flex; align-items: center; flex: none; gap: var(--oui-action-gap, 4px); }
+.oui-heading-actions:empty { display: none; }

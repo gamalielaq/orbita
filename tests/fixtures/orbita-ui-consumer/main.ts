@@ -1,6 +1,6 @@
 import { Component, OnDestroy, output, signal } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
-import { ContextualPanel, IconButton, type PanelMode } from 'orbita-ui';
+import { ContextualPanel, IconButton, ModalPanelDirective, PanelHeader, type PanelMode } from 'orbita-ui';
 
 @Component({ selector: 'draft-fixture', template: `<label>Draft <input id="draft" [value]="draft()" (input)="edit($event)"></label>
   <button id="increment" (click)="count.set(count()+1)">Increment</button><output id="count">{{count()}}</output>` })
@@ -12,7 +12,7 @@ class DraftFixture implements OnDestroy {
   ngOnDestroy(): void { this.disposed.emit(); }
 }
 @Component({
-  selector: 'consumer-root', imports: [ContextualPanel, IconButton, DraftFixture],
+  selector: 'consumer-root', imports: [ContextualPanel, IconButton, ModalPanelDirective, PanelHeader, DraftFixture],
   template: `<main #bounds id="bounds">
     <button id="open" (click)="mode.set('floating')">Open inspector</button>
     <button id="outside">Outside</button>
@@ -26,6 +26,17 @@ class DraftFixture implements OnDestroy {
       </oui-contextual-panel>
     </div>
     <output id="destroyed">{{destroyed()}}</output>
+    <button id="open-modal" #modalTrigger (click)="modal.open(modalTrigger)">Open modal</button>
+    <dialog ouiModalPanel #modal="ouiModalPanel" aria-labelledby="modal-title" aria-describedby="modal-subtitle">
+      <header ouiPanelHeader heading="New workspace" subtitle="Choose a method" headingId="modal-title" subtitleId="modal-subtitle"
+        [closeTemplate]="modalClose" (closeRequested)="modal.close()">
+        <span ouiPanelIcon aria-hidden="true">+</span>
+        <button ouiPanelActions id="modal-action">Extra</button>
+      </header>
+      <input id="modal-draft" aria-label="Modal draft" autofocus>
+      <footer><button (click)="modal.close()">Done</button></footer>
+    </dialog>
+    <ng-template #modalClose let-close="close"><button id="modal-close" (click)="close()">Close modal</button></ng-template>
   </main>`,
   styles: `:host { display:block; font-family:system-ui; } #bounds { position:relative; width:900px; max-width:95vw; height:640px; }
     .clip { width:60px; height:40px; overflow:hidden; transform:translateZ(0); }

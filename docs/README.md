@@ -4,11 +4,11 @@ Fundamentos, especificaciones y resultados del MVP 01 de Órbita. La [Fase 08](e
 
 Fase 12, proyectos locales: [uso/alcance](especificaciones/fase-12.md) · [arquitectura y componentes](arquitectura/proyectos-locales.md) · [validación y límites](validacion/fase-12/README.md).
 
-Fase 15: [workspaces, migración y validación](especificaciones/fase-15.md).
+Fase 15: [workspaces, migración y validación](especificaciones/fase-15.md) · [selector expandido y Favoritos/Recientes](especificaciones/fase-15.md#selector-expandido-favoritos-y-recientes) · [administrador de espacios, alcance y pendientes](especificaciones/fase-15.md#administrador-de-espacios).
 
 Fase 16: [perfiles de terminal, uso y validación](especificaciones/fase-16.md).
 
-Fase 17: [lanzador CLI y validación](especificaciones/fase-17.md).
+Fase 17: [lanzador CLI y evidencia histórica](especificaciones/fase-17.md) · [panel superior de agentes, alcance y pendientes](especificaciones/fase-17.md#panel-superior-de-agentes).
 
 Fase 18: [configuración, persistencia y validación](especificaciones/fase-18.md).
 

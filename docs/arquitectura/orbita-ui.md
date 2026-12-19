@@ -90,3 +90,46 @@ La versión inicial independiente es 0.1.0. Se bloquea publicación accidental c
 ## Popover conectado · 2026-12-18
 
 [Popover](../../projects/orbita-ui/docs/popover.md) usa CDK Overlay, Portal y accesibilidad para anclaje, alternativas de posición y contenido dinámico. CDK 22.3.3 se comparte como peer y requiere Forms, fijado en la aplicación a 22.3.3 para alinear Core. El portal se inserta junto al origen en top layer para conservar el tema. El selector de espacios y las ramas consumen plantillas. Crear un espacio, agentes y perfiles conservan sus diálogos modales. No se cambia ContextualPanel ni el ciclo de vida de terminales.
+
+## Creación de espacios y ciclo modal · 2026-12-18
+
+Tras revisar `docs/template/code.html`, la API pública y los cambios locales existentes, se autorizó explícitamente una ampliación aditiva acotada. El modal de `WorkspaceSwitcher` integra `ModalPanelDirective`; `PanelHeader` aporta el encabezado opcional. [API completa](../../projects/orbita-ui/docs/modal-panel.md). Continúan en desarrollo sin publicar bajo la base 0.1.0; no cambian dependencias, lockfile ni defaults de los otros componentes.
+
+El selector conserva `PopoverDirective` para hover/clic. La transición al modal entrega el botón superior como destino de retorno, ya que «Nuevo espacio» pertenece a un portal que se destruye. La directiva gestiona showModal/close, cancelación nativa, foco, eventos y destrucción; `WorkspaceSwitcher` conserva búsqueda/navegación y emite intenciones al Shell. La selección nativa, disponibilidad y creación siguen en las capas existentes.
+
+### Evaluación de flexibilidad
+
+| Necesidad | Capacidad y decisión |
+| --- | --- |
+| Ancho/alto/posición | ContextualPanel tiene ancho y límites funcionales, altura/gap mediante tokens y boundary. Popover aporta posición conectada, alternativas y dimensiones. El diálogo admite CSS nativo libre; el creador usa 780px, centrado, máximo ligado al viewport y una columna en compacto. |
+| Encabezado estándar | PanelHeader ofrece h2, subtítulo y slots de icono/acciones con defaults neutros. Solo el creador lo incorpora en esta entrega. |
+| Encabezado personalizado/ausente | Composición nativa del modal; no es obligatorio usar PanelHeader. ContextualPanel conserva su headerTemplate y callback de cierre existente; Popover acepta contenido libre. |
+| Cierre y presentación | El header emite closeRequested; el consumidor conecta la directiva. showClose y closeTemplate permiten ocultarlo o cambiar su presentación. Escape/exterior y cierre programático convergen en el mismo ciclo. |
+| Contenido/pie/espaciados | Proyección existente para ContextualPanel; HTML/Angular libre en modal y Popover. Los tokens de cabecera/IconButton se reutilizan por instancia, el contenido de dos columnas pertenece al creador. |
+| Apertura/cierre/gestión | Se reutiliza Popover para el selector y se centraliza el ciclo del modal en una directiva sobre el elemento nativo, sin gestor global ni estados modal/no-modal mezclados. No se migran otros diálogos. |
+
+La referencia se interpreta como diseño: Sora/Geist/Geist Mono y Material Symbols locales, colores semánticos **actuales** de Órbita (cian en oscuro y azul en claro), bordes, elevación y espaciado equivalentes. La cabecera conserva además la acción de volver al selector. Se preservan búsqueda y selección de proyectos registrados que ya estaban en cambios locales; no se inventan datos para favoritos/recientes ni se añade clonación.
+
+Validación y límites de esta adaptación: [F15](../especificaciones/fase-15.md#adaptación-del-panel-de-creación).
+
+## Selector expandido de espacios
+
+La referencia posterior `docs/template/stitch_rbita_spatial_developer_workspace (1)/code.html` se integra sobre **el mismo Popover conectado**: ancho preferido de 580px, alto de 640px, ajuste al viewport, cabecera personalizada con filtros/búsqueda y pie fijo. No requiere ampliar la API pública de Orbita UI ni convertir el selector en modal. Categorías y orden son estado derivado del catálogo real en el consumidor; se muestran favoritos guardados, sin controles para modificarlos. El formulario de creación conserva ModalPanelDirective y PanelHeader.
+
+`WorkspaceCollectionService` registra la última apertura y conserva el favorito guardado mediante metadatos opcionales del catálogo que Core valida antes del guardado existente. La selección y el montaje de terminales siguen en sus capas originales. La X y el marcado/desmarcado de favoritos se retiran del selector por decisión expresa; ambas operaciones se incorporan posteriormente en «Administrar espacios». Este ajuste posterior no se compiló ni se sometió a pruebas/validaciones automatizadas por instrucción del usuario. [Contrato y pendientes](../especificaciones/fase-15.md#selector-expandido-favoritos-y-recientes).
+
+## Administrador de espacios
+
+La referencia del administrador, contenido anterior de `docs/template/code.html`, se compone como un modal de 860 × 640px en `features/workspaces`, abierto desde el pie del selector. Reutiliza `ModalPanelDirective` e `IconButton` sin ampliar el paquete. Su cabecera personalizada con contador junto al título y acciones de creación/cierre demuestra la composición libre existente: no requiere añadir variantes de header ni alterar otros paneles. Todo cierre utiliza la directiva compartida.
+
+La feature maneja lista, filtros, orden visual e inspector/borrador. El Shell coordina el creador y los nombres visibles; `WorkspaceCollectionService` centraliza edición/baja y `SettingsService` la preferencia de inicio. Las estrellas de fila y el interruptor del inspector comparten la operación de favorito. `workspace-presentation.ts` comparte la presentación de último uso con el selector, sin negocio dentro de Orbita UI. Los tokens de Órbita y las fuentes/iconos siguen siendo del consumidor.
+
+Icono y cambio de ruta se mantienen deshabilitados por acuerdo. El código del administrador no ejecuta filesystem, terminales o SQL ni reproduce las confirmaciones de Main. No hay nuevas dependencias, canales o cambios de API de Orbita UI. Sin pruebas/compilación/validaciones automatizadas por instrucción vigente; [alcance y pendientes](../especificaciones/fase-15.md#administrador-de-espacios).
+
+## Panel superior de agentes CLI
+
+El segundo popover de la referencia actual `docs/template/code.html` se adapta en `features/terminal/agent-panel`: 320px, resumen escalonado, filas y pie. `PopoverDirective` aporta anclaje al extremo derecho, límites de viewport, Escape/clic exterior y foco. No se amplía la librería ni se incorpora una variante específica de agentes a sus componentes.
+
+El Shell entrega datos de solo lectura de las terminales de agentes del espacio activo. La feature presenta cantidades/estado/contexto reales y emite enfoque; el workspace selecciona el marco sin recrear su vista o PTY. «Nuevo agente» reutiliza el lanzador existente, ahora con disparador opcional y `ModalPanelDirective` para el ciclo y retorno al botón superior. Los tokens e iconos permanecen en el consumidor.
+
+La cabecera interna y el pie son composición propia de la feature dentro de la API libre de Popover. Pausa y permisos están deshabilitados por acuerdo; no se modelan precios, proveedores, modelos ni telemetría inexistentes. Sin dependencias, IPC o persistencia nuevos, y sin pruebas/compilación/validaciones automatizadas por instrucción vigente. [Uso y pendientes](../especificaciones/fase-17.md#panel-superior-de-agentes).

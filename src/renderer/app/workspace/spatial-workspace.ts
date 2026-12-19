@@ -4,6 +4,7 @@ import { TerminalService } from '../features/terminal/terminal.service';
 import { TerminalSlot, WorkspaceTerminals } from '../features/terminal/workspace-terminals';
 import { TerminalProfileEditor } from '../features/terminal/terminal-profile-editor';
 import { AgentLaunchDialog, type AgentSelection } from '../features/terminal/agent-launch-dialog';
+import type { AgentPanelEntry } from '../features/terminal/agent-panel';
 import { AGENTS } from '../../../shared/agent-api';
 import { TerminalProfilesService } from '../features/terminal/terminal-profiles.service';
 import { BUILTIN_PROFILES, isBuiltinProfile, isCustomProfile } from '../../../shared/terminal-profiles';
@@ -87,6 +88,18 @@ export class SpatialWorkspace {
   workspaceName(): string { return this.workspace.name; }
   terminalCount(): number { return this.windows.windows().filter(window => window.kind === 'terminal').length; }
   liveTerminalCount(): number { return this.terminals().filter(view => view.headerState().running).length; }
+  agentEntries(): readonly AgentPanelEntry[] {
+    return this.terminals().flatMap(slot => {
+      const state = slot.agentState();
+      const frame = this.windows.get(slot.windowId());
+      return state && frame ? [{ ...state, windowId: frame.id, title: frame.title, selected: this.windows.activeId() === frame.id }] : [];
+    });
+  }
+  focusAgent(id: string): void {
+    if (!this.ready() || !this.terminals().some(slot => slot.windowId() === id && slot.agentState())) return;
+    this.windows.select(id);
+    this.focusAfterRender(id);
+  }
   openTerminal(): void { this.create(); }
   ready(): boolean { return !this.loading() && !this.closing() && !this.collectionClosing() && this.visible(); }
   terminalProfile(): SavedTerminal['profile'] { return this.profile(); }

@@ -1,5 +1,5 @@
-import { Component, ElementRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
-import { IconButton } from 'orbita-ui';
+import { Component, DestroyRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { IconButton, ModalPanelDirective } from 'orbita-ui';
 import { AGENTS, isAgentId, type AgentCatalog, type AgentId, type AgentResult } from '../../../../shared/agent-api';
 import type { GitWorktree } from '../../../../shared/git-api';
 import { BUILTIN_PROFILES, isBuiltinProfile, isCustomProfile, type ProfileId } from '../../../../shared/terminal-profiles';
@@ -8,10 +8,12 @@ import { TerminalProfilesService } from './terminal-profiles.service';
 
 export interface AgentSelection { agent: AgentId; profile: ProfileId | 'auto'; projectId?: string; worktree?: string }
 
-@Component({ selector: 'orbita-agent-launch-dialog', standalone: true, imports: [IconButton], template: `
-  <button type="button" [disabled]="disabled()" [class.shell-context-trigger]="compact()" [title]="manage() ? 'Configurar agentes CLI' : 'Lanzar agente CLI'" aria-haspopup="dialog" (click)="open()"><span class="material-symbols-outlined" aria-hidden="true">smart_toy</span><span>{{ manage() ? 'Configurar agentes…' : compact() ? 'Agentes CLI' : 'Agente CLI' }}</span>@if (compact()) { <span class="material-symbols-outlined selector-chevron" aria-hidden="true">expand_more</span> }</button>
-  <dialog #panel class="terminal-profile-dialog orbita-chrome" [attr.aria-label]="manage() ? 'Configurar agentes CLI' : 'Lanzar agente CLI'">
-    <header><strong>{{ manage() ? 'Configurar agentes CLI' : 'Lanzar agente CLI' }}</strong><button ouiIconButton label="Cerrar lanzador" (click)="panel.close()"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></header>
+@Component({ selector: 'orbita-agent-launch-dialog', standalone: true, imports: [IconButton, ModalPanelDirective], template: `
+  @if (showTrigger()) {
+    <button type="button" [disabled]="disabled() || busy()" [class.shell-context-trigger]="compact()" [title]="manage() ? 'Configurar agentes CLI' : 'Lanzar agente CLI'" aria-haspopup="dialog" (click)="open()"><span class="material-symbols-outlined" aria-hidden="true">smart_toy</span><span>{{ manage() ? 'Configurar agentes…' : compact() ? 'Agentes CLI' : 'Agente CLI' }}</span>@if (compact()) { <span class="material-symbols-outlined selector-chevron" aria-hidden="true">expand_more</span> }</button>
+  }
+  <dialog ouiModalPanel #dialog="ouiModalPanel" class="terminal-profile-dialog orbita-chrome" [closeOnOutsideClick]="false" [attr.aria-label]="manage() ? 'Configurar agentes CLI' : 'Lanzar agente CLI'" (closed)="closed()">
+    <header><strong>{{ manage() ? 'Configurar agentes CLI' : 'Lanzar agente CLI' }}</strong><button ouiIconButton label="Cerrar lanzador" (click)="dialog.close()"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></header>
     @if (message()) { <p role="status">{{message()}}</p> }
     <form (submit)="submit($event)">
       <label>Agente<select #choice [value]="agent()" (change)="changeAgent(choice.value)">
@@ -42,6 +44,7 @@ export interface AgentSelection { agent: AgentId; profile: ProfileId | 'auto'; p
 export class AgentLaunchDialog {
   readonly manage = input(false);
   readonly compact = input(false);
+  readonly showTrigger = input(true);
   readonly disabled = input(false);
   readonly defaultProfile = input<ProfileId | 'auto'>('auto');
   readonly defaultProject = input<string>();
@@ -49,7 +52,8 @@ export class AgentLaunchDialog {
   protected readonly projects = inject(ProjectService);
   private readonly profiles = inject(TerminalProfilesService);
   private readonly api = window.desktop?.terminal.agents;
-  private readonly panel = viewChild.required<ElementRef<HTMLDialogElement>>('panel');
+  private readonly modal = viewChild.required(ModalPanelDirective);
+  private readonly destroy = inject(DestroyRef);
   protected readonly catalog = signal<AgentCatalog | null>(null);
   protected readonly busy = signal(false);
   protected readonly message = signal('');
@@ -63,25 +67,34 @@ export class AgentLaunchDialog {
   protected readonly profileOptions = computed(() => (this.profiles.state()?.available ?? []).map(id => ({ id, name: isBuiltinProfile(id) ? BUILTIN_PROFILES[id] : this.profiles.state()?.catalog.profiles.find(item => item.id === id)?.name ?? id })));
   protected readonly profileAvailable = computed(() => this.profile() === 'auto' || this.profileOptions().some(item => item.id === this.profile()));
   private revision = 0;
+  private generation = 0;
 
-  protected async open(): Promise<void> {
-    if (this.disabled()) return;
-    this.panel().nativeElement.showModal();
+  canOpen(): boolean { return !this.disabled() && !this.busy() && !this.modal().isOpen(); }
+
+  async open(returnFocus?: HTMLElement): Promise<void> {
+    if (!this.canOpen()) return;
+    this.generation++;
+    this.modal().open(returnFocus);
     this.profile.set(this.defaultProfile());
     this.selectProject(this.defaultProject() ?? null);
+    if (!this.profiles.state()) void this.profiles.refresh();
     await this.load(() => this.api!.list(), true);
   }
+  protected closed(): void { this.generation++; this.revision++; }
   protected refresh(): void { void this.load(() => this.api!.list()); }
   protected configure(reset: boolean): void { void this.load(() => reset ? this.api!.reset(this.agent()) : this.api!.choose(this.agent())); }
   private async load(request: () => Promise<AgentResult<AgentCatalog>>, initial = false) {
-    if (!this.api || this.busy()) return;
+    if (!this.api) { this.message.set('El lanzador está disponible en la aplicación de escritorio.'); return; }
+    if (this.busy()) return;
+    const generation = this.generation;
     this.busy.set(true); this.message.set('');
     try {
       const result = await request();
+      if (generation !== this.generation || this.destroy.destroyed) return;
       if (!result.ok) { this.message.set(result.message); return; }
       this.catalog.set(result.value);
       if (initial) { this.agent.set(result.value.preferredAgent); this.profile.set(result.value.preferredProfile ?? this.defaultProfile()); }
-    } catch { this.message.set('No se pudo consultar el lanzador.'); }
+    } catch { if (generation === this.generation && !this.destroy.destroyed) this.message.set('No se pudo consultar el lanzador.'); }
     finally { this.busy.set(false); }
   }
   protected changeAgent(value: string): void { if (isAgentId(value)) this.agent.set(value); }
@@ -90,7 +103,7 @@ export class AgentLaunchDialog {
     const revision = ++this.revision;
     this.projectId.set(id); this.worktree.set(undefined); this.worktrees.set([]);
     if (id) void window.desktop?.projects.git.inspect(id).then(result => {
-      if (revision === this.revision && result.ok) this.worktrees.set(result.value.worktrees.filter(tree => !tree.prunable && !tree.bare));
+      if (!this.destroy.destroyed && revision === this.revision && result.ok) this.worktrees.set(result.value.worktrees.filter(tree => !tree.prunable && !tree.bare));
     }).catch(() => {});
   }
   protected async submit(event: Event): Promise<void> {
@@ -107,8 +120,8 @@ export class AgentLaunchDialog {
       return;
     }
     if (!this.selected()?.available) return;
-    this.panel().nativeElement.close();
     const selection = { agent: this.agent(), profile: this.profile(), projectId: this.projectId() ?? undefined, worktree: this.worktree() };
+    this.modal().close();
     this.launched.emit(selection);
     if (this.catalog()?.writable) void this.api?.remember(selection.agent, selection.profile).catch(() => {});
   }

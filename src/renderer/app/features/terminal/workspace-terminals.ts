@@ -104,4 +104,5 @@ export class TerminalSlot {
 
   focus(): boolean { return this.view()?.focus() ?? false; }
   headerState() { return this.view()?.headerState() ?? { icon: 'terminal', status: 'Iniciando', running: false }; }
+  agentState() { return this.view()?.agentState() ?? null; }
 }

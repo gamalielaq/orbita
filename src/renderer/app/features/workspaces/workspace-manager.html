@@ -1,0 +1,96 @@
+<dialog ouiModalPanel #panel="ouiModalPanel" class="workspace-manager orbita-chrome" aria-labelledby="workspace-manager-title" aria-describedby="workspace-manager-description"
+  [closeOnEscape]="!working()" [closeOnOutsideClick]="!working() && !dirty()" (closed)="closed()" (keydown)="searchShortcut($event, search)">
+  <header class="manager-header">
+    <div class="manager-heading">
+      <span class="material-symbols-outlined manager-header-icon" aria-hidden="true">tune</span>
+      <div class="manager-heading-copy">
+        <div class="manager-title"><h2 id="workspace-manager-title">Administrar espacios de trabajo</h2><span class="manager-count">{{ entries().length }}</span></div>
+        <p id="workspace-manager-description">Renombra, fija favoritos, ordena o elimina espacios existentes</p>
+      </div>
+    </div>
+    <div class="manager-header-actions">
+      <button type="button" class="manager-primary manager-new" [disabled]="blocked() || entries().length >= 16" (click)="requestCreation()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Nuevo espacio</button>
+      <kbd aria-hidden="true">Esc</kbd>
+      <button ouiIconButton class="manager-close" label="Cerrar administrador de espacios" [disabled]="working()" (click)="panel.close()"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+    </div>
+  </header>
+
+  <div class="manager-toolbar">
+    <label class="manager-search"><span class="material-symbols-outlined" aria-hidden="true">search</span>
+      <input #search type="search" autofocus placeholder="Buscar por nombre o ruta…" aria-label="Buscar espacios por nombre o ruta" aria-keyshortcuts="/" aria-controls="managed-workspaces" autocomplete="off" [value]="query()" (input)="query.set(search.value)">
+      <kbd aria-hidden="true">/</kbd>
+    </label>
+    <div class="manager-filters" role="group" aria-label="Filtrar espacios">
+      @for (item of filters(); track item.id) {
+        <button type="button" [attr.aria-pressed]="filter() === item.id" (click)="filter.set(item.id)">{{ item.label }} ({{ item.count }})</button>
+      }
+    </div>
+  </div>
+
+  <div class="manager-body">
+    <section class="manager-list" aria-label="Espacios existentes">
+      <div class="manager-list-head" aria-hidden="true"><span>ESPACIO Y RUTA</span><span>ESTADO</span><span>ACCIONES</span></div>
+      <div id="managed-workspaces" class="manager-rows">
+        @for (entry of matches(); track entry.layout.id) {
+          @let current = collection.state()?.activeId === entry.layout.id;
+          @let count = sessions(entry);
+          <div class="manager-row" [class.is-selected]="selected()?.layout.id === entry.layout.id">
+            <button type="button" class="manager-row-select" [attr.aria-pressed]="selected()?.layout.id === entry.layout.id" [disabled]="working()" [title]="path(entry)" (click)="select(entry)">
+              <span class="material-symbols-outlined manager-row-icon" aria-hidden="true">{{ icon(entry) }}</span>
+              <span class="manager-row-copy"><span class="manager-row-title"><strong>{{ label(entry) }}</strong>@if (current) { <span class="current-badge">Actual</span> }</span>
+                <span class="manager-row-path">{{ path(entry) }} · {{ projectCount(entry) }} proy.</span>
+              </span>
+            </button>
+            <span class="manager-row-state" [class.has-sessions]="count > 0">
+              @if (count > 0) { <span class="status-dot" aria-hidden="true"></span>{{ count }} ses. }
+              @else { {{ lastUsed(entry) }} }
+            </span>
+            <div class="manager-row-actions">
+              <button ouiIconButton class="manager-favorite" [attr.aria-pressed]="entry.navigation?.favorite ?? false" [label]="(entry.navigation?.favorite ? 'Quitar de favoritos: ' : 'Fijar en favoritos: ') + label(entry)"
+                [title]="entry.navigation?.favorite ? 'Quitar de favoritos' : 'Fijar en favoritos'" [disabled]="blocked()" (click)="toggleFavorite(entry)"><span class="material-symbols-outlined" aria-hidden="true">star</span></button>
+              <button ouiIconButton class="manager-delete" [label]="'Eliminar espacio: ' + label(entry)" [disabled]="blocked() || entries().length < 2" [title]="entries().length < 2 ? 'Debe conservarse al menos un espacio' : 'Eliminar espacio'" (click)="remove(entry)"><span class="material-symbols-outlined" aria-hidden="true">delete</span></button>
+            </div>
+          </div>
+        } @empty { <p class="manager-empty">{{ entries().length ? 'No hay espacios que coincidan con los filtros.' : 'No hay espacios disponibles.' }}</p> }
+      </div>
+      <footer class="manager-list-footer"><span>{{ matches().length }} de {{ entries().length }} espacios</span>
+        <label class="manager-sort">Orden:<select #sort aria-label="Ordenar espacios" [value]="order()" (change)="setOrder(sort.value)"><option value="recent">Recientes</option><option value="name">A–Z</option><option value="favorite">Favoritos</option></select></label>
+      </footer>
+    </section>
+
+    @if (selected(); as entry) {
+      @if (draft(); as editDraft) {
+        <form class="manager-inspector" (submit)="save($event)">
+          <div class="manager-inspector-content">
+            <div class="manager-identity"><span class="material-symbols-outlined manager-identity-icon" aria-hidden="true">{{ icon(entry) }}</span>
+              <div><strong>{{ label(entry) }}</strong><span class="manager-identity-state" [class.has-sessions]="sessions(entry) > 0">@if (sessions(entry) > 0) { <span class="status-dot" aria-hidden="true"></span>Activo ahora } @else { Sin sesiones activas }</span></div>
+              <button type="button" class="manager-secondary" disabled title="Pendiente: personalización del icono">Icono</button>
+            </div>
+            <label class="manager-field">Nombre del espacio<input #name type="text" required maxlength="120" [value]="editDraft.name" [disabled]="blocked()" [attr.aria-invalid]="!validName()" aria-describedby="workspace-name-help" (input)="edit({name: name.value})"></label>
+            <p id="workspace-name-help" class="manager-field-help" [class.is-error]="!validName()">{{ validName() ? 'Identifica al espacio; no renombra el proyecto ni su carpeta.' : 'Escribe entre 1 y 120 caracteres, sin caracteres de control.' }}</p>
+            <div class="manager-field"><span>Ruta raíz</span><div class="manager-path-field"><span [title]="path(entry)">{{ path(entry) }}</span><button type="button" class="manager-secondary" disabled title="Pendiente: cambiar la ruta del espacio">Cambiar…</button></div></div>
+            <div class="manager-toggles">
+              <label class="manager-toggle"><span><strong>Fijar en Favoritos</strong><small>Mostrar arriba en el selector</small></span>
+                <input #favorite type="checkbox" role="switch" class="sr-only" [checked]="editDraft.favorite" [disabled]="blocked()" (change)="edit({favorite: favorite.checked})"><span class="manager-switch" aria-hidden="true"></span>
+              </label>
+              <label class="manager-toggle"><span><strong>Abrir al iniciar Órbita</strong><small>Restaurar su distribución guardada</small></span>
+                <input #startup type="checkbox" role="switch" class="sr-only" [checked]="editDraft.startup" [disabled]="blocked() || !settings.writable()" (change)="edit({startup: startup.checked})"><span class="manager-switch" aria-hidden="true"></span>
+              </label>
+            </div>
+            <p class="manager-summary">{{ projectCount(entry) }} proyectos · {{ sessions(entry) }} sesiones activas · Último uso: {{ lastUsed(entry) }}</p>
+          </div>
+          <div class="manager-feedback">
+            @if (!collection.writable()) { <p>Catálogo en modo de solo lectura.</p> }
+            @if (!settings.writable()) { <p>La preferencia de inicio no está disponible para escritura.</p> }
+            @if (message()) { <p role="status">{{ message() }}</p> }
+            @if (dirty()) { <div class="manager-unsaved"><span>Cambios sin guardar</span><button type="button" [disabled]="working()" (click)="discard()">Descartar</button></div> }
+          </div>
+          <footer class="manager-inspector-footer">
+            <button type="button" class="manager-danger" [disabled]="blocked() || entries().length < 2" [title]="entries().length < 2 ? 'Debe conservarse al menos un espacio' : 'Solicitar eliminación con confirmación'" (click)="remove(entry)"><span class="material-symbols-outlined" aria-hidden="true">delete</span>Eliminar espacio</button>
+            <button type="submit" class="manager-primary" [disabled]="blocked() || !dirty() || !validName()">{{ working() ? 'Procesando…' : 'Guardar cambios' }}</button>
+          </footer>
+        </form>
+      }
+    } @else { <div class="manager-empty manager-inspector-empty" role="status">{{ collection.status() || 'Selecciona un espacio para administrarlo.' }}</div> }
+  </div>
+</dialog>

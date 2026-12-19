@@ -32,7 +32,7 @@ try {
   const sourceManifest = JSON.parse(fs.readFileSync('projects/orbita-ui/package.json', 'utf8'));
   assert.equal(manifest.version, sourceManifest.version);
   assert.equal(manifest.private, true);
-  for (const file of ['README.md', 'CHANGELOG.md', 'docs/tokens.md', 'docs/contextual-panel.md', 'docs/icon-button.md', 'docs/popover.md']) assert.ok(fs.existsSync(path.join('dist/orbita-ui', file)), 'Missing distributed documentation: ' + file);
+  for (const file of ['README.md', 'CHANGELOG.md', 'docs/tokens.md', 'docs/contextual-panel.md', 'docs/icon-button.md', 'docs/popover.md', 'docs/modal-panel.md']) assert.ok(fs.existsSync(path.join('dist/orbita-ui', file)), 'Missing distributed documentation: ' + file);
   assert.deepEqual(Object.keys(manifest.dependencies), ['tslib']);
   assert.deepEqual(Object.keys(manifest.peerDependencies).sort(), ['@angular/cdk', '@angular/common', '@angular/core', 'rxjs']);
   const fesm = fs.readFileSync('dist/orbita-ui/fesm2022/orbita-ui.mjs', 'utf8');

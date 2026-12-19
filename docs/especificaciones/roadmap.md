@@ -22,9 +22,9 @@ Las fases se consideran aceptadas con evidencia del criterio indicado. Registrar
 | 12 · Gestión de proyectos locales | [Implementación autorizada](fase-12.md) y validación inicial:  registro no destructivo de directorios existentes, IDs estables, búsqueda/selección/edición/baja, disponibilidad, detección Git y terminales asociadas, con IPC tipado y persistencia compatible. Sin ramas/worktrees, múltiples workspaces, IA o creación de archivos de proyecto. |
 | 13 · Git y ramas | Inspección local y cambio explícito de rama. Implementada y validada en Core y Electron de desarrollo; revisión visual/manual pendiente. |
 | 14 · Worktrees | Listado, creación validada y terminal contextual. Implementada y validada en Core y Electron de desarrollo; diálogo nativo manual pendiente. |
-| 15 · Workspaces | [Espacios independientes](fase-15.md): selector, migración y sesiones vivas al alternar. Implementada y validada en Windows de desarrollo. |
+| 15 · Workspaces | [Espacios independientes](fase-15.md): selector, migración y sesiones vivas al alternar, con evidencia histórica en Windows de desarrollo. Selector expandido y [administrador](fase-15.md#administrador-de-espacios) posteriores implementados **sin ejecutar compilación, pruebas ni validaciones automatizadas**, por instrucción expresa; ver límites y pendientes. |
 | 16 · Perfiles de terminal | [Perfiles reutilizables](fase-16.md), detección y políticas de directorio. Implementada y validada en Windows de desarrollo. |
-| 17 · Lanzador CLI | [Detección y terminal dedicada por agente](fase-17.md). Implementada y validada en Windows de desarrollo. |
+| 17 · Lanzador CLI | [Detección y terminal dedicada por agente](fase-17.md), con evidencia histórica en Windows de desarrollo. [Panel superior de agentes](fase-17.md#panel-superior-de-agentes) posterior implementado sin ejecutar pruebas, compilación ni validaciones automatizadas, por instrucción expresa; pausa y permisos pendientes. |
 | 18 · Preferencias | [Configuración](fase-18.md) de apariencia, workspace, terminal y agentes. Implementada y validada en Windows de desarrollo. |
 | 19 · Candidato local | [Preparada como candidato local 0.2.0](fase-19.md): build, Core 40/40, Orbita UI 12/12, mediciones 1/4/8 y EXE/Setup Forge/Squirrel verificados. Sin instalación/publicación; Windows limpio, firma y validación prolongada pendientes. |
 

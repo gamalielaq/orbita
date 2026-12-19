@@ -1,7 +1,8 @@
 import { readCatalog } from './read-catalog.cjs';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtempSync } from 'node:fs';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -28,7 +29,9 @@ async function until<T>(read: () => Promise<T>, predicate: (value: T) => boolean
 }
 
 async function run(): Promise<void> {
-  const profile = await mkdtemp(join(tmpdir(), 'orbita-f15-'));
+  const profile = mkdtempSync(join(tmpdir(), 'orbita-f15-'));
+  app.setPath('userData', profile);
+  app.setPath('sessionData', profile);
   let main: BrowserWindow | null = null;
   const getWindow = () => main;
   let cleanup = () => {};
@@ -117,10 +120,17 @@ async function run(): Promise<void> {
     assert.equal(await js(`document.querySelector('#workspace-switch-title').textContent`), 'Tus espacios de trabajo');
     assert.equal(await js(`document.querySelectorAll('.workspace-choice[aria-current="true"]').length`), 1);
     await until(popover, Boolean, 'selector desplegado');
-    assert.equal(await js(`document.querySelectorAll('.workspace-switch-panel input:not(:disabled)').length`), 0);
+    assert.equal(await js(`document.querySelectorAll('#workspace-switch-panel input:not(:disabled)').length`), 0);
     await click('.workspace-new');
     await until(() => js(`document.querySelector('.workspace-folder')?.textContent.includes('Abrir carpeta')`), Boolean, 'abrir carpeta');
     await capture('nuevo-espacio.png');
+    assert.ok(await js(`(() => {
+      const r = document.querySelector('.launcher').getBoundingClientRect();
+      return r.width === 780 && Math.abs(r.left + r.right - innerWidth) < 2 && r.bottom <= innerHeight;
+    })()`), 'panel centrado de 780 px');
+    assert.ok(await js(`document.querySelector('.launcher input:enabled') !== null`));
+    assert.equal(await js(`document.querySelector('#launcher-title').tagName`), 'H2');
+    assert.equal(await js(`document.querySelector('.launcher').getAttribute('aria-describedby')`), 'launcher-subtitle');
     assert.equal(await js(`document.querySelector('.workspace-folder').closest(':modal') !== null`), true, 'creación modal');
     assert.equal(await js(`document.querySelector('.workspace-switch-trigger').focus();document.activeElement.matches('.workspace-switch-trigger')`), false, 'fondo inerte');
     assert.equal(await js(`document.querySelectorAll('.workspace-clones button:disabled').length`), 2);
@@ -129,6 +139,10 @@ async function run(): Promise<void> {
     main!.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' });
     await until(popover, value => !value, 'Escape cierra');
     await until(() => js<boolean>(`document.activeElement.matches('.workspace-switch-trigger')`), Boolean, 'Escape restaura foco al selector');
+    await click(trigger); await click('.workspace-new');
+    await click('.launcher button[aria-label="Cerrar panel"]');
+    await until(popover, value => !value, 'X cierra mediante infraestructura modal');
+    assert.equal(await js(`document.activeElement.matches('.workspace-switch-trigger')`), true, 'X devuelve foco al selector');
     await click('button[aria-label="Workspaces"]');
     await until(popover, Boolean, 'rail abre el mismo selector');
     await click('.workspace-new');
@@ -267,12 +281,33 @@ async function run(): Promise<void> {
     await click('.workspace-new');
     await until(() => js('document.querySelectorAll(".library li").length'), n => n === 2, 'proyectos registrados');
     await capture('nuevo-con-proyectos.png');
+    await js(`document.querySelector('.launcher-back').dispatchEvent(new KeyboardEvent('keydown', {key:'/', bubbles:true}))`);
+    assert.ok(await js(`document.activeElement.matches('.library input')`));
+    await js(`document.activeElement.value='(2)';document.activeElement.dispatchEvent(new Event('input',{bubbles:true}))`);
+    await until(() => js('document.querySelectorAll(".library li").length'), n => n === 1, 'filtro por proyecto');
+    await js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}))`);
+    assert.ok(await js(`document.activeElement.matches('.library li button')`));
+    await js(`document.querySelector('.library input').value='sin-coincidencias';document.querySelector('.library input').dispatchEvent(new Event('input',{bubbles:true}))`);
+    await until(() => js<string>(`document.querySelector('.library .empty')?.textContent ?? ''`), value => value === 'Sin coincidencias', 'estado vacío de búsqueda');
+    assert.equal(await js(`(() => { const event=new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true});document.querySelector('.launcher-back').dispatchEvent(event);return event.defaultPrevented; })()`), false, 'las flechas de otras acciones no son capturadas');
     await click('.launcher-back');
     await until(() => js('document.querySelectorAll(".workspace-choice").length'), n => n === 5, 'volver a tarjetas');
     assert.equal(await js(`new Set(Array.from(document.querySelectorAll('.workspace-choice, .workspace-new'), e => e.getBoundingClientRect().left)).size`), 1, 'selector flotante en una sola columna');
     assert.equal(labels.length, 5);
     assert.equal(new Set(labels).size, labels.length, 'sin colisiones con sufijos existentes');
-    await click(trigger);
+    await click('.workspace-new');
+    assert.equal(await js(`document.querySelector('.library input').value`), '', 'búsqueda reiniciada al reabrir');
+    const previousWorkspace = await activeId();
+    const registeredProject = await js<string>(`document.querySelector('.library li button').title`);
+    const previousPicks = picks;
+    await js(`document.querySelector('.library input').focus();document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))`);
+    const registeredWorkspace = await until(activeId, id => !!id && id !== previousWorkspace, 'crear desde proyecto registrado con Enter');
+    const registered = await until(data, value => value?.workspaces.length === 6, 'proyecto reutilizado persistido');
+    assert.equal(registered?.workspaces.find(item => item.layout.id === registeredWorkspace)?.layout.defaultTerminal.cwd, registeredProject);
+    assert.equal(picks, previousPicks, 'reutilizar proyecto no abre el selector nativo');
+    assert.equal(await session('principal'), first, 'creación conserva la primera PTY');
+    assert.equal(await session(second), secondSession, 'creación conserva la segunda PTY');
+    assert.equal(await js(`document.querySelectorAll('${active} spatial-window-frame').length`), 0, 'proyecto reutilizado comienza sin terminales');
     await select('Espacio en blanco');
     await until(activeId, id => id === second, 'B tras abrir carpetas');
     assert.equal(await session(second), secondSession);
@@ -303,12 +338,14 @@ async function run(): Promise<void> {
     assert.equal(dialogs, 2);
     await until(activeId, id => id === 'principal', 'catálogo tras la baja');
     if (!await popover()) await click(trigger);
-    await until(() => js(`document.querySelectorAll('.workspace-choice').length`), count => count === 4, 'baja persistida');
+    await until(() => js(`document.querySelectorAll('.workspace-choice').length`), count => count === 5, 'baja persistida');
     assert.equal(await readFile(join(profile, 'conservar.txt'), 'utf8'), 'archivo físico intacto');
     await writeFile(join(evidence, 'results.json'), JSON.stringify({ singleTopSelector: true, nativeEscapeAndFocus: true, nativeOutsideDismiss: true, railUsesSameSelector: true,
       anchoredCompactBounds: true, noProjectRequired: true, emptyCanvasAction: true, selectingFromWelcome: true, stableShellAndTerminalNodes: true,
       liveOutputWhileHidden: true, independentCamerasAndGeometry: true, folderRegistrationAndReuse: true, persistedActiveAndNewPtysOnRestart: true,
-      selectiveCloseConfirmed: true, physicalFilesPreserved: true, darkLightTokens: true, nativeDialogAdapter: 'injected; OS dialog itself not automated' }, null, 2));
+      selectiveCloseConfirmed: true, physicalFilesPreserved: true, darkLightTokens: true,
+      sharedModalCloseAndFocus: true, searchableRegisteredProjects: true, registeredProjectKeyboardCreation: true,
+      nativeDialogAdapter: 'injected; OS dialog itself not automated' }, null, 2));
     await close();
     assert.equal(terminal.count, 0);
     console.log('F15 Electron: migración, alternancia A/B con salida oculta, mismas PTY, foco, carpeta, cancelación, reinicio y cierre selectivo.');

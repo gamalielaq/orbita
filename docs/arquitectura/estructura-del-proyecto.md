@@ -8,6 +8,10 @@ El working tree incorpora `core/git/git-repository.cts`, `persistence/workspace-
 
 Especificaciones [F15](../especificaciones/fase-15.md), [F16](../especificaciones/fase-16.md), [F17](../especificaciones/fase-17.md), [F18](../especificaciones/fase-18.md), [F19](../especificaciones/fase-19.md) y plan consolidado documentan contratos/evolución. F19 añade `make-v02-candidate.cjs`, inspección versionada y fixtures `release-v02-*`. La coordinación de cierre aguarda el drenaje de PTYS propias antes de terminar Main. El inventario y árbol históricos siguientes no sustituyen estos módulos nuevos.
 
+Incorporación posterior: `features/workspaces/workspace-manager.{ts,html,scss}` contiene el administrador modal de 860 × 640px, con lista/inspector, filtros, nombre/favorito/inicio y baja confirmada existente. `workspace/workspace-presentation.ts` comparte la etiqueta de último uso con el selector; no administra sesiones. Shell compone la feature; colección y ajustes mantienen la persistencia. Icono/cambio de ruta y comprobaciones de ejecución pendientes. [Alcance vigente](../especificaciones/fase-15.md#administrador-de-espacios).
+
+Panel superior de agentes: `features/terminal/agent-panel.{ts,html,scss}` compone el Popover de 320px y el lanzador existente. `TerminalView.agentState` → `TerminalSlot.agentState()` → `SpatialWorkspace.agentEntries()` → Shell entrega una proyección de solo lectura de las terminales del espacio activo. El enfoque vuelve al marco existente; no hay polling ni cambios de lifecycle de PTY. Pausar/Permisos y las comprobaciones de ejecución siguen pendientes. [Alcance vigente](../especificaciones/fase-17.md#panel-superior-de-agentes).
+
 ## Adaptación visual Floating (2026-12-18)
 
 Etapa de estructura y sistema visual autorizada, continuando con el alcance recibido tras confirmar el corte del punto 5. La aplicación sigue en 0.2.0 de desarrollo; el candidato empaquetado anterior no se regeneró. Orbita UI permanece 0.1.0, sin cambios de API, dependencias o defaults del paquete.

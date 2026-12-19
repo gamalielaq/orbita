@@ -1,0 +1,75 @@
+<form #composer class="assistant-composer orbita-chrome" tabindex="-1" aria-label="Compositor del asistente de Órbita" (submit)="submit($event)">
+  <div class="assistant-writing-row">
+    <span class="assistant-mascot" role="img" aria-label="Nébula, mascota de Órbita">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path class="nebula-body" d="M5 9.5C5 6.5 7.5 4.5 12 4.5C16.5 4.5 19 6.5 19 9.5V14.5C19 17.5 16.5 19.5 12 19.5C7.5 19.5 5 17.5 5 14.5V9.5Z" stroke="currentColor" stroke-width="1.5" />
+        <path d="M8.5 11.5L10.3 12.2M15.5 11.5L13.7 12.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+        <circle cx="20.2" cy="11.5" r="1.1" fill="currentColor" />
+      </svg>
+    </span>
+    <textarea #writing rows="2" placeholder="Pregúntale a Órbita..." aria-label="Escribir al asistente" autocomplete="off" [attr.aria-describedby]="selectorId + '-writing-help'"
+      [value]="value()" [disabled]="blocked()" (input)="value.set(writing.value)" (keydown)="writingKey($event)"></textarea>
+    <span class="sr-only" [id]="selectorId + '-writing-help'">Enter añade una línea. Control o Comando más Enter activa Enviar.</span>
+  </div>
+  <div class="assistant-controls">
+    <div class="assistant-tools">
+      <button ouiIconButton class="assistant-tool" label="Adjuntar archivos" [disabled]="blocked() || !attachmentsEnabled()" [title]="attachmentsEnabled() ? 'Adjuntar archivos' : 'Pendiente: adjuntar archivos'" (click)="attachmentRequested.emit()"><span class="material-symbols-outlined" aria-hidden="true">attach_file</span></button>
+      <button ouiIconButton class="assistant-tool" label="Dictar por micrófono" [disabled]="blocked() || !dictationEnabled()" [title]="dictationEnabled() ? 'Dictar por micrófono' : 'Pendiente: dictado por micrófono'" (click)="dictationRequested.emit()"><span class="material-symbols-outlined" aria-hidden="true">mic</span></button>
+      <button type="button" class="assistant-selection" aria-haspopup="dialog" [attr.aria-controls]="selectorId" [attr.aria-expanded]="expanded()" [disabled]="blocked()"
+        (click)="toggleSelector()" (keydown.arrowup)="openSelector($event)" (keydown.arrowdown)="openSelector($event)">
+        <span class="assistant-accent-dot" aria-hidden="true"></span>
+        @if (selectedModel(); as entry) { <span class="assistant-agent-name">{{ selectedAgent()?.name }}</span><span class="assistant-divider" aria-hidden="true">·</span><span class="assistant-model-name">{{ entry.name }}</span> }
+        @else { <span class="assistant-agent-name">Seleccionar agente y modelo</span> }
+        <span class="material-symbols-outlined" aria-hidden="true">{{ expanded() ? 'expand_less' : 'expand_more' }}</span>
+      </button>
+    </div>
+    <button type="submit" class="assistant-send" aria-label="Enviar mensaje" [disabled]="!canSubmit()"><span>Enviar</span><span class="material-symbols-outlined" aria-hidden="true">arrow_upward</span></button>
+  </div>
+</form>
+
+<ng-template #modelSelector>
+  <section class="assistant-selector orbita-chrome" [id]="selectorId" [style.max-height.px]="selectorHeight()" role="dialog" aria-label="Seleccionar agente y modelo">
+    <header class="assistant-selector-header">
+      <label><span class="material-symbols-outlined" aria-hidden="true">search</span><input #search type="search" placeholder="Buscar agente o modelo…" aria-label="Buscar agente o modelo" autocomplete="off" [value]="query()" (input)="query.set(search.value)"></label>
+      <span class="assistant-agent-count">{{ agents().length }} {{ agents().length === 1 ? 'agente' : 'agentes' }}</span>
+    </header>
+    <div class="assistant-selector-columns">
+      <div class="assistant-agent-column">
+        <div class="assistant-agent-list" role="group" aria-label="Agentes">
+          @for (agent of matchingAgents(); track agent.id) {
+            <button type="button" class="assistant-agent" [class.is-preview]="preview()?.id === agent.id" [attr.aria-pressed]="preview()?.id === agent.id" [attr.aria-label]="'Ver modelos de ' + agent.name"
+              (pointerenter)="browse(agent)" (focus)="browse(agent)" (click)="browse(agent)" (keydown)="navigateAgents($event)">
+              <span>@if (preview()?.id === agent.id) { <span class="assistant-accent-dot" aria-hidden="true"></span> }{{ agent.name }}</span>
+              @if (preview()?.id === agent.id) { <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span> }
+              @else { <span class="assistant-idle-dot" aria-hidden="true"></span> }
+            </button>
+          } @empty { <p class="assistant-empty">No hay agentes que coincidan.</p> }
+        </div>
+        <button type="button" class="assistant-add" [ouiPopover]="addAgentForm" [popoverConfig]="{position: 'top-start', gap: 8, width: 300, maxWidth: 'calc(100vw - 16px)', maxHeight: 'calc(100dvh - 32px)', autoFocus: true}" [disabled]="blocked()">
+          <span class="material-symbols-outlined" aria-hidden="true">add_circle</span>Añadir agente
+        </button>
+      </div>
+      <div class="assistant-model-column" role="group" [attr.aria-label]="preview() ? 'Modelos de ' + preview()?.name : 'Modelos'">
+        @if (preview(); as agent) {
+          @for (entry of matchingModels(); track entry.id) {
+            @let chosen = selection()?.agentId === agent.id && selection()?.modelId === entry.id;
+            <button type="button" class="assistant-model" [class.is-selected]="chosen" [attr.aria-pressed]="chosen" (click)="choose(agent, entry)">
+              <span><strong>{{ entry.name }}</strong><small>{{ entry.description }}</small></span>
+              @if (chosen) { <span class="material-symbols-outlined" aria-hidden="true">check_circle</span> }
+            </button>
+          } @empty { <p class="assistant-empty">No hay modelos que coincidan.</p> }
+        } @else { <p class="assistant-empty">Selecciona un agente para ver sus modelos.</p> }
+      </div>
+    </div>
+  </section>
+</ng-template>
+
+<ng-template #addAgentForm let-ref="ref">
+  <form class="assistant-add-form orbita-chrome" (submit)="addAgent($event, ref)">
+    <h2>Añadir agente</h2>
+    <label>Nombre del agente<input #newAgent type="text" required maxlength="80" autocomplete="off" [value]="agentName()" (input)="agentName.set(newAgent.value)"></label>
+    <label>Modelo<input #newModel type="text" required maxlength="120" autocomplete="off" [value]="modelName()" (input)="modelName.set(newModel.value)"></label>
+    @if (agentName().trim() && modelName().trim() && addError()) { <p role="status">{{ addError() }}</p> }
+    <footer><button type="button" (click)="ref.close()">Cancelar</button><button type="submit" [disabled]="blocked() || !!addError()">Añadir</button></footer>
+  </form>
+</ng-template>

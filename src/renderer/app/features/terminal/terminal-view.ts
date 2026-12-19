@@ -128,6 +128,13 @@ export class TerminalView {
         const agent = this.agent();
         return { icon: agent ? 'smart_toy' : 'terminal', label: this.session()?.profileName ?? (agent ? AGENTS[agent] : isBuiltinProfile(shell) ? BUILTIN_PROFILES[shell] : undefined), status, running };
     });
+    readonly agentState = computed(() => {
+        const agent = this.agent();
+        if (!agent) return null;
+        const header = this.headerState();
+        return { agent, running: header.running, status: this.waitingForStart() ? 'Pendiente de inicio' : header.status,
+            cwd: this.session()?.cwd ?? this.cwd() ?? null, projectId: this.projectId() ?? null };
+    });
     protected readonly directoryPrompt = signal<{ cwd: string; epoch: string } | null>(null);
     protected readonly directoryCwd = signal<string | null>(null);
     protected readonly directoryPosition = signal<{ top: number; row: number; height: number } | null>(null);

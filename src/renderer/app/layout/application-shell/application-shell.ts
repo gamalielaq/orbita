@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild, viewChildren } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, inject, signal, viewChild, viewChildren } from '@angular/core';
 import { ContextualPanel, IconButton, type PanelMode } from 'orbita-ui';
 import type { DesktopApi } from '../../../../shared/desktop-api';
 import type { Project } from '../../../../shared/project-api';
@@ -14,13 +14,18 @@ import { NavigationRail } from '../navigation-rail/navigation-rail';
 import { SettingsDialog } from '../../features/settings/settings-dialog';
 import { ProjectGit } from '../../features/projects/project-git';
 import { ShellStatus } from '../shell-status/shell-status';
-import { AgentLaunchDialog, type AgentSelection } from '../../features/terminal/agent-launch-dialog';
+import type { AgentSelection } from '../../features/terminal/agent-launch-dialog';
+import { AgentPanel } from '../../features/terminal/agent-panel';
+import { WorkspaceManager } from '../../features/workspaces/workspace-manager';
+import { AssistantComposer } from '../../features/assistant/assistant-composer';
+import { DEMO_ASSISTANT_AGENTS, DEMO_ASSISTANT_SELECTION, createDemoAssistantAgent } from '../../features/assistant/assistant-composer.demo';
+import type { AssistantAgentRequest } from '../../features/assistant/assistant-composer.types';
 
 declare global { interface Window { readonly desktop?: DesktopApi; } }
 
 @Component({
   selector: 'application-shell', standalone: true,
-  imports: [SpatialWorkspace, WorkspaceSwitcher, Welcome, ShellHeader, NavigationRail, ContextualPanel, IconButton, ProjectsWorkspace, ProjectGit, SettingsDialog, ShellStatus, AgentLaunchDialog],
+  imports: [SpatialWorkspace, WorkspaceSwitcher, Welcome, ShellHeader, NavigationRail, ContextualPanel, IconButton, ProjectsWorkspace, ProjectGit, SettingsDialog, ShellStatus, AgentPanel, WorkspaceManager, AssistantComposer],
   templateUrl: './application-shell.html',
 })
 export class ApplicationShell {
@@ -41,6 +46,8 @@ export class ApplicationShell {
   // Presentation gate only; authorization remains in Main. Demo keeps its stricter CSP.
   protected readonly projectPanelSupported = location.search === '' || location.search === '?welcome=1';
   protected readonly notice = signal('');
+  protected readonly assistantAgents = signal(DEMO_ASSISTANT_AGENTS);
+  protected readonly assistantInitialSelection = DEMO_ASSISTANT_SELECTION;
   private readonly legacyMode = signal<PanelMode>('hidden');
   private readonly legacyWidth = signal<number | undefined>(320);
   protected readonly panelMode = computed(() => this.welcome() ? 'hidden' : this.activeEntry()?.panel.mode ?? this.legacyMode());
@@ -74,14 +81,20 @@ export class ApplicationShell {
   private readonly spaces = viewChildren(SpatialWorkspace);
   private readonly switcher = viewChild(WorkspaceSwitcher);
   private readonly settingsDialog = viewChild(SettingsDialog);
+  private readonly workspaceManager = viewChild(WorkspaceManager);
+  private readonly assistantDocks = viewChildren<ElementRef<HTMLElement>>('assistantDock');
+  private readonly shellHost = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly activeWorkspaceId = computed(() => this.collection.state()?.activeId);
   protected readonly workspace = computed(() => {
-    const id = this.collection.state()?.activeId;
+    const id = this.activeWorkspaceId();
     return id ? this.spaces().find(space => space.initialLayout()?.id === id) : this.spaces()[0];
   });
   protected readonly live = computed(() => new Map(this.spaces().flatMap(space => {
     const id = space.initialLayout()?.id;
     return id ? [[id, space.liveTerminalCount()] as const] : [];
   })));
+  protected readonly agentEntries = computed(() => this.workspace()?.agentEntries() ?? []);
+  protected readonly projectNames = computed(() => new Map(this.projects.projects().map(project => [project.id, project.name])));
   private readonly injector = inject(Injector);
   private noticeTimer?: ReturnType<typeof setTimeout>;
 
@@ -94,6 +107,26 @@ export class ApplicationShell {
       }
     });
     destroy.onDestroy(() => clearTimeout(this.noticeTimer));
+    afterRenderEffect(onCleanup => {
+      const docks = this.assistantDocks();
+      const activeId = this.activeWorkspaceId();
+      const showing = !this.welcome();
+      const measure = () => {
+        let activeClearance: number | undefined;
+        for (const { nativeElement: dock } of docks) {
+          const slot = dock.parentElement;
+          const clearance = Math.ceil(dock.getBoundingClientRect().height) + 32;
+          slot?.style.setProperty('--shell-assistant-clearance', `${clearance}px`);
+          if (showing && slot?.dataset.workspaceId === activeId) activeClearance = clearance;
+        }
+        if (activeClearance === undefined) this.shellHost.style.removeProperty('--shell-assistant-clearance');
+        else this.shellHost.style.setProperty('--shell-assistant-clearance', `${activeClearance}px`);
+      };
+      const observer = new ResizeObserver(measure);
+      for (const dock of docks) observer.observe(dock.nativeElement);
+      measure();
+      onCleanup(() => observer.disconnect());
+    });
     afterNextRender(() => {
       if (!this.projectPanelSupported) return;
       const content = this.shellContent().nativeElement;
@@ -124,6 +157,8 @@ export class ApplicationShell {
   }
 
   protected showWorkspaces(): void { this.switcher()?.show(); }
+  protected manageWorkspaces(origin: HTMLElement): void { this.workspaceManager()?.open(origin); }
+  protected createFromManager(): void { this.switcher()?.startCreation(); }
 
   protected activateWorkspace(id: string): void {
     if (this.collection.activate(id)) { this.welcome.set(false); this.focusWorkspace(); }
@@ -131,20 +166,12 @@ export class ApplicationShell {
 
   protected readonly projectPanel = viewChild(ProjectsWorkspace);
 
-  protected async removeWorkspace(id: string): Promise<void> {
-    if (await this.collection.remove(id)) {
-      this.switcher()?.close();
-      this.focusWorkspace();
-    }
-  }
-
   protected readonly choosingFolder = signal(false);
   protected readonly workspaceLabels = computed(() => {
     const labels = new Map<string, string>();
     const used = new Set<string>();
     for (const entry of this.collection.state()?.workspaces ?? []) {
-      const project = this.projectForWorkspace(entry.projectId);
-      const base = project ? this.folderName(project) : entry.layout.name;
+      const base = entry.layout.name;
       let label = base;
       for (let index = 2; used.has(label); index++) label = base + ' (' + index + ')';
       used.add(label);
@@ -157,11 +184,16 @@ export class ApplicationShell {
     return project.directory.split(/[\\/]/).pop() || project.directory;
   }
 
-  protected async createWorkspace(kind: 'folder' | 'blank'): Promise<void> {
+  protected async createWorkspace(kind: 'folder' | 'blank' | {projectId: string}): Promise<void> {
     const state = this.collection.state();
     if (!state || state.workspaces.length >= 16 || this.collection.busy() || this.choosingFolder() || this.collection.closing() || !this.collection.writable()) return;
     let project: Project | undefined;
-    if (kind === 'folder') {
+    if (typeof kind === 'object') {
+      const state = this.projects.state();
+      if (!state?.observations.some(item => item.id === kind.projectId && item.availability === 'available')) return;
+      project = state.catalog.projects.find(item => item.id === kind.projectId);
+      if (!project) return;
+    } else if (kind === 'folder') {
       this.choosingFolder.set(true);
       try { project = await this.projects.chooseWorkspaceProject() ?? undefined; }
       finally { this.choosingFolder.set(false); }
@@ -183,6 +215,12 @@ export class ApplicationShell {
 
   protected openSettings(): void { void this.settingsDialog()?.open(); }
   protected launchAgent(selection: AgentSelection): void { this.welcome.set(false); this.workspace()?.openAgent(selection); }
+  protected focusAgent(id: string): void { this.workspace()?.focusAgent(id); }
+  protected assistantSent(): void { this.showNotice('Envío simulado recibido. El borrador se conserva.'); }
+  protected addAssistantAgent(request: AssistantAgentRequest): void {
+    this.assistantAgents.update(agents => [...agents, createDemoAssistantAgent(request)]);
+    this.showNotice('Agente simulado añadido al catálogo en memoria.');
+  }
 
   private focusWorkspace(): void { afterNextRender(() => this.workspace()?.restoreFocus(), { injector: this.injector }); }
 
@@ -201,8 +239,12 @@ export class ApplicationShell {
   }
 
   protected unavailable(feature: string): void {
+    this.showNotice(`${feature}: not available yet.`);
+  }
+
+  private showNotice(message: string): void {
     clearTimeout(this.noticeTimer);
-    this.notice.set(`${feature}: not available yet.`);
+    this.notice.set(message);
     this.noticeTimer = setTimeout(() => this.notice.set(''), 5000);
   }
 }

@@ -1,0 +1,34 @@
+<button #trigger #popoverTrigger="ouiPopover" type="button" class="shell-context-trigger agent-trigger" aria-haspopup="dialog" aria-controls="orbita-agent-panel"
+  [attr.aria-label]="'Agentes CLI de ' + workspaceName() + ': ' + runningCount() + ' en ejecución'" title="Agentes CLI del espacio actual"
+  [disabled]="disabled()" [ouiPopover]="content" [popoverConfig]="{position: 'bottom-end', gap: 10, maxWidth: 'calc(100vw - 16px)', maxHeight: 'calc(100dvh - 66px)'}">
+  <span class="agent-trigger-dot" [class.is-running]="runningCount() > 0" aria-hidden="true"></span>
+  <span class="material-symbols-outlined agent-trigger-icon" aria-hidden="true">smart_toy</span>
+  <span class="agent-trigger-label">{{ runningCount() }} {{ runningCount() === 1 ? 'agente CLI' : 'agentes CLI' }}</span>
+  <span class="material-symbols-outlined selector-chevron" aria-hidden="true">{{ popoverTrigger.expanded() ? 'expand_less' : 'expand_more' }}</span>
+</button>
+<ng-template #content>
+  <section id="orbita-agent-panel" class="agent-panel orbita-chrome" role="dialog" aria-labelledby="agent-panel-title">
+    <header class="agent-summary">
+      <div><h2 id="agent-panel-title">Agentes activos</h2><p>{{ runningCount() }} en ejecución · {{ entries().length }} en total</p></div>
+      <button type="button" disabled title="Pendiente: pausar agentes CLI">Pausar</button>
+    </header>
+    <div class="agent-list" [attr.aria-label]="'Terminales de agentes en ' + workspaceName()">
+      @for (entry of entries(); track entry.windowId) {
+        <button type="button" class="agent-row" [class.is-selected]="entry.selected" [attr.aria-current]="entry.selected ? 'true' : null"
+          [title]="entry.title + ' · ' + (entry.cwd ?? context(entry))" [disabled]="disabled()" [attr.aria-label]="'Enfocar ' + entry.title + '. ' + entry.status + '. ' + context(entry)" (click)="focus(entry)">
+          <span class="agent-dot" [class.is-running]="entry.running" aria-hidden="true"></span>
+          <span class="agent-copy"><strong>{{ names[entry.agent] }}</strong><span class="agent-context">{{ context(entry) }}</span></span>
+          <span class="agent-state">{{ entry.status }}</span>
+          <span class="material-symbols-outlined agent-open" aria-hidden="true">open_in_new</span>
+        </button>
+      } @empty {
+        <p class="agent-empty">Este espacio aún no tiene terminales de agentes. Abre una desde «Nuevo agente».</p>
+      }
+    </div>
+    <footer class="agent-footer">
+      <button type="button" class="agent-new" [disabled]="disabled()" (click)="create()"><span class="material-symbols-outlined" aria-hidden="true">smart_toy</span>Nuevo agente</button>
+      <button type="button" disabled title="Pendiente: gestión de permisos de agentes"><span class="material-symbols-outlined" aria-hidden="true">tune</span>Permisos</button>
+    </footer>
+  </section>
+</ng-template>
+<orbita-agent-launch-dialog [showTrigger]="false" [disabled]="disabled()" [defaultProfile]="defaultProfile()" [defaultProject]="defaultProject()" (launched)="launched.emit($event)" />
