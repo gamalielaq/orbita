@@ -12,6 +12,8 @@ Incorporación posterior: `features/workspaces/workspace-manager.{ts,html,scss}`
 
 Panel superior de agentes: `features/terminal/agent-panel.{ts,html,scss}` compone el Popover de 320px y el lanzador existente. `TerminalView.agentState` → `TerminalSlot.agentState()` → `SpatialWorkspace.agentEntries()` → Shell entrega una proyección de solo lectura de las terminales del espacio activo. El enfoque vuelve al marco existente; no hay polling ni cambios de lifecycle de PTY. Pausar/Permisos y las comprobaciones de ejecución siguen pendientes. [Alcance vigente](../especificaciones/fase-17.md#panel-superior-de-agentes).
 
+Compositor del asistente: `features/assistant/assistant-composer.{ts,html,scss}` es la UI reutilizable de escritura y selección; `.types.ts` contiene sus contratos y `.demo.ts` únicamente los fixtures locales. Shell aporta esos datos y eventos simulados y coloca una instancia por espacio visitado fuera del mundo transformado. Reutiliza IconButton/Popover y mide la separación de overlays inferiores; no modifica Main/Core, PTY o almacenamiento. [Alcance autorizado y pendientes](../especificaciones/compositor-asistente.md).
+
 ## Adaptación visual Floating (2026-12-18)
 
 Etapa de estructura y sistema visual autorizada, continuando con el alcance recibido tras confirmar el corte del punto 5. La aplicación sigue en 0.2.0 de desarrollo; el candidato empaquetado anterior no se regeneró. Orbita UI permanece 0.1.0, sin cambios de API, dependencias o defaults del paquete.

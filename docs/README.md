@@ -12,6 +12,8 @@ Fase 17: [lanzador CLI y evidencia histórica](especificaciones/fase-17.md) · [
 
 Fase 18: [configuración, persistencia y validación](especificaciones/fase-18.md).
 
+Asistente, UI de demostración autorizada: [compositor flotante, selector de agentes/modelos y límites](especificaciones/compositor-asistente.md). Datos simulados, sin transporte real ni historial; comprobaciones pendientes.
+
 Fase 19: **candidato local 0.2.0**, [build, prueba aislada y backup](especificaciones/fase-19.md) · [matriz de pruebas, fallos, artefactos y SHA-256](validacion/release-0.2.0/README.md). No instalado ni publicado.
 
 Orbita UI: [arquitectura y procedimiento de incorporación](arquitectura/orbita-ui.md) · [librería y catálogo](../projects/orbita-ui/README.md) · [validación](validacion/orbita-ui/README.md).

@@ -85,6 +85,14 @@ Por aprobación expresa, `layout.name` identifica al espacio en cabecera/selecto
 
 Se acordó mantener «Icono» y «Cambiar ruta» visibles pero deshabilitados hasta definir sus contratos y el impacto sobre proyectos compartidos. La incorporación se entrega sin pruebas, compilación, validaciones automatizadas o empaquetado por instrucción vigente. [Uso y pendientes](../especificaciones/fase-15.md#administrador-de-espacios).
 
+## Compositor del asistente simulado — ADR-025
+
+Por solicitud expresa se autoriza la UI del compositor y el selector ascendente de agentes/modelos, tomando la nueva plantilla de `docs/template/code.html`. Se mantiene como feature de presentación reutilizable con inputs/modelos/outputs, sin servicios de negocio, y consume los componentes/popovers públicos existentes de Orbita UI.
+
+El catálogo procede de fixtures separados del lanzador CLI real. «Añadir agente» usa un formulario local y actualiza solo el catálogo en memoria; «Enviar» emite un evento y una confirmación simulada conservando el borrador. Se acordó dejar adjuntos y micrófono visibles pero deshabilitados. No se implementan transporte, autenticación, historial, persistencia ni panel lateral del asistente.
+
+Shell coloca el dock fuera del mundo transformado y conserva una instancia por espacio visitado. La adaptación inferior mide la altura del componente y separa overlays sin modificar cámara, marcos o PTY. No se crean abstracciones de proveedor ni se amplía Orbita UI por datos de dominio. Sin pruebas, compilación o validaciones automatizadas por instrucción vigente; [contratos y pendientes](../especificaciones/compositor-asistente.md).
+
 ## Decisiones pendientes
 
 | Fase | Decisión pendiente | Evidencia necesaria |

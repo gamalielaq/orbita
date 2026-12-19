@@ -14,7 +14,7 @@ Main permite seleccionar un ejecutable local o usar la detección desde las entr
 
 ## Panel superior de agentes
 
-Referencia actual: `docs/template/code.html`, segundo popover de «Floating Workspace (Paneles abiertos)», situado a la derecha. La adaptación toma su ancho de **320px**, radio exterior de 20px, padding/gap de 10px, tarjeta de resumen interior de 14px, bloque de filas y pie con acciones. Usa los tokens de Órbita, Geist/Geist Mono y Material Symbols locales; mantiene el tema claro y ajusta el tamaño al viewport. Los otros paneles/terminales de la referencia no se rediseñan en este ajuste.
+Referencia usada: contenido anterior de `docs/template/code.html`, segundo popover de «Floating Workspace (Paneles abiertos)», situado a la derecha. La adaptación toma su ancho de **320px**, radio exterior de 20px, padding/gap de 10px, tarjeta de resumen interior de 14px, bloque de filas y pie con acciones. Usa los tokens de Órbita, Geist/Geist Mono y Material Symbols locales; mantiene el tema claro y ajusta el tamaño al viewport. Los otros paneles/terminales de la referencia no se rediseñan en este ajuste.
 
 ### Comportamiento acordado
 

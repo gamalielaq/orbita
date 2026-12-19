@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Compositor del asistente de demostración: dock inferior centrado de 590px, mascota Nébula, textarea de dos líneas, selección unificada y popover ascendente de 560px con columnas 5:7. Hover/foco sobre agentes cambia sus modelos; búsqueda, selección y alta local en memoria, con envío simulado que conserva el borrador.
+- Componente standalone con catálogo y contratos tipados, fixtures separados del lanzador CLI, reutilización de IconButton/Popover e instancias por espacio visitado. Shell separa overlays inferiores según la altura del dock. Adjuntos/micrófono pendientes; sin conexiones reales, autenticación, historial o panel lateral. Sin pruebas, compilación, validaciones automatizadas ni empaquetado por solicitud expresa.
 - Panel superior de agentes adaptado al popover derecho de 320px: resumen y filas de terminales CLI reales del espacio actual, contador reactivo, estado vacío y enfoque del marco existente. «Nuevo agente» reutiliza el lanzador con perfil/proyecto/worktree y ciclo modal compartido. Pausar y Permisos deshabilitados y pendientes por acuerdo; sin modelos, costes o tokens ficticios.
 - La adaptación de agentes se entrega sin ejecutar pruebas, compilaciones, validaciones automatizadas ni empaquetado. No añade dependencias, IPC ni persistencia; los recorridos que abrían directamente el lanzador superior quedan pendientes de adaptación.
 - Administrador de espacios basado en la nueva plantilla de 860 × 640px: modal centrado, lista/inspector 7:5, búsqueda, filtros, orden visual, edición de nombre/favorito e inicio preferido, eliminación con confirmación nativa y acceso al creador existente. Nombre visible basado en `layout.name`, sin renombrar carpetas/proyectos. Icono y cambio de ruta pendientes por acuerdo.

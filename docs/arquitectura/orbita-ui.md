@@ -128,8 +128,16 @@ Icono y cambio de ruta se mantienen deshabilitados por acuerdo. El código del a
 
 ## Panel superior de agentes CLI
 
-El segundo popover de la referencia actual `docs/template/code.html` se adapta en `features/terminal/agent-panel`: 320px, resumen escalonado, filas y pie. `PopoverDirective` aporta anclaje al extremo derecho, límites de viewport, Escape/clic exterior y foco. No se amplía la librería ni se incorpora una variante específica de agentes a sus componentes.
+El segundo popover de la referencia de agentes, contenido anterior de `docs/template/code.html`, se adapta en `features/terminal/agent-panel`: 320px, resumen escalonado, filas y pie. `PopoverDirective` aporta anclaje al extremo derecho, límites de viewport, Escape/clic exterior y foco. No se amplía la librería ni se incorpora una variante específica de agentes a sus componentes.
 
 El Shell entrega datos de solo lectura de las terminales de agentes del espacio activo. La feature presenta cantidades/estado/contexto reales y emite enfoque; el workspace selecciona el marco sin recrear su vista o PTY. «Nuevo agente» reutiliza el lanzador existente, ahora con disparador opcional y `ModalPanelDirective` para el ciclo y retorno al botón superior. Los tokens e iconos permanecen en el consumidor.
 
 La cabecera interna y el pie son composición propia de la feature dentro de la API libre de Popover. Pausa y permisos están deshabilitados por acuerdo; no se modelan precios, proveedores, modelos ni telemetría inexistentes. Sin dependencias, IPC o persistencia nuevos, y sin pruebas/compilación/validaciones automatizadas por instrucción vigente. [Uso y pendientes](../especificaciones/fase-17.md#panel-superior-de-agentes).
+
+## Compositor del asistente — datos simulados
+
+La nueva referencia `docs/template/code.html` se interpreta como un dock inferior de 590px y un selector ascendente de 560px, con columnas 5:7 y mascota Nébula. `features/assistant/AssistantComposer` es una UI standalone con catálogo por input, modelos de texto/selección y eventos tipados de envío/alta. No tiene servicios de negocio ni conexión con el catálogo CLI real. Su identidad y sus modelos de dominio permanecen fuera de Orbita UI.
+
+Reutiliza `IconButton`, `PopoverService` para anclar el selector al formulario completo y `PopoverDirective` para el alta anidada. Posición, límites, foco, Escape/clic exterior, anidamiento y destrucción se delegan a la infraestructura ya existente. La feature solo aporta composición de columnas, previsualización hover/foco, búsqueda, selección y campos. No requiere cambios de API, versión o dependencias del paquete.
+
+El Shell integra una instancia por espacio visitado, fuera de la transformación del mundo, y aporta fixtures aislados. Mide el dock para separar los overlays inferiores sin modificar el motor espacial ni las terminales. El envío es una confirmación local que conserva el borrador; el alta solo actualiza el catálogo simulado en memoria. Adjuntos/micrófono están pendientes y deshabilitados. Es UI autorizada expresamente, no una integración real de IA, historial o panel lateral. [Contrato, decisiones y comprobaciones pendientes](../especificaciones/compositor-asistente.md).
