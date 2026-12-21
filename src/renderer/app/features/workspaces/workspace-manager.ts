@@ -1,8 +1,8 @@
-import { Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
-import { IconButton, ModalPanelDirective } from 'orbita-ui';
+import { afterNextRender, Component, DestroyRef, ElementRef, Injector, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { IconButton, ModalPanelDirective, PanelHeader } from 'orbita-ui';
 import type { WorkspaceEntry } from '../../../../shared/workspace-api';
 import { WorkspaceCollectionService } from '../../workspace/workspace-collection.service';
-import { workspaceLastOpenedLabel } from '../../workspace/workspace-presentation';
+import { workspaceDirectory, workspaceLastOpenedLabel, workspaceProjectCount } from '../../workspace/workspace-presentation';
 import { ProjectService } from '../projects/project.service';
 import { SettingsService } from '../settings/settings.service';
 
@@ -17,7 +17,7 @@ interface WorkspaceDraft {
 
 @Component({
   selector: 'orbita-workspace-manager',
-  imports: [IconButton, ModalPanelDirective],
+  imports: [IconButton, ModalPanelDirective, PanelHeader],
   templateUrl: './workspace-manager.html',
   styleUrl: './workspace-manager.scss',
 })
@@ -30,6 +30,9 @@ export class WorkspaceManager {
   protected readonly settings = inject(SettingsService);
   private readonly projects = inject(ProjectService);
   private readonly modal = viewChild.required(ModalPanelDirective);
+  private readonly searchField = viewChild.required<ElementRef<HTMLInputElement>>('search');
+  private readonly injector = inject(Injector);
+  private readonly destroy = inject(DestroyRef);
   private readonly alphabetic = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
   private readonly now = signal(Date.now());
   private readonly operation = signal(false);
@@ -85,15 +88,12 @@ export class WorkspaceManager {
   protected label(entry: WorkspaceEntry): string { return this.labels().get(entry.layout.id) ?? entry.layout.name; }
   protected sessions(entry: WorkspaceEntry): number { return this.live().get(entry.layout.id) ?? 0; }
   protected path(entry: WorkspaceEntry): string {
-    return this.projects.projects().find(project => project.id === entry.projectId)?.directory ?? entry.layout.defaultTerminal.cwd ?? 'Sin ruta asociada';
+    return workspaceDirectory(entry, this.projects.projects()) ?? 'Sin ruta asociada';
   }
   protected icon(entry: WorkspaceEntry): string { return entry.projectId ? 'deployed_code' : entry.layout.windows.length ? 'terminal' : 'layers'; }
   protected lastUsed(entry: WorkspaceEntry): string { return workspaceLastOpenedLabel(entry.navigation?.lastOpenedAt, this.now()) || 'Sin registro'; }
   protected projectCount(entry: WorkspaceEntry): number {
-    const known = new Set(this.projects.projects().map(project => project.id));
-    const ids = this.projects.state()?.catalog.bindings.filter(binding => binding.workspaceId === entry.layout.id).map(binding => binding.projectId) ?? [];
-    if (entry.projectId) ids.push(entry.projectId);
-    return new Set(ids.filter(id => known.has(id))).size;
+    return workspaceProjectCount(entry, this.projects.projects(), this.projects.state()?.catalog.bindings ?? []);
   }
 
   protected select(entry: WorkspaceEntry): void {
@@ -112,7 +112,7 @@ export class WorkspaceManager {
   }
 
   protected requestCreation(): void {
-    if (this.blocked() || this.entries().length >= 16 || !this.canLeaveDraft()) return;
+    if (this.blocked() || !this.collection.canCreate() || !this.canLeaveDraft()) return;
     this.modal().close();
     this.createRequested.emit();
   }
@@ -125,7 +125,7 @@ export class WorkspaceManager {
         this.loadDraft(this.selected());
         this.message.set('Favorito actualizado.');
       } else this.message.set(this.collection.status() || 'No se pudo actualizar el favorito.');
-    } finally { this.operation.set(false); }
+    } finally { this.operation.set(false); this.restoreActionFocus(); }
   }
 
   protected async save(event: Event): Promise<void> {
@@ -154,7 +154,7 @@ export class WorkspaceManager {
       }
       this.loadDraft(this.entries().find(entry => entry.layout.id === draft.id));
       this.message.set('Cambios guardados.');
-    } finally { this.operation.set(false); }
+    } finally { this.operation.set(false); this.restoreActionFocus(); }
   }
 
   protected async remove(entry: WorkspaceEntry): Promise<void> {
@@ -173,13 +173,22 @@ export class WorkspaceManager {
       }
       this.loadDraft(this.selected() ?? this.entries().find(item => item.layout.id === this.collection.state()?.activeId) ?? this.entries()[0]);
       this.message.set(message);
-    } finally { this.operation.set(false); }
+    } finally { this.operation.set(false); this.restoreActionFocus(); }
   }
 
   private canLeaveDraft(): boolean {
     if (!this.dirty()) return true;
     this.message.set('Guarda o descarta los cambios del inspector antes de realizar otra acción.');
     return false;
+  }
+  private restoreActionFocus(): void {
+    if (this.destroy.destroyed) return;
+    afterNextRender(() => {
+      if (!this.modal().isOpen()) return;
+      const search = this.searchField().nativeElement;
+      const focused = search.ownerDocument.activeElement;
+      if (!focused || focused === search.ownerDocument.body || focused === search.closest('dialog')) search.focus({ preventScroll: true });
+    }, { injector: this.injector });
   }
   private loadDraft(entry: WorkspaceEntry | undefined): void {
     const draft = entry ? { id: entry.layout.id, name: entry.layout.name, favorite: entry.navigation?.favorite ?? false,

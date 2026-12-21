@@ -3,6 +3,38 @@
   "version": 1,
   "cli": { "analytics": false },
   "projects": {
+    "orbita-ui-docs": {
+      "projectType": "application",
+      "root": "projects/orbita-ui-docs",
+      "sourceRoot": "projects/orbita-ui-docs/src",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "projects/orbita-ui-docs/src/main.ts",
+            "index": "projects/orbita-ui-docs/src/index.html",
+            "tsConfig": "projects/orbita-ui-docs/tsconfig.json",
+            "styles": ["projects/orbita-ui-docs/src/styles.css"],
+            "assets": [
+              { "glob": "*.ts", "input": "projects/orbita-ui-docs/src/examples", "output": "examples" },
+              { "glob": "neutral.css", "input": "dist/orbita-ui/styles", "output": "examples" }
+            ],
+            "outputPath": "dist/orbita-ui-docs"
+          },
+          "configurations": {
+            "development": { "optimization": false, "sourceMap": true }
+          }
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "options": {
+            "buildTarget": "orbita-ui-docs:build:development",
+            "port": 4301,
+            "prebundle": { "exclude": ["orbita-ui"] }
+          }
+        }
+      }
+    },
     "workspace-espacial": {
       "projectType": "application",
       "root": "",

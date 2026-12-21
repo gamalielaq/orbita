@@ -4,6 +4,7 @@ import { existsSync, linkSync, unlinkSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { validateWorkspaceCollection, WorkspaceCollectionStore } from './workspace-collection.cjs';
 import type { WorkspaceCollection, WorkspaceCollectionLoad, WorkspaceSave } from '../../shared/workspace-api.js';
+import { WORKSPACE_LIMIT } from '../../shared/workspace-api.js';
 
 export const DATABASE_FILENAME = 'orbita.sqlite';
 const maxBytes = 4 * 1024 * 1024;
@@ -11,7 +12,8 @@ const version = (db: DatabaseSync) => db.prepare('PRAGMA user_version').get()?.u
 
 function read(db: DatabaseSync): WorkspaceCollection {
   if (version(db) !== 1) throw new Error('Unsupported database');
-  const rows = db.prepare('SELECT id, selected, configuration FROM workspaces ORDER BY ordinal LIMIT 17').all();
+  // Read one extra row so an oversized catalog is rejected rather than truncated.
+  const rows = db.prepare('SELECT id, selected, configuration FROM workspaces ORDER BY ordinal LIMIT ?').all(WORKSPACE_LIMIT + 1);
   const selected = rows.filter(row => row.selected === 1);
   if (selected.length !== 1) throw new Error('Invalid selection');
   const value = validateWorkspaceCollection({

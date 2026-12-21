@@ -1,8 +1,9 @@
 import { Component, computed, ElementRef, input, signal, output, viewChild } from '@angular/core';
 import { IconButton, ModalPanelDirective, PanelHeader, PopoverDirective } from 'orbita-ui';
-import type { Project, ProjectObservation } from '../../../shared/project-api';
+import type { Project, ProjectBinding, ProjectObservation } from '../../../shared/project-api';
 import type { WorkspaceCollection, WorkspaceEntry } from '../../../shared/workspace-api';
-import { workspaceLastOpenedLabel } from './workspace-presentation';
+import { WORKSPACE_LIMIT } from '../../../shared/workspace-api';
+import { workspaceDirectory, workspaceLastOpenedLabel, workspaceProjectCount } from './workspace-presentation';
 
 type WorkspaceFilter = 'all' | 'active' | 'favorites';
 interface WorkspaceGroup {
@@ -18,6 +19,7 @@ interface WorkspaceGroup {
 })
 export class WorkspaceSwitcher {
   readonly projects = input.required<readonly Project[]>();
+  readonly projectBindings = input<readonly ProjectBinding[]>([]);
   readonly countedProject = input<string | null>(null);
   readonly worktreeCount = input<number>();
   protected readonly projectById = computed(() => new Map(this.projects().map(project => [project.id, project])));
@@ -40,6 +42,7 @@ export class WorkspaceSwitcher {
   private readonly now = signal(Date.now());
   protected readonly workspaceQuery = signal('');
   protected readonly filter = signal<WorkspaceFilter>('all');
+  protected readonly workspaceLimit = WORKSPACE_LIMIT;
   protected readonly activeCount = computed(() => this.collection().workspaces.filter(entry => (this.live().get(entry.layout.id) ?? 0) > 0).length);
   protected readonly workspaceMatches = computed(() => {
     const query = this.workspaceQuery().trim().toLocaleLowerCase('es');
@@ -47,7 +50,7 @@ export class WorkspaceSwitcher {
       if (this.filter() === 'active' && !(this.live().get(entry.layout.id) ?? 0)) return false;
       if (this.filter() === 'favorites' && !entry.navigation?.favorite) return false;
       const name = this.labels().get(entry.layout.id) ?? entry.layout.name;
-      const directory = this.projectById().get(entry.projectId ?? '')?.directory ?? '';
+      const directory = workspaceDirectory(entry, this.projects()) ?? '';
       return `${name} ${directory}`.toLocaleLowerCase('es').includes(query);
     });
   });
@@ -76,6 +79,9 @@ export class WorkspaceSwitcher {
   protected openedLabel(entry: WorkspaceEntry): string {
     return workspaceLastOpenedLabel(entry.navigation?.lastOpenedAt, this.now());
   }
+
+  protected directory(entry: WorkspaceEntry): string { return workspaceDirectory(entry, this.projects()) ?? 'Sin proyecto'; }
+  protected projectCount(entry: WorkspaceEntry): number { return workspaceProjectCount(entry, this.projects(), this.projectBindings()); }
 
   readonly observations = input<readonly ProjectObservation[]>([]);
   protected readonly available = computed(() => new Set(this.observations()
@@ -117,7 +123,7 @@ export class WorkspaceSwitcher {
   }
 
   startCreation(): void {
-    if (this.busy() || !this.writable() || this.collection().workspaces.length >= 16) return;
+    if (this.busy() || !this.writable() || this.collection().workspaces.length >= this.workspaceLimit) return;
     this.popover().close();
     this.query.set('');
     this.modal().open(this.trigger().nativeElement);

@@ -1,6 +1,9 @@
 import type { TerminalProfile } from './terminal-api.js';
 import type { AgentId } from './agent-api.js';
 
+/** Existing catalog bound; independent of the number of live terminal sessions. */
+export const WORKSPACE_LIMIT = 16;
+
 export interface SavedTerminal { readonly profile: TerminalProfile | 'auto'; readonly cwd: string | null; readonly agent?: AgentId }
 export interface SavedWindow {
     readonly id: string; readonly kind: 'terminal'; readonly title: string;

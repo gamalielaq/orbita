@@ -3,7 +3,7 @@
   [workspaceReady]="workspace()?.ready() ?? false" [settingsEnabled]="!!collection.state()" (terminalRequested)="workspace()?.openTerminal()" (settingsRequested)="openSettings()"
   (dismissWelcome)="dismissWelcome()" (showWelcome)="showWelcome()" (pending)="unavailable($event)">
   @if (collection.state(); as catalog) {
-    <orbita-workspace-switcher [observations]="projects.state()?.observations ?? []" [collection]="catalog" [projects]="projects.projects()" [countedProject]="activeProjectId()" [worktreeCount]="projectPanel()?.worktreeCount()" [labels]="workspaceLabels()" [name]="workspaceLabels().get(catalog.activeId) ?? 'Espacios de trabajo'" [folderEnabled]="projects.writable() && !projects.busy() && !projects.draft()?.selection" [busy]="choosingFolder() || collection.busy() || collection.closing()" [writable]="collection.writable()" [live]="live()"
+    <orbita-workspace-switcher [observations]="projects.state()?.observations ?? []" [collection]="catalog" [projects]="projects.projects()" [projectBindings]="projects.state()?.catalog.bindings ?? []" [countedProject]="activeProjectId()" [worktreeCount]="projectPanel()?.worktreeCount()" [labels]="workspaceLabels()" [name]="workspaceLabels().get(catalog.activeId) ?? 'Espacios de trabajo'" [folderEnabled]="projects.writable() && !projects.busy() && !projects.draft()?.selection" [busy]="choosingFolder() || collection.busy() || collection.closing()" [writable]="collection.writable()" [live]="live()"
       (activated)="activateWorkspace($event)" (create)="createWorkspace($event)" (manageRequested)="manageWorkspaces($event)" />
   }
   <div shell-branches class="shell-branch-slot">

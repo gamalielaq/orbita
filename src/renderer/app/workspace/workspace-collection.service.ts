@@ -1,5 +1,6 @@
-import { DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import type { WorkspaceCollection, WorkspaceEntry, WorkspaceSave, WorkspaceSnapshot } from '../../../shared/workspace-api';
+import { WORKSPACE_LIMIT } from '../../../shared/workspace-api';
 import type { Settings } from '../../../shared/settings-api';
 import { WorkspaceTerminals } from '../features/terminal/workspace-terminals';
 import { SettingsService } from '../features/settings/settings.service';
@@ -19,6 +20,11 @@ export class WorkspaceCollectionService {
   readonly writable = signal(false);
   readonly busy = signal(false);
   readonly closing = signal(false);
+  readonly limit = WORKSPACE_LIMIT;
+  readonly canCreate = computed(() => {
+    const state = this.state();
+    return !!state && state.workspaces.length < this.limit && this.writable() && !this.busy() && !this.closing();
+  });
   private readonly sessions = inject(WorkspaceTerminals);
   private readonly api = window.desktop?.workspace;
   private readonly settings = inject(SettingsService);
@@ -111,7 +117,7 @@ export class WorkspaceCollectionService {
   async create(name: string, project?: { id: string; directory: string }): Promise<boolean> {
     const current = this.state();
     if (!current || !name.trim()) return false;
-    if (current.workspaces.length >= 16) { this.status.set('Se admite un máximo de 16 workspaces.'); return false; }
+    if (current.workspaces.length >= this.limit) { this.status.set(`Se admite un máximo de ${this.limit} espacios de trabajo.`); return false; }
     const id = crypto.randomUUID();
     const empty = blank(id, name.trim(), this.settings.value());
     const entry: WorkspaceEntry = project ? {

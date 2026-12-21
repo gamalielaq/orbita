@@ -1,18 +1,11 @@
 <dialog ouiModalPanel #panel="ouiModalPanel" class="workspace-manager orbita-chrome" aria-labelledby="workspace-manager-title" aria-describedby="workspace-manager-description"
   [closeOnEscape]="!working()" [closeOnOutsideClick]="!working() && !dirty()" (closed)="closed()" (keydown)="searchShortcut($event, search)">
-  <header class="manager-header">
-    <div class="manager-heading">
-      <span class="material-symbols-outlined manager-header-icon" aria-hidden="true">tune</span>
-      <div class="manager-heading-copy">
-        <div class="manager-title"><h2 id="workspace-manager-title">Administrar espacios de trabajo</h2><span class="manager-count">{{ entries().length }}</span></div>
-        <p id="workspace-manager-description">Renombra, fija favoritos, ordena o elimina espacios existentes</p>
-      </div>
-    </div>
-    <div class="manager-header-actions">
-      <button type="button" class="manager-primary manager-new" [disabled]="blocked() || entries().length >= 16" (click)="requestCreation()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Nuevo espacio</button>
-      <kbd aria-hidden="true">Esc</kbd>
-      <button ouiIconButton class="manager-close" label="Cerrar administrador de espacios" [disabled]="working()" (click)="panel.close()"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
-    </div>
+  <header ouiPanelHeader class="manager-header" heading="Administrar espacios de trabajo" subtitle="Renombra, fija favoritos, ordena o elimina espacios existentes"
+    headingId="workspace-manager-title" subtitleId="workspace-manager-description" [closeTemplate]="managerClose" (closeRequested)="panel.close()">
+    <span ouiPanelIcon class="material-symbols-outlined manager-header-icon" aria-hidden="true">tune</span>
+    <span ouiPanelActions class="manager-count" role="status" [attr.aria-label]="entries().length + ' espacios registrados'">{{ entries().length }}</span>
+    <button ouiPanelActions type="button" class="manager-primary manager-new" [disabled]="blocked() || !collection.canCreate()" (click)="requestCreation()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Nuevo espacio</button>
+    <kbd ouiPanelActions aria-hidden="true">Esc</kbd>
   </header>
 
   <div class="manager-toolbar">
@@ -54,7 +47,7 @@
         } @empty { <p class="manager-empty">{{ entries().length ? 'No hay espacios que coincidan con los filtros.' : 'No hay espacios disponibles.' }}</p> }
       </div>
       <footer class="manager-list-footer"><span>{{ matches().length }} de {{ entries().length }} espacios</span>
-        <label class="manager-sort">Orden:<select #sort aria-label="Ordenar espacios" [value]="order()" (change)="setOrder(sort.value)"><option value="recent">Recientes</option><option value="name">A–Z</option><option value="favorite">Favoritos</option></select></label>
+        <label class="manager-sort">Orden:<select #sort aria-label="Ordenar espacios" [value]="order()" (change)="setOrder(sort.value)"><option value="recent">Recientes</option><option value="name">A–Z</option><option value="favorite">Favoritos</option></select><span class="material-symbols-outlined" aria-hidden="true">expand_more</span></label>
       </footer>
     </section>
 
@@ -67,7 +60,7 @@
               <button type="button" class="manager-secondary" disabled title="Pendiente: personalización del icono">Icono</button>
             </div>
             <label class="manager-field">Nombre del espacio<input #name type="text" required maxlength="120" [value]="editDraft.name" [disabled]="blocked()" [attr.aria-invalid]="!validName()" aria-describedby="workspace-name-help" (input)="edit({name: name.value})"></label>
-            <p id="workspace-name-help" class="manager-field-help" [class.is-error]="!validName()">{{ validName() ? 'Identifica al espacio; no renombra el proyecto ni su carpeta.' : 'Escribe entre 1 y 120 caracteres, sin caracteres de control.' }}</p>
+            <p id="workspace-name-help" class="manager-field-help" [class.sr-only]="validName()" [class.is-error]="!validName()">{{ validName() ? 'Identifica al espacio; no renombra el proyecto ni su carpeta.' : 'Escribe entre 1 y 120 caracteres, sin caracteres de control.' }}</p>
             <div class="manager-field"><span>Ruta raíz</span><div class="manager-path-field"><span [title]="path(entry)">{{ path(entry) }}</span><button type="button" class="manager-secondary" disabled title="Pendiente: cambiar la ruta del espacio">Cambiar…</button></div></div>
             <div class="manager-toggles">
               <label class="manager-toggle"><span><strong>Fijar en Favoritos</strong><small>Mostrar arriba en el selector</small></span>
@@ -94,3 +87,6 @@
     } @else { <div class="manager-empty manager-inspector-empty" role="status">{{ collection.status() || 'Selecciona un espacio para administrarlo.' }}</div> }
   </div>
 </dialog>
+<ng-template #managerClose let-close="close">
+  <button ouiIconButton class="manager-close" label="Cerrar administrador de espacios" [disabled]="working()" (click)="close()"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+</ng-template>

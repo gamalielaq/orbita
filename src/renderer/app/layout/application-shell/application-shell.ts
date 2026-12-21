@@ -186,7 +186,7 @@ export class ApplicationShell {
 
   protected async createWorkspace(kind: 'folder' | 'blank' | {projectId: string}): Promise<void> {
     const state = this.collection.state();
-    if (!state || state.workspaces.length >= 16 || this.collection.busy() || this.choosingFolder() || this.collection.closing() || !this.collection.writable()) return;
+    if (!state || !this.collection.canCreate() || this.choosingFolder()) return;
     let project: Project | undefined;
     if (typeof kind === 'object') {
       const state = this.projects.state();

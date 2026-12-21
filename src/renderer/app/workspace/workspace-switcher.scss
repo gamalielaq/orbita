@@ -93,11 +93,13 @@ dialog::backdrop { background: color-mix(in srgb, var(--orbita-surface, black) 4
 
 // Expanded selector: the connected Popover still owns placement, dismissal and focus.
 .workspace-switch-panel.workspace-selector {
+  --line: color-mix(in srgb, var(--orbita-on-surface) 6%, transparent);
+  --selector-shadow: var(--orbita-panel-shadow);
   box-sizing: border-box; position: relative; display: flex; flex-direction: column;
   width: min(580px, 100vw - 16px); height: min(640px, 100dvh - 66px);
   max-width: 100%; max-height: 100%; overflow: hidden; padding: 12px; gap: 12px;
-  border-color: color-mix(in srgb, var(--orbita-outline-variant) 70%, var(--orbita-on-surface) 4%);
-  border-radius: 20px; box-shadow: 0 32px 80px var(--orbita-panel-shadow), 0 0 0 1px var(--line);
+  border-color: color-mix(in srgb, var(--orbita-on-surface) 11%, transparent);
+  border-radius: 20px; box-shadow: 0 32px 80px var(--selector-shadow), 0 0 0 1px color-mix(in srgb, var(--orbita-on-surface) 4%, transparent);
 
   .selector-header { display: flex; flex-direction: column; flex: none; gap: 10px; }
   .selector-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-inline: 2px; }
@@ -132,14 +134,14 @@ dialog::backdrop { background: color-mix(in srgb, var(--orbita-surface, black) 4
   .workspace-choice {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
     width: 100%; min-width: 0; min-height: 56px; height: 100%; padding: 10px;
-    border: 1px solid var(--line); border-radius: 12px; text-align: left;
+    border: 1px solid color-mix(in srgb, var(--orbita-on-surface) 5%, transparent); border-radius: 12px; text-align: left;
     background: color-mix(in srgb, var(--high) 55%, transparent);
     &:enabled:hover { background: var(--hover); border-color: var(--orbita-outline-variant); }
     &:disabled { opacity: .55; }
   }
-  .favorite-card .workspace-choice { min-height: 64px; padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--high) 80%, transparent); gap: 10px; }
+  .favorite-card .workspace-choice { min-height: 60px; padding: 12px; border-radius: 14px; border-color: var(--line); background: color-mix(in srgb, var(--high) 80%, transparent); gap: 10px; }
   .recent-card .workspace-choice { background: color-mix(in srgb, var(--high) 70%, transparent); }
-  .is-current .workspace-choice { border-color: var(--highlight); background: var(--hover); }
+  .is-current .workspace-choice, .is-current .workspace-choice:enabled:hover { border-color: color-mix(in srgb, var(--orbita-accent) 40%, transparent); background: var(--hover); }
   .tile { width: 32px; height: 32px; border-radius: 10px; font-size: 17px; color: var(--muted); }
   .is-current .tile { background: color-mix(in srgb, var(--orbita-accent) 15%, transparent); color: var(--orbita-accent); }
   .workspace-card-copy { min-width: 0; flex: 1; }
@@ -167,6 +169,7 @@ dialog::backdrop { background: color-mix(in srgb, var(--orbita-surface, black) 4
   .workspace-manage { padding-inline: 10px; color: var(--muted); }
   .workspace-manage:enabled:hover { background: var(--hover); color: var(--orbita-on-surface); }
 }
+:host-context(.dark) .workspace-selector { --selector-shadow: color-mix(in srgb, var(--orbita-panel-shadow) 25%, var(--orbita-scrim)); }
 @media (max-width: 520px) {
   .workspace-switch-panel.workspace-selector .selector-heading { flex-wrap: wrap; }
 }

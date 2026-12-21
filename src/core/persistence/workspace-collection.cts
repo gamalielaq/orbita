@@ -2,11 +2,11 @@ import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 import { replaceWorkspaceFile, validateWorkspace, WorkspaceStore } from './workspace-store.cjs';
 import type { WorkspaceCollection, WorkspaceCollectionLoad, WorkspaceEntry, WorkspaceSave, WorkspaceSnapshot } from '../../shared/workspace-api.js';
+import { WORKSPACE_LIMIT } from '../../shared/workspace-api.js';
 import type { Settings } from '../../shared/settings-api.js';
 
 export const WORKSPACE_COLLECTION_FILENAME = 'workspaces.json';
 const MAX_BYTES = 4 * 1024 * 1024;
-const MAX_WORKSPACES = 16;
 const malformed = () => new Error('El catálogo no coincide con el esquema de workspaces.');
 
 function fields(input: unknown, keys: readonly string[], optional: readonly string[] = []): Record<string, unknown> {
@@ -23,7 +23,7 @@ export function initialWorkspace(layout: WorkspaceSnapshot = {
 
 export function validateWorkspaceCollection(input: unknown): WorkspaceCollection {
   const data = fields(input, ['schemaVersion', 'activeId', 'workspaces']);
-  if (data.schemaVersion !== 2 || typeof data.activeId !== 'string' || !Array.isArray(data.workspaces) || !data.workspaces.length || data.workspaces.length > MAX_WORKSPACES) throw malformed();
+  if (data.schemaVersion !== 2 || typeof data.activeId !== 'string' || !Array.isArray(data.workspaces) || !data.workspaces.length || data.workspaces.length > WORKSPACE_LIMIT) throw malformed();
   const ids = new Set<string>();
   const workspaces = data.workspaces.map((item: unknown): WorkspaceEntry => {
     const data = fields(item, ['layout', 'panel', 'projectId'], ['navigation']);

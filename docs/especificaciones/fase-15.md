@@ -46,7 +46,7 @@ El ajuste inicial del creador pasó build estricto, Orbita UI 25/25, consumo APF
 
 ## Selector expandido: Favoritos y Recientes
 
-Referencia: `docs/template/stitch_rbita_spatial_developer_workspace (1)/code.html`. Se conserva la apertura desde el selector superior existente, el Popover conectado de Orbita UI y el creador modal. Dimensiones preferidas **580 × 640 px**, radio de 20px, padding de 12px, dos columnas con gap de 8px, cabecera con filtros y búsqueda, scroll únicamente del contenido y pie fijo. El viewport limita el tamaño; en estrecho los controles se envuelven y las tarjetas pasan a una columna. Superficies, acento, Geist/Geist Mono e iconos proceden de los recursos y tokens actuales.
+Referencia vigente: `docs/template/stitch_rbita_spatial_developer_workspace/workspace_selector_c_expanded_selector_expandido/code.html`. Se conserva la apertura desde el selector superior existente mediante `PopoverDirective` y el creador modal. Dimensiones preferidas **580 × 640 px**, radio de 20px, padding de 12px, dos columnas con gap de 8px, cabecera con filtros y búsqueda, scroll únicamente del contenido y pie fijo. El viewport limita el tamaño; en estrecho los controles se envuelven y las tarjetas pasan a una columna. Superficies, acento, Geist/Geist Mono e iconos proceden de los recursos y tokens actuales.
 
 ### Comportamiento acordado
 
@@ -54,6 +54,7 @@ Referencia: `docs/template/stitch_rbita_spatial_developer_workspace (1)/code.htm
 - **Recientes:** los dos últimos espacios abiertos que no son favoritos, en orden de última apertura. Se registra la apertura efectiva al iniciar Órbita, crear o cambiar de espacio, conservando el favorito guardado.
 - **Todos los espacios:** los restantes, A–Z. Cada espacio aparece una sola vez en el panel. Los espacios antiguos sin fecha no reciben un historial inventado.
 - **Todos / Activos / Favoritos:** filtros operativos combinables con búsqueda por nombre y directorio. «Activos» cuenta espacios con al menos una sesión de terminal viva, independientemente del espacio seleccionado. El check señala el espacio seleccionado; los indicadores y contadores de sesiones son reales.
+- Las tarjetas conservan el acento y check del espacio actual también durante hover. Muestran el directorio registrado o inicial y los recuentos reales de sesiones/proyectos. Selector e inspector comparten las funciones de presentación, sin consultas nuevas al filesystem o a Git.
 - **Nuevo espacio:** mantiene el flujo de creación actual y el límite existente de 16 espacios. No se amplía a los 24 datos ficticios de la referencia.
 - **Administrar espacios:** abre el administrador modal existente en el mismo documento. Cierra el Popover y conserva el selector superior como destino de retorno de foco.
 
@@ -76,7 +77,9 @@ Por solicitud expresa, **no se ejecutaron pruebas, compilaciones ni validaciones
 
 ## Administrador de espacios
 
-Referencia usada para el administrador: contenido anterior de `docs/template/code.html`, «Administrar espacios de trabajo». Modal centrado de **860 × 640 px**, radio de 20px, encabezado con icono/título/contador/Nuevo espacio/Esc/X, barra de búsqueda y filtros, cuerpo 7:5 con lista e inspector y acciones inferiores. Reutiliza los colores semánticos actuales, Geist/Geist Mono y los iconos locales. El viewport limita sus dimensiones; por debajo de 800px las columnas se apilan con scroll. No se copian los proyectos/contadores ficticios ni se cargan los CDN de la referencia.
+Referencia vigente: `docs/template/stitch_rbita_spatial_developer_workspace/workspace_selector_c_administrar_espacios_de_trabajo/code.html`. Modal centrado de **860 × 640 px**, radio de 20px, encabezado con icono/título/contador/Nuevo espacio/Esc/X, barra de búsqueda y filtros, cuerpo 7:5 con lista e inspector y acciones inferiores. Reutiliza los colores semánticos actuales, Geist/Geist Mono y los iconos locales. El viewport limita sus dimensiones; por debajo de 800px las columnas se apilan con scroll. No se copian los proyectos/contadores ficticios ni se cargan los CDN de la referencia.
+
+Se reutiliza **PanelHeader sin ampliar su API**. Su contrato actual no ofrece un slot de contador junto al título; se consultó esa limitación y se eligió expresamente colocar el contador **al inicio del grupo de acciones**. Es la excepción acordada a esa ubicación de la plantilla. Icono, título, subtítulo, acciones y presentación de cierre consumen las capacidades y tokens ya existentes; los estilos de la adaptación siguen en Órbita.
 
 ### Acciones y estados
 
@@ -93,13 +96,27 @@ El inspector mantiene un borrador. Antes de cambiar de fila, crear, eliminar o u
 
 ### Responsabilidades y persistencia
 
-`features/workspaces/workspace-manager.{ts,html,scss}` contiene presentación, filtros y borrador del administrador. `ApplicationShell` lo compone y coordina su apertura con `WorkspaceSwitcher`. `workspace/workspace-presentation.ts` comparte únicamente la etiqueta temporal de último uso entre ambas vistas.
+`features/workspaces/workspace-manager.{ts,html,scss}` contiene presentación, filtros y borrador del administrador. `ApplicationShell` lo compone y coordina su apertura con `WorkspaceSwitcher`. `workspace/workspace-presentation.ts` comparte la etiqueta temporal de último uso, resolución del directorio y recuento de proyectos entre ambas vistas. `WorkspaceCollectionService` conserva el catálogo como fuente única; la agrupación y los filtros son estado derivado, no otro almacén.
 
-`ModalPanelDirective` sigue siendo la única responsable de showModal/close, Escape, descarte exterior, estado y retorno de foco. El administrador usa un encabezado nativo personalizado para reproducir título/contador y acciones; su X llama a la misma directiva. No se amplía Orbita UI ni se cambia el encabezado de otros paneles.
+`ModalPanelDirective` sigue siendo la única responsable de showModal/close, Escape, descarte exterior, estado y retorno de foco. El administrador usa `PanelHeader`; el template de la X emite su intención de cierre y esta llama a la misma directiva. No se amplía ni rediseña la infraestructura modal o la librería base, ni se cambia el encabezado de otros paneles.
+
+La lista y el contenido del inspector disponen de scroll interno y mantienen accesibles sus acciones inferiores. Si una operación o eliminación deja el foco en el documento/diálogo, se recupera en la búsqueda del administrador; no se roba el foco cuando ya está en otro control. El cierre continúa devolviéndolo al selector mediante la directiva compartida.
 
 `WorkspaceCollectionService.updateDetails` guarda nombre/favorito mediante la cola de modificaciones existente, espera el resultado y preserva las actualizaciones de geometría de terminales durante el IPC. Main/Core conservan las validaciones del catálogo, origen/generación, baja confirmada y transacción SQLite. No hay nuevos canales, tablas, dependencias o cambios de formato.
 
 Catálogo y preferencias son almacenes independientes. Si se guardan nombre/favorito pero falla el espacio de inicio, se comunica el resultado parcial y solo queda pendiente la preferencia en el borrador para reintentar. No se anuncia una transacción conjunta ni se revierten escrituras válidas. El modo de solo lectura deshabilita las escrituras correspondientes.
+
+### Límite actual de 16 espacios: justificación y alcance
+
+Se rastreó el límite antes de cualquier cambio de capacidad y se informó al usuario. **Se conserva en 16**; el contador ficticio de 24 de las plantillas no se convierte en un cambio de producto.
+
+- Es una política explícita de validación del catálogo, no un límite de SQLite ni del diseño de los paneles. Acota el número de configuraciones admitidas y de espacios/vistas que pueden permanecer retenidos durante la ejecución. El catálogo tiene además un límite independiente de 4MiB y cada layout admite hasta 64 marcos.
+- El valor se centraliza como `WORKSPACE_LIMIT = 16` en el contrato compartido, sin alterar su número ni el formato almacenado. Core valida la longitud con esa constante; el renderer la usa para creación/estado de disponibilidad. `WorkspaceCollectionService.canCreate` concentra la disponibilidad para las operaciones de creación del Shell/administrador.
+- SQLite lee `WORKSPACE_LIMIT + 1` filas: las 17 sirven para detectar un catálogo que exceda el límite y rechazarlo, en lugar de truncarlo silenciosamente. La consulta se parametriza; no cambia tablas, transacciones o `user_version`.
+- Existe otra política separada `MAX_TERMINAL_SESSIONS = 16`, aplicada en Main/Core de terminales. Limita PTY vivas simultáneas, incluso repartidas entre espacios; no exige que el catálogo y las sesiones tengan el mismo máximo.
+- No se encontró una medición, razón de hardware o decisión documentada que justifique específicamente **16** como el máximo necesario para espacios. El motivo verificable es la política de acotación del código existente; no se presenta como un techo técnico inevitable o un benchmark.
+
+Ampliarlo requerirá una decisión explícita y revisar validación/lectura del catálogo, carga y retención de vistas, compatibilidad de datos y evidencia de rendimiento. No se realiza esa ampliación en este ajuste ni se modifica el límite de terminales.
 
 ### Pendientes acordados
 
@@ -108,3 +125,5 @@ Catálogo y preferencias son almacenes independientes. Si se guardan nombre/favo
 - [ ] Comprobar posteriormente diseño/foco/teclado, nombres y favoritos persistidos, inicio preferido, fallos parciales, eliminación/cancelación y continuidad de sesiones.
 
 **No se ejecutaron pruebas, compilaciones, validaciones automatizadas ni empaquetado para esta incorporación**, conforme a la indicación vigente. La implementación y sus estados están pendientes de comprobación en ejecución; los resultados históricos anteriores no la validan.
+
+La consolidación posterior con las dos plantillas de `stitch_rbita_spatial_developer_workspace` mantiene esa misma restricción. Quedan pendientes la comprobación visual de ambos paneles y los recorridos de búsqueda/favoritos/selección/creación, guardado y sincronización, límite 16, confirmación/cancelación de baja con sesiones activas y conservación de archivos físicos. No se altera la aplicación de documentación ni funcionalidades ajenas a espacios de trabajo.

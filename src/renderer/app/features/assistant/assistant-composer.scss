@@ -9,6 +9,7 @@
   --oui-text: var(--orbita-on-surface); --oui-focus: var(--orbita-accent);
   display: block; min-width: 0; container-type: inline-size; font: 400 12px/18px 'Geist', sans-serif;
 }
+*, *::before, *::after { box-sizing: border-box; }
 button, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; transition: background-color 140ms, color 140ms, border-color 140ms; }
 button:disabled { opacity: .45; cursor: not-allowed; }

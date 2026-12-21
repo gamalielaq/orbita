@@ -36,13 +36,13 @@
                 @let terminals = entry.layout.windows.length;
                 @let worktrees = project && project.id === countedProject() ? worktreeCount() : undefined;
                 <div class="workspace-card" [class.favorite-card]="group.kind === 'favorite'" [class.recent-card]="group.kind === 'recent'" [class.is-current]="active">
-                  <button type="button" class="workspace-choice" [attr.aria-current]="active ? 'true' : null" [disabled]="busy()" (click)="close(); activated.emit(id)" [title]="project?.directory ?? label">
+                  <button type="button" class="workspace-choice" [attr.aria-current]="active ? 'true' : null" [disabled]="busy()" (click)="close(); activated.emit(id)" [title]="directory(entry)">
                     @if (group.kind === 'favorite') {
                       <span class="material-symbols-outlined tile" aria-hidden="true">{{ project ? 'deployed_code' : terminals ? 'terminal' : 'layers' }}</span>
                     }
                     <span class="workspace-card-copy">
                       <span class="workspace-choice-heading"><span>{{ label }}</span></span>
-                      <span class="workspace-card-details"><span class="path">{{ project?.directory ?? 'Sin proyecto' }}</span><span class="workspace-session-total">· {{ sessions }} ses.</span></span>
+                      <span class="workspace-card-details"><span class="path">{{ directory(entry) }}</span><span class="workspace-session-total">· {{ active ? sessions + ' ses.' : projectCount(entry) + ' proy.' }}</span></span>
                     </span>
                     <span class="workspace-card-state" aria-hidden="true">
                       @if (active) { <span class="material-symbols-outlined current-mark">check</span> }
@@ -63,10 +63,10 @@
         <p class="workspace-selector-empty" role="status">{{ workspaceQuery().trim() ? 'No hay espacios que coincidan con la búsqueda.' : filter() === 'active' ? 'No hay espacios con sesiones activas.' : filter() === 'favorites' ? 'No hay espacios favoritos. Puedes gestionarlos en Administrar espacios.' : 'No hay espacios de trabajo disponibles.' }}</p>
       }
     </div>
-    @if (collection().workspaces.length >= 16) { <p class="selector-notice">Límite de 16 espacios alcanzado.</p> }
+    @if (collection().workspaces.length >= workspaceLimit) { <p class="selector-notice">Límite de {{ workspaceLimit }} espacios alcanzado.</p> }
     @if (!writable()) { <p class="selector-notice">Espacios en modo de solo lectura.</p> }
     <footer class="selector-footer">
-      <button type="button" class="workspace-new" [disabled]="!writable() || busy() || collection().workspaces.length >= 16" (click)="startCreation()">
+      <button type="button" class="workspace-new" [disabled]="!writable() || busy() || collection().workspaces.length >= workspaceLimit" (click)="startCreation()">
         <span class="material-symbols-outlined" aria-hidden="true">add_circle</span>Nuevo espacio
       </button>
       <button type="button" class="workspace-manage" [disabled]="busy()" (click)="manage()">
