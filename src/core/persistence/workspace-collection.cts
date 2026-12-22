@@ -2,7 +2,7 @@ import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 import { replaceWorkspaceFile, validateWorkspace, WorkspaceStore } from './workspace-store.cjs';
 import type { WorkspaceCollection, WorkspaceCollectionLoad, WorkspaceEntry, WorkspaceSave, WorkspaceSnapshot } from '../../shared/workspace-api.js';
-import { WORKSPACE_LIMIT } from '../../shared/workspace-api.js';
+import { WORKSPACE_ICONS, WORKSPACE_LIMIT } from '../../shared/workspace-api.js';
 import type { Settings } from '../../shared/settings-api.js';
 
 export const WORKSPACE_COLLECTION_FILENAME = 'workspaces.json';
@@ -26,7 +26,9 @@ export function validateWorkspaceCollection(input: unknown): WorkspaceCollection
   if (data.schemaVersion !== 2 || typeof data.activeId !== 'string' || !Array.isArray(data.workspaces) || !data.workspaces.length || data.workspaces.length > WORKSPACE_LIMIT) throw malformed();
   const ids = new Set<string>();
   const workspaces = data.workspaces.map((item: unknown): WorkspaceEntry => {
-    const data = fields(item, ['layout', 'panel', 'projectId'], ['navigation']);
+    const data = fields(item, ['layout', 'panel', 'projectId'], ['navigation', 'icon']);
+    const icon = WORKSPACE_ICONS.find(item => item === data.icon);
+    if (Object.hasOwn(data, 'icon') && !icon) throw malformed();
     const { layout, panel, projectId } = data;
     const snapshot = validateWorkspace(layout);
     const { mode, width } = fields(panel, ['mode', 'width']);
@@ -41,7 +43,7 @@ export function validateWorkspaceCollection(input: unknown): WorkspaceCollection
         !Number.isSafeInteger(lastOpenedAt) || lastOpenedAt < 0 || lastOpenedAt > 8640000000000000))) throw malformed();
       navigation = { favorite, lastOpenedAt };
     }
-    return { layout: snapshot, projectId, panel: { mode, width }, ...(navigation ? { navigation } : {}) };
+    return { layout: snapshot, projectId, panel: { mode, width }, ...(icon ? { icon } : {}), ...(navigation ? { navigation } : {}) };
   });
   if (!ids.has(data.activeId)) throw malformed();
   return { schemaVersion: 2, activeId: data.activeId, workspaces };

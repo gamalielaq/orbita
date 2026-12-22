@@ -92,7 +92,7 @@ export class WorkspaceCollectionService {
     return this.updateDetails(id, { name });
   }
 
-  async updateDetails(id: string, patch: { readonly name?: string; readonly favorite?: boolean }): Promise<boolean> {
+  async updateDetails(id: string, patch: { readonly name?: string; readonly favorite?: boolean; readonly icon?: WorkspaceEntry['icon']; readonly root?: { id: string; directory: string } }): Promise<boolean> {
     if (!this.state()?.workspaces.some(entry => entry.layout.id === id)) return false;
     const name = patch.name?.trim();
     if (name !== undefined && (!name || name.length > 120 || /[\u0000-\u001f]/.test(name))) {
@@ -101,7 +101,10 @@ export class WorkspaceCollectionService {
     }
     return this.change(value => ({ ...value, workspaces: value.workspaces.map(entry => entry.layout.id === id ? {
       ...entry,
-      ...(name === undefined ? {} : { layout: { ...entry.layout, name } }),
+      ...(patch.root ? { projectId: patch.root.id } : {}),
+      ...(patch.icon ? { icon: patch.icon } : {}),
+      layout: { ...entry.layout, name: name ?? entry.layout.name,
+        defaultTerminal: patch.root ? { ...entry.layout.defaultTerminal, cwd: patch.root.directory } : entry.layout.defaultTerminal },
       ...(patch.favorite === undefined ? {} : { navigation: {
         favorite: patch.favorite, lastOpenedAt: entry.navigation?.lastOpenedAt ?? null,
       } }),

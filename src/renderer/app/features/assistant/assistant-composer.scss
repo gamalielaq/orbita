@@ -72,6 +72,10 @@ textarea::placeholder { color: color-mix(in srgb, var(--assistant-muted) 75%, tr
 .assistant-model small { color: var(--assistant-muted); font: 10.5px/16px 'Geist Mono', monospace; }
 .assistant-model .material-symbols-outlined { color: var(--orbita-accent); font-size: 16px; }
 .assistant-empty { margin: 0; padding: 8px; color: var(--assistant-muted); font-size: 11px; line-height: 16px; }
+.assistant-catalog-status { display: flex; align-items: flex-start; gap: 4px; flex: none; }
+.assistant-catalog-status .assistant-empty { flex: 1; min-width: 0; }
+.assistant-catalog-refresh { flex: none; margin-top: 4px; padding: 4px 6px; border: 1px solid var(--assistant-line); border-radius: 8px; color: var(--assistant-muted); font-size: 10px; }
+.assistant-catalog-refresh:enabled:hover { color: var(--orbita-accent); background: var(--assistant-hover); }
 .assistant-add-form { display: flex; flex-direction: column; gap: 12px; padding: 14px; background: var(--orbita-surface-container); color: var(--orbita-on-surface); border: 1px solid var(--orbita-outline-variant); border-radius: 14px; box-shadow: 0 16px 40px var(--orbita-panel-shadow); font: 12px/18px 'Geist', sans-serif; }
 .assistant-add-form h2 { margin: 0; font-size: 13px; font-weight: 600; }
 .assistant-add-form label { display: flex; flex-direction: column; gap: 6px; color: var(--assistant-muted); font-size: 11px; }
@@ -92,3 +96,16 @@ textarea::placeholder { color: color-mix(in srgb, var(--assistant-muted) 75%, tr
   .assistant-agent, .assistant-model, .assistant-add { padding-inline: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+
+.chat {
+ position:absolute; bottom:calc(100% + 8px); left:0; right:0;
+ max-height:min(420px, 100dvh - 216px); overflow:auto; padding:14px;
+ color:var(--orbita-on-surface); background:var(--orbita-surface-container);
+ border:1px solid var(--assistant-line); border-radius:16px;
+ box-shadow:0 12px 40px var(--orbita-panel-shadow);
+ .chat-controls { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+ article { padding:10px 0; border-bottom:1px solid var(--assistant-line); }
+ p, pre { margin:6px 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+ pre { padding:10px; background:var(--assistant-card); }
+ button, select { background:var(--assistant-card); color:inherit; border-radius:7px; padding:6px; max-width:100%; }
+}

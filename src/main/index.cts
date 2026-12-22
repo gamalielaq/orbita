@@ -1,4 +1,5 @@
-import { app, type BrowserWindow } from 'electron';
+import { registerChat } from './chat-ipc.cjs';
+import { app, dialog, type BrowserWindow } from 'electron';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { DATABASE_FILENAME } from '../core/persistence/workspace-database.cjs';
@@ -15,10 +16,12 @@ import { SettingsStore } from '../core/persistence/settings-store.cjs';
 import { registerProjectIpc } from './project-ipc.cjs';
 import { registerWorkspaceIpc } from './workspace-ipc.cjs';
 import { configureStorage, installerStartup } from './installation.cjs';
+import { registerAssistantIpc } from './assistant-ipc.cjs';
 
 let mainWindow: BrowserWindow | null = null;
 const terminalLab = process.argv.includes('--terminal-lab');
 let quitting = false;
+let chatBridge:ReturnType<typeof registerChat>;
 
 function openWindow(terminal: ReturnType<typeof registerTerminalIpc>, workspace: ReturnType<typeof registerWorkspaceIpc>): void {
     const window = createWindow();
@@ -29,7 +32,14 @@ function openWindow(terminal: ReturnType<typeof registerTerminalIpc>, workspace:
     const firstStart = [layoutPath, collectionPath, join(app.getPath('userData'), DATABASE_FILENAME)].every(path => !existsSync(path) && !existsSync(`${path}.bak`));
     const mode = terminalLab ? 'lab' : process.argv.includes('--welcome') || (firstStart && !process.argv.includes('--workspace')) ? 'welcome' : 'workspace';
     terminal.allow(window.webContents, mode);
-    if (!terminalLab) workspace.protectClose(window);
+    if (!terminalLab) {
+      window.on('close',event=>{
+        if(chatBridge.chat.count()&&dialog.showMessageBoxSync(window,{message:'¿Cancelar los turnos del asistente y cerrar?',buttons:['Continuar trabajando','Cerrar'],defaultId:0,cancelId:0})!==1){
+          event.preventDefault();quitting=false;
+        }
+      });
+      workspace.protectClose(window,async()=>{await chatBridge.chat.abort();await terminal.shutdown();});
+    }
     void loadUi(window, mode).catch((error: unknown) => {
         console.error('No se pudo iniciar la interfaz. Ejecuta npm run build primero.', error);
         app.exit(1);
@@ -51,6 +61,7 @@ void app.whenReady().then(async () => {
     registerAgentIpc(() => terminalLab ? null : mainWindow, agents);
     const settings = new SettingsStore(app.getPath('userData'));
     registerSettingsIpc(() => terminalLab ? null : mainWindow, settings);
+    const assistant = registerAssistantIpc(() => terminalLab ? null : mainWindow);
     const terminal = registerTerminalIpc(undefined, () => refresh(), projects.terminalDirectory, id => workspaceAllowed(id), profiles, agents);
     const workspace = registerWorkspaceIpc(app.getPath('userData'), () => terminalLab ? null : mainWindow,
         (snapshot, scoped) => mainWindow ? terminal.snapshot(mainWindow.webContents, snapshot, scoped) : snapshot,
@@ -59,10 +70,12 @@ void app.whenReady().then(async () => {
             settings: async () => (await settings.read()).settings,
             sessionCount: (owner, id) => terminal.workspaceCount(owner.webContents, id),
             removed: async (owner, id) => {
+                await chatBridge.chat.remove(id).catch(()=>{});
                 if (!owner.isDestroyed()) terminal.closeWorkspace(owner.webContents, id);
                 await projects.removeWorkspace(id).catch(() => {}); // Reconcile on the next load if the catalog is read-only.
             },
         } });
+    chatBridge=registerChat(app.getPath('userData'),()=>terminalLab?null:mainWindow,workspace.chatRoot,projects.chatDirectory);
     workspaceAllowed = workspace.hasWorkspace;
     refresh = workspace.refresh;
     let nativeShutdown: Promise<void> | undefined;
@@ -71,7 +84,7 @@ void app.whenReady().then(async () => {
         if (mainWindow && !terminalLab) { event.preventDefault(); quitting = true; mainWindow.close(); return; }
         if (nativeDrained) return;
         event.preventDefault();
-        nativeShutdown ??= Promise.all([terminal.shutdown(), workspace.shutdown().catch(() => console.warn('Error al cerrar SQLite.'))]).then(() => { nativeDrained = true; app.quit(); });
+        nativeShutdown ??= Promise.all([terminal.shutdown(), chatBridge.shutdown(), assistant.shutdown(), workspace.shutdown().catch(() => console.warn('Error al cerrar SQLite.'))]).then(() => { nativeDrained = true; app.quit(); });
     });
     openWindow(terminal, workspace);
     app.on('activate', () => { if (!mainWindow && !quitting) openWindow(terminal, workspace); });

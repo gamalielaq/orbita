@@ -204,6 +204,7 @@ export function registerProjectIpc(directory: string, getWindow: () => BrowserWi
         console.warn('No se pudieron reconciliar las asociaciones de proyectos.');
       });
     },
+    chatDirectory: (id:string)=>manager.registeredDirectory(id),
     legacyProject: async () => (await manager.load()).catalog.activeProjectId,
     removeWorkspace: (id: string) => manager.reconcile(id, []),
     async terminalDirectory(sender: WebContents, id: string, windowId: string, current: () => boolean, worktree?: string, scope?: string): Promise<string> {

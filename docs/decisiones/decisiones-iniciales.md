@@ -93,6 +93,20 @@ El catálogo procede de fixtures separados del lanzador CLI real. «Añadir agen
 
 Shell coloca el dock fuera del mundo transformado y conserva una instancia por espacio visitado. La adaptación inferior mide la altura del componente y separa overlays sin modificar cámara, marcos o PTY. No se crean abstracciones de proveedor ni se amplía Orbita UI por datos de dominio. Sin pruebas, compilación o validaciones automatizadas por instrucción vigente; [contratos y pendientes](../especificaciones/compositor-asistente.md).
 
+## Prueba técnica de Codex App Server — ADR-026
+
+Por solicitud expresa se autoriza una prueba inicial de integración, documentada en [Codex App Server](../especificaciones/codex-app-server.md). Adaptador específico Node en `core/codex`, ejecutado por una entrada optativa de Electron main, con binario nativo, pipes JSONL, validación desde `unknown`, límites y cierre esperado. Reutiliza la resolución Windows/npm del lanzador; no crea un framework general ni amplía IPC/preload o conecta el compositor simulado.
+
+Se conserva la autenticación/configuración local bajo control de Codex. Cuenta mediante `account/read`, modelos mediante `model/list`, thread efímero, permisos read-only/never y solicitud textual fija. Sin credenciales en Órbita ni historial de conversaciones. Se admite inicialmente 0.166.x contrastado con los bindings locales; versiones nuevas requieren revisión. La prueba real confirma conexión, cuenta ChatGPT y catálogo; `usageLimitExceeded` bloquea respuesta/streaming. Esto no autoriza avanzar al chat ni cambiar cuentas o proveedor para resolver la cuota.
+
+Se consultó y autorizó expresamente el aislamiento temporal de los MCP existentes. `config/read` se usa solo para flags/nombres de servidores, sin acceder a campos de credenciales. El proceso de inspección cierra con salida 0; un proceso nuevo recibe overrides `.enabled=false` y verifica la política antes de continuar. No se modifica `config.toml`; si el aislamiento no se confirma, se detiene antes del thread. La comprobación real sin generación deshabilitó dos MCP y confirmó cuenta/modelos con cierre limpio. No se confía en `mcp_servers={}`, que se fusiona con las tablas locales.
+
+## Catálogo de modelos de Codex — ADR-027
+
+Se autoriza conectar únicamente los modelos reales al selector existente. `desktop.assistant.listCodexModels()` expone metadatos validados por una capacidad específica sin argumentos. Main verifica propietario/frame/origen/URL/generación, comparte una consulta entre hasta seis invocaciones y conserva una caché breve solo en memoria. La navegación/destrucción y el cierre coordinado cancelan/drenan el proceso propio. Se reutiliza el camino read-only/checkOnly de Codex con aislamiento MCP y cwd temporal; no se crean threads/turns ni se inicia login.
+
+Angular adapta el catálogo a los tipos de presentación del compositor. Consultar es una intención explícita al explorar Codex; no hay arranque automático ni polling. Se eliminan sus fixtures, se distinguen los otros agentes de demostración y se conserva la selección/borrador por compositor. El envío sigue simulado y el componente no conoce el protocolo. Se verificaron nueve modelos reales en Electron, foco, PTY/cuadrícula/cámara y salida 0. [Contrato, evidencia y límites](../especificaciones/codex-app-server.md#catálogo-real-de-codex-en-el-selector--ampliación-autorizada).
+
 ## Decisiones pendientes
 
 | Fase | Decisión pendiente | Evidencia necesaria |

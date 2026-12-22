@@ -54,22 +54,37 @@ export class ProjectService {
     this.draft.set({ id: project?.id ?? null, name: project?.name ?? '', directory: project?.directory ?? '', selection: null, revision: this.state()?.catalog.revision ?? 0 });
   }
   cancel(): void { if (!this.busy()) { this.draft.set(null); this.error.set(''); } }
+  async pickWorkspaceDirectory(): Promise<ProjectDirectorySelection | null> {
+    const api = this.api;
+    if (!api || !this.writable() || this.busy() || this.draft()?.selection) return null;
+    this.busy.set(true); this.error.set('');
+    try {
+      const result = await api.chooseProjectDirectory(null);
+      if (result.ok) return result.value;
+      this.error.set(result.error.message);
+    } catch { this.error.set('No se pudo abrir el selector de directorio.'); }
+    finally { this.busy.set(false); }
+    return null;
+  }
+
   async chooseWorkspaceProject(): Promise<Project | null> {
+    const selection = await this.pickWorkspaceDirectory();
+    return selection ? this.resolveWorkspaceProject(selection) : null;
+  }
+
+  async resolveWorkspaceProject(selection: ProjectDirectorySelection): Promise<Project | null> {
     const api = this.api;
     const revision = this.state()?.catalog.revision;
     if (!api || revision === undefined || !this.writable() || this.busy()) return null;
     let selected: Project | null = null;
     const success = await this.change(async () => {
-      const result = await api.chooseProjectDirectory(null);
-      if (!result.ok) return result;
-      if (!result.value) return { ok: true, value: this.state()! };
-      const { directory, suggestedName, selectionId } = result.value;
+      const { directory, suggestedName, selectionId } = selection;
       const existing = this.projects().find(project => project.directory === directory);
       const saved = existing ? { ok: true as const, value: this.state()! }
         : await api.registerProject({ selectionId, name: suggestedName, revision });
       if (!saved.ok) return saved;
       selected = saved.value.catalog.projects.find(project => project.directory === directory) ?? null;
-      if (!selected || (selected.directoryIdentity && selected.directoryIdentity !== result.value.directoryIdentity)) {
+      if (!selected || (selected.directoryIdentity && selected.directoryIdentity !== selection.directoryIdentity)) {
         return { ok: false, error: { code: 'DIRECTORY_UNAVAILABLE', message: 'Comprueba la carpeta en Proyectos antes de abrirla.' } };
       }
       return saved;

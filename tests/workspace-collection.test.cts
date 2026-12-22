@@ -147,3 +147,18 @@ test('SQLite conserva el JSON original y rechaza escrituras concurrentes y versi
     try { assert.equal((await future.load()).status, 'blocked'); } finally { future.close(); }
   } finally { first.close(); stale.close(); }
 });
+test('conserva iconos válidos y rechaza valores externos', async t => {
+  const { directory } = await fixture(t);
+  const db = new WorkspaceDatabase(directory);
+  try {
+    await db.load();
+    const initial = initialWorkspace();
+    const withIcon = (icon: string) => ({ ...initial, workspaces: [{ ...initial.workspaces[0], icon }] });
+    assert.equal((await db.save(withIcon('cloud'))).ok, true);
+    assert.equal((await db.save(withIcon('raw-html'))).ok, false);
+    db.close();
+    const next = new WorkspaceDatabase(directory);
+    try { assert.deepEqual((await next.load()).value, withIcon('cloud')); }
+    finally { next.close(); }
+  } finally { db.close(); }
+});

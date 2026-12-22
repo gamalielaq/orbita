@@ -40,3 +40,13 @@ test('usa defaults sin escribir, persiste cambios y protege respaldo y versiones
   assert.equal((await future.read()).writable, false);
   assert.equal(await readFile(file, 'utf8'), '{"schemaVersion":99}');
 });
+test('favoritos de proyectos válidos, únicos y opcionales', () => {
+  const project = '11223344-1234-4234-8234-123456789abc';
+  const prefs = (favoriteProjects: string[]) => ({ ...DEFAULT_SETTINGS, workspace:{ ...DEFAULT_SETTINGS.workspace, favoriteProjects } });
+  assert.deepEqual(validateSettings(prefs([project])), prefs([project]));
+  assert.throws(() => validateSettings(prefs([project, project])));
+  assert.throws(() => validateSettings(prefs(['bad'])));
+  const recent = { ...DEFAULT_SETTINGS, workspace: { ...DEFAULT_SETTINGS.workspace, recentProjects: [project] } };
+  assert.deepEqual(validateSettings(recent), recent);
+  assert.throws(() => validateSettings({ ...recent, workspace: { ...recent.workspace, recentProjects: ['bad'] }}));
+});

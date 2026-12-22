@@ -94,17 +94,16 @@ dialog::backdrop { background: color-mix(in srgb, var(--orbita-surface, black) 4
 // Expanded selector: the connected Popover still owns placement, dismissal and focus.
 .workspace-switch-panel.workspace-selector {
   --line: color-mix(in srgb, var(--orbita-on-surface) 6%, transparent);
-  --selector-shadow: var(--orbita-panel-shadow);
   box-sizing: border-box; position: relative; display: flex; flex-direction: column;
   width: min(580px, 100vw - 16px); height: min(640px, 100dvh - 66px);
   max-width: 100%; max-height: 100%; overflow: hidden; padding: 12px; gap: 12px;
   border-color: color-mix(in srgb, var(--orbita-on-surface) 11%, transparent);
-  border-radius: 20px; box-shadow: 0 32px 80px var(--selector-shadow), 0 0 0 1px color-mix(in srgb, var(--orbita-on-surface) 4%, transparent);
+  border-radius: 20px; box-shadow: none; line-height: 1.5;
 
   .selector-header { display: flex; flex-direction: column; flex: none; gap: 10px; }
   .selector-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-inline: 2px; }
   .selector-heading-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  h2 { font: 600 14px/20px 'Geist', sans-serif; }
+  h2 { font: 600 14px/1.5 'Geist', sans-serif; }
   .counter { padding: 2px 8px; border-radius: 999px; background: var(--high); color: var(--orbita-accent); font: 10.5px/15px 'Geist Mono', monospace; }
   .workspace-filters { display: flex; align-items: center; gap: 4px; flex: none; }
   .workspace-filters button {
@@ -113,14 +112,16 @@ dialog::backdrop { background: color-mix(in srgb, var(--orbita-surface, black) 4
     &[aria-pressed='true'] { background: var(--hover); color: var(--orbita-on-surface); font-weight: 500; }
   }
   .selector-search {
-    min-height: 36px; padding: 8px 12px; gap: 8px; background: var(--high); border: 1px solid var(--line); border-radius: 12px;
-    input { font-size: 12.5px; }
+    min-height: 36px; padding: 8px 12px; gap: 8px; background: var(--high); border: 1px solid color-mix(in srgb, var(--orbita-on-surface) 7%, transparent); border-radius: 12px;
+    input { font-size: 12.5px; line-height: 1.5; }
+    input::placeholder { color: var(--muted); opacity: 1; }
     &:focus-within { border-color: var(--orbita-accent); }
   }
   .selector-content {
     display: flex; flex-direction: column; gap: 14px; flex: 1; min-height: 0;
     overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding-right: 4px;
-    scrollbar-width: thin; scrollbar-color: var(--orbita-outline-variant) transparent;
+    &::-webkit-scrollbar { width: 5px; }
+    &::-webkit-scrollbar-thumb { border-radius: 99px; background: color-mix(in srgb, var(--orbita-on-surface) 12%, transparent); }
   }
   .workspace-group { flex: none; }
   h3 {
@@ -145,23 +146,21 @@ dialog::backdrop { background: color-mix(in srgb, var(--orbita-surface, black) 4
   .tile { width: 32px; height: 32px; border-radius: 10px; font-size: 17px; color: var(--muted); }
   .is-current .tile { background: color-mix(in srgb, var(--orbita-accent) 15%, transparent); color: var(--orbita-accent); }
   .workspace-card-copy { min-width: 0; flex: 1; }
-  .workspace-choice-heading { font-size: 12px; font-weight: 500; line-height: 18px; }
+  .workspace-choice-heading { font-size: 12px; font-weight: 500; line-height: 1.5; }
   .favorite-card .workspace-choice-heading { font-size: 12.5px; font-weight: 600; }
   .recent-card .workspace-choice-heading { font-size: 12.5px; }
   .workspace-card-details { display: flex; align-items: center; gap: 4px; min-width: 0; color: var(--muted); font: 10px/15px 'Geist Mono', monospace; }
-  .workspace-card-details .path { width: auto; flex: 1; min-width: 0; font: inherit; }
+  .workspace-card-details .path { width: auto; flex: 0 1 auto; min-width: 0; font: inherit; }
   .favorite-card .workspace-card-details { font-size: 10.5px; }
   .workspace-session-total { flex: none; }
-  .workspace-card-state { flex: none; color: var(--muted); font: 10px/14px 'Geist Mono', monospace; white-space: nowrap; }
+  .workspace-card-state { display: inline-flex; align-items: center; flex: none; color: var(--muted); font: 10px/15px 'Geist Mono', monospace; white-space: nowrap; }
   .current-mark { color: var(--orbita-accent); font-size: 16px; }
   .workspace-running { display: inline-flex; align-items: center; gap: 4px; color: var(--orbita-success); font-size: 10.5px; }
   .session-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-  .workspace-group-empty, .workspace-selector-empty { padding: 10px; color: var(--muted); font-size: 11px; line-height: 17px; }
-  .workspace-group-empty { grid-column: 1 / -1; border: 1px dashed var(--line); border-radius: 12px; }
-  .workspace-selector-empty { margin-block: auto; text-align: center; }
+  .workspace-selector-empty { margin-block: auto; padding: 10px; color: var(--muted); font-size: 11px; line-height: 17px; text-align: center; }
   .selector-notice { flex: none; font-size: 11px; }
   .selector-footer { display: flex; align-items: center; justify-content: space-between; flex: none; gap: 8px; margin: 0; padding: 6px 4px 0; }
-  .workspace-new, .workspace-manage { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 10px; font-size: 12px; white-space: nowrap; }
+  .workspace-new, .workspace-manage { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 10px; font: 400 12px/18px 'Geist', sans-serif; white-space: nowrap; }
   .workspace-new { color: var(--orbita-accent); background: color-mix(in srgb, var(--orbita-accent) 15%, transparent); font-weight: 500; }
   .workspace-new:enabled:hover { background: color-mix(in srgb, var(--orbita-accent) 25%, transparent); }
   .workspace-new:disabled { opacity: .45; }
@@ -169,7 +168,6 @@ dialog::backdrop { background: color-mix(in srgb, var(--orbita-surface, black) 4
   .workspace-manage { padding-inline: 10px; color: var(--muted); }
   .workspace-manage:enabled:hover { background: var(--hover); color: var(--orbita-on-surface); }
 }
-:host-context(.dark) .workspace-selector { --selector-shadow: color-mix(in srgb, var(--orbita-panel-shadow) 25%, var(--orbita-scrim)); }
 @media (max-width: 520px) {
   .workspace-switch-panel.workspace-selector .selector-heading { flex-wrap: wrap; }
 }
@@ -177,3 +175,17 @@ dialog::backdrop { background: color-mix(in srgb, var(--orbita-surface, black) 4
   .workspace-switch-panel.workspace-selector .workspace-grid { grid-template-columns: minmax(0, 1fr); }
   .workspace-switch-panel.workspace-selector .selector-footer { flex-wrap: wrap; }
 }
+
+.workspace-create-name {
+  display: grid; gap: 5px; color: var(--muted); font-size: 11px; background: transparent; padding: 0; border: none;
+  input { min-width: 0; background: var(--high); color: var(--orbita-on-surface); border: 1px solid var(--line); padding: 8px 10px; border-radius: 10px; }
+}
+.workspace-duplicates { display: grid; gap: 6px; max-height: 220px; overflow: auto; }
+.workspace-duplicates button { border-radius: 8px; padding: 8px; background: var(--high); overflow-wrap: anywhere; }
+.workspace-duplicates button:hover { background: var(--hover); }
+.workspace-duplicates .workspace-independent { color: var(--orbita-accent); }
+.library .project-actions { display: flex; gap: 4px; align-items: center; }
+.library li h3 { margin: 4px 0 8px; }
+.library .open-project { flex: 1; min-width: 0; }
+.library .project-star { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; color: var(--muted); }
+.library .project-star[aria-pressed=true] { color: var(--orbita-accent); font-variation-settings: 'FILL' 1; }

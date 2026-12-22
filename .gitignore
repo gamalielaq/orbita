@@ -7,3 +7,7 @@
 !/docs/arquitectura/
 /docs/arquitectura/*
 !/docs/arquitectura/sesiones-locales.md
+!/docs/especificaciones/
+/docs/especificaciones/*
+!/docs/especificaciones/codex-app-server.md
+!/docs/especificaciones/plan-agentes-ia.md

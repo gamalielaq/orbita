@@ -1,14 +1,21 @@
 <dialog ouiModalPanel #panel="ouiModalPanel" class="workspace-manager orbita-chrome" aria-labelledby="workspace-manager-title" aria-describedby="workspace-manager-description"
-  [closeOnEscape]="!working()" [closeOnOutsideClick]="!working() && !dirty()" (closed)="closed()" (keydown)="searchShortcut($event, search)">
+  [closeOnEscape]="!working() && !dirty()" [closeOnOutsideClick]="!working() && !dirty()" (closed)="closed()" (keydown)="searchShortcut($event, search)">
   <header ouiPanelHeader class="manager-header" heading="Administrar espacios de trabajo" subtitle="Renombra, fija favoritos, ordena o elimina espacios existentes"
-    headingId="workspace-manager-title" subtitleId="workspace-manager-description" [closeTemplate]="managerClose" (closeRequested)="panel.close()">
+    headingId="workspace-manager-title" subtitleId="workspace-manager-description" [closeTemplate]="managerClose" (closeRequested)="requestClose()">
     <span ouiPanelIcon class="material-symbols-outlined manager-header-icon" aria-hidden="true">tune</span>
     <span ouiPanelActions class="manager-count" role="status" [attr.aria-label]="entries().length + ' espacios registrados'">{{ entries().length }}</span>
-    <button ouiPanelActions type="button" class="manager-primary manager-new" [disabled]="blocked() || !collection.canCreate()" (click)="requestCreation()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Nuevo espacio</button>
+    <button ouiPanelActions type="button" class="manager-primary manager-new" [disabled]="confirming() || blocked() || !collection.canCreate()" (click)="requestCreation()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Nuevo espacio</button>
     <kbd ouiPanelActions aria-hidden="true">Esc</kbd>
   </header>
 
-  <div class="manager-toolbar">
+  @if (confirming()) {
+    <div class="manager-confirm" role="alert">
+      <strong>¿Descartar los cambios sin guardar?</strong>
+      <button type="button" class="manager-secondary manager-keep-editing" (click)="confirming.set(false); search.focus()">Seguir editando</button>
+      <button type="button" class="manager-danger manager-confirm-discard" (click)="panel.close()">Descartar y cerrar</button>
+    </div>
+  }
+  <div class="manager-toolbar" [attr.inert]="confirming() ? '' : null">
     <label class="manager-search"><span class="material-symbols-outlined" aria-hidden="true">search</span>
       <input #search type="search" autofocus placeholder="Buscar por nombre o ruta…" aria-label="Buscar espacios por nombre o ruta" aria-keyshortcuts="/" aria-controls="managed-workspaces" autocomplete="off" [value]="query()" (input)="query.set(search.value)">
       <kbd aria-hidden="true">/</kbd>
@@ -20,7 +27,7 @@
     </div>
   </div>
 
-  <div class="manager-body">
+  <div class="manager-body" [attr.inert]="confirming() ? '' : null">
     <section class="manager-list" aria-label="Espacios existentes">
       <div class="manager-list-head" aria-hidden="true"><span>ESPACIO Y RUTA</span><span>ESTADO</span><span>ACCIONES</span></div>
       <div id="managed-workspaces" class="manager-rows">
@@ -55,13 +62,21 @@
       @if (draft(); as editDraft) {
         <form class="manager-inspector" (submit)="save($event)">
           <div class="manager-inspector-content">
-            <div class="manager-identity"><span class="material-symbols-outlined manager-identity-icon" aria-hidden="true">{{ icon(entry) }}</span>
+            @if (hiddenDraft()) { <p role="status">Este espacio está fuera del filtro. Guarde o descarte los cambios para continuar.</p> }
+            <div class="manager-identity"><span class="material-symbols-outlined manager-identity-icon" aria-hidden="true">{{ editDraft.icon ?? icon(entry) }}</span>
               <div><strong>{{ label(entry) }}</strong><span class="manager-identity-state" [class.has-sessions]="sessions(entry) > 0">@if (sessions(entry) > 0) { <span class="status-dot" aria-hidden="true"></span>Activo ahora } @else { Sin sesiones activas }</span></div>
-              <button type="button" class="manager-secondary" disabled title="Pendiente: personalización del icono">Icono</button>
+              <button type="button" class="manager-secondary manager-icon-picker" [disabled]="blocked()" [attr.aria-expanded]="pickingIcon()" (click)="pickingIcon.set(!pickingIcon())">Icono</button>
             </div>
+            @if (pickingIcon()) {
+              <div class="manager-icons" role="group" aria-label="Icono del espacio">
+                @for (symbol of icons; track symbol) {
+                  <button type="button" ouiIconButton [label]="symbol" [attr.data-icon]="symbol" [attr.aria-pressed]="editDraft.icon === symbol" (click)="edit({icon:symbol}); pickingIcon.set(false)"><span class="material-symbols-outlined">{{ symbol }}</span></button>
+                }
+              </div>
+            }
             <label class="manager-field">Nombre del espacio<input #name type="text" required maxlength="120" [value]="editDraft.name" [disabled]="blocked()" [attr.aria-invalid]="!validName()" aria-describedby="workspace-name-help" (input)="edit({name: name.value})"></label>
             <p id="workspace-name-help" class="manager-field-help" [class.sr-only]="validName()" [class.is-error]="!validName()">{{ validName() ? 'Identifica al espacio; no renombra el proyecto ni su carpeta.' : 'Escribe entre 1 y 120 caracteres, sin caracteres de control.' }}</p>
-            <div class="manager-field"><span>Ruta raíz</span><div class="manager-path-field"><span [title]="path(entry)">{{ path(entry) }}</span><button type="button" class="manager-secondary" disabled title="Pendiente: cambiar la ruta del espacio">Cambiar…</button></div></div>
+            <div class="manager-field"><span>Ruta raíz</span><div class="manager-path-field"><span [title]="editDraft.root?.directory ?? path(entry)">{{ editDraft.root?.directory ?? path(entry) }}</span><button type="button" class="manager-secondary manager-root" [disabled]="blocked() || projects.busy() || !projects.writable() || !!projects.draft()?.selection" (click)="changeRoot()" title="Una carpeta nueva se registra como proyecto. Guardar cambia solo este espacio.">Cambiar…</button></div></div>
             <div class="manager-toggles">
               <label class="manager-toggle"><span><strong>Fijar en Favoritos</strong><small>Mostrar arriba en el selector</small></span>
                 <input #favorite type="checkbox" role="switch" class="sr-only" [checked]="editDraft.favorite" [disabled]="blocked()" (change)="edit({favorite: favorite.checked})"><span class="manager-switch" aria-hidden="true"></span>

@@ -4,7 +4,7 @@
   (dismissWelcome)="dismissWelcome()" (showWelcome)="showWelcome()" (pending)="unavailable($event)">
   @if (collection.state(); as catalog) {
     <orbita-workspace-switcher [observations]="projects.state()?.observations ?? []" [collection]="catalog" [projects]="projects.projects()" [projectBindings]="projects.state()?.catalog.bindings ?? []" [countedProject]="activeProjectId()" [worktreeCount]="projectPanel()?.worktreeCount()" [labels]="workspaceLabels()" [name]="workspaceLabels().get(catalog.activeId) ?? 'Espacios de trabajo'" [folderEnabled]="projects.writable() && !projects.busy() && !projects.draft()?.selection" [busy]="choosingFolder() || collection.busy() || collection.closing()" [writable]="collection.writable()" [live]="live()"
-      (activated)="activateWorkspace($event)" (create)="createWorkspace($event)" (manageRequested)="manageWorkspaces($event)" />
+      (activated)="activateWorkspace($event)" (create)="createWorkspace($event)" (createSeparate)="finishCreation($event)" (manageRequested)="manageWorkspaces($event)" />
   }
   <div shell-branches class="shell-branch-slot">
   @if (projectPanelSupported && !welcome()) {
@@ -53,8 +53,7 @@
                [projectAssociations]="projects.associations(entry.layout.id)" (snapshotChanged)="collection.record($event)" (associationCleared)="projects.forget($event, entry.layout.id)" (unavailable)="unavailable($event)" />
             @if (projectPanelSupported) {
               <div #assistantDock class="shell-assistant-dock">
-                <orbita-assistant-composer [agents]="assistantAgents()" [selection]="assistantInitialSelection" [active]="entry.layout.id === catalog.activeId && !welcome()"
-                  [disabled]="collection.closing()" title="Compositor con agentes y modelos de demostración" (submitted)="assistantSent()" (agentRequested)="addAssistantAgent($event)" />
+                <orbita-assistant-composer [space]="entry.layout.id" [hasRoot]="!!entry.layout.defaultTerminal.cwd" [active]="entry.layout.id === catalog.activeId && !welcome()" [disabled]="collection.closing()" />
               </div>
             }
           </div>

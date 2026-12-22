@@ -16,12 +16,22 @@ function bounded(value: unknown, [minimum, maximum]: readonly [number, number]):
 export function validateSettings(input: unknown): Settings {
   const { schemaVersion, appearance, workspace, terminal } = fields(input, ['schemaVersion', 'appearance', 'workspace', 'terminal']);
   const { theme } = fields(appearance, ['theme']);
-  const { grid, panelWidth, startupId } = fields(workspace, ['grid', 'panelWidth', 'startupId']);
+  const optional = ['favoriteProjects', 'recentProjects'].filter(key => !!workspace && Object.hasOwn(workspace, key));
+  const { grid, panelWidth, startupId, favoriteProjects, recentProjects } = fields(workspace,
+    ['grid', 'panelWidth', 'startupId', ...optional]);
+  for (const key of optional) {
+    const ids = key === 'favoriteProjects' ? favoriteProjects : recentProjects;
+    if (!Array.isArray(ids) || ids.length > (key === 'favoriteProjects' ? 256 : 10) ||
+        new Set(ids).size !== ids.length ||
+        ids.some(id => typeof id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id))) throw invalid();
+  }
   const { fontSize, scrollback, defaultProfile } = fields(terminal, ['fontSize', 'scrollback', 'defaultProfile']);
   if (schemaVersion !== 1 || (theme !== 'dark' && theme !== 'light' && theme !== 'system') || typeof grid !== 'boolean' ||
       (startupId !== null && (typeof startupId !== 'string' || !startupId.trim() || startupId.length > 64 || /[\x00-\x1f]/.test(startupId))) ||
       (defaultProfile !== 'auto' && !isBuiltinProfile(defaultProfile) && !isCustomProfile(defaultProfile))) throw invalid();
-  return { schemaVersion: 1, appearance: { theme }, workspace: { grid, panelWidth: bounded(panelWidth, SETTINGS_LIMITS.panelWidth), startupId },
+  return { schemaVersion: 1, appearance: { theme }, workspace: { grid, panelWidth: bounded(panelWidth, SETTINGS_LIMITS.panelWidth), startupId,
+    ...(Array.isArray(recentProjects) ? { recentProjects } : {}),
+    ...(Array.isArray(favoriteProjects) ? { favoriteProjects } : {}) },
     terminal: { fontSize: bounded(fontSize, SETTINGS_LIMITS.fontSize), scrollback: bounded(scrollback, SETTINGS_LIMITS.scrollback), defaultProfile } };
 }
 type Disk = { kind: 'valid'; settings: Settings; raw: string } | { kind: 'missing' | 'invalid' | 'version' };

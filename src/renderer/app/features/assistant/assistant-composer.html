@@ -1,4 +1,39 @@
 <form #composer class="assistant-composer orbita-chrome" tabindex="-1" aria-label="Compositor del asistente de Órbita" (submit)="submit($event)">
+  @let c = chat();
+  @let s = c.state();
+  @let activeThread = c.current();
+  @if(c.open()){
+    <section class="chat" aria-label="Conversaciones">
+     <div class="chat-controls">
+      <select #threads aria-label="Conversación" [value]="c.focus()" [disabled]="!!c.pending || c.waiting()" (change)="switchThread(threads.value)">
+       <option value="">Nueva conversación</option>
+       @for(t of s?.history;track t.id){<option [value]="t.id">{{t.title}} {{ s?.running?.includes(t.id)?' · En curso':'' }}</option>}
+      </select>
+      <button type="button" [disabled]="!!c.pending || c.waiting()" (click)="switchThread('')">Nueva</button>
+      @if(hasRoot()){<label><input type="checkbox" [checked]="c.tools()" (change)="c.tools.set(!c.tools())"> Herramientas</label>}
+      <button type="button" (click)="c.open.set(false)">Ocultar</button>
+     </div>
+     @if(c.waiting()){<p>Consultando…</p>}
+     @if(c.error()){<p role="alert">{{c.error()}}</p>}
+     @if(!s?.connected && !c.waiting()){<p>Añade Codex desde el selector para conversar.</p>}
+     @for(line of (activeThread?.lines ?? []).concat(activeThread?.partial ?? []);track $index){
+      <article><strong>{{line.role==='user'?'Tú':line.role==='tool'?'Herramienta':'Asistente'}}</strong>
+       @for(part of parts(line.text);track $index){
+        @if($odd){<button type="button" (click)="copy(part)">Copiar</button><pre>{{part}}</pre>}
+        @else {<p>{{part}}</p>}
+       }
+      </article>
+     }
+     @if(activeThread?.approval;as ask){
+       <pre>{{ask.detail}}</pre>
+       <button type="button" (click)="call({kind:'decide',id:ask.id,request:ask.request!,allow:false})">Rechazar</button>
+       <button type="button" (click)="call({kind:'decide',id:ask.id,request:ask.request!,allow:true})">Autorizar una vez</button>
+     }
+     @if(c.pending || running()){
+      <p role="status">En curso… <button type="button" (click)="call({kind:'cancel',id:c.pending?s!.running[s!.running.length-1]!:c.focus()})">Cancelar</button></p>
+     }
+    </section>
+  }
   <div class="assistant-writing-row">
     <span class="assistant-mascot" role="img" aria-label="Nébula, mascota de Órbita">
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -8,12 +43,13 @@
       </svg>
     </span>
     <textarea #writing rows="2" placeholder="Pregúntale a Órbita..." aria-label="Escribir al asistente" autocomplete="off" [attr.aria-describedby]="selectorId + '-writing-help'"
-      [value]="value()" [disabled]="blocked()" (input)="value.set(writing.value)" (keydown)="writingKey($event)"></textarea>
+      [value]="value()" [disabled]="blocked()" (input)="chat().composing.set(writing.value)" (keydown)="writingKey($event)"></textarea>
     <span class="sr-only" [id]="selectorId + '-writing-help'">Enter añade una línea. Control o Comando más Enter activa Enviar.</span>
   </div>
   <div class="assistant-controls">
     <div class="assistant-tools">
-      <button ouiIconButton class="assistant-tool" label="Adjuntar archivos" [disabled]="blocked() || !attachmentsEnabled()" [title]="attachmentsEnabled() ? 'Adjuntar archivos' : 'Pendiente: adjuntar archivos'" (click)="attachmentRequested.emit()"><span class="material-symbols-outlined" aria-hidden="true">attach_file</span></button>
+      <button ouiIconButton class="assistant-tool" label="Conversaciones" (click)="c.open.set(!c.open())"><span class="material-symbols-outlined">forum</span></button>
+      <button ouiIconButton class="assistant-tool" label="Adjuntar archivos"  [disabled]="blocked() || !attachmentsEnabled()" [title]="attachmentsEnabled() ? 'Adjuntar archivos' : 'Pendiente: adjuntar archivos'" (click)="attachmentRequested.emit()"><span class="material-symbols-outlined" aria-hidden="true">attach_file</span></button>
       <button ouiIconButton class="assistant-tool" label="Dictar por micrófono" [disabled]="blocked() || !dictationEnabled()" [title]="dictationEnabled() ? 'Dictar por micrófono' : 'Pendiente: dictado por micrófono'" (click)="dictationRequested.emit()"><span class="material-symbols-outlined" aria-hidden="true">mic</span></button>
       <button type="button" class="assistant-selection" aria-haspopup="dialog" [attr.aria-controls]="selectorId" [attr.aria-expanded]="expanded()" [disabled]="blocked()"
         (click)="toggleSelector()" (keydown.arrowup)="openSelector($event)" (keydown.arrowdown)="openSelector($event)">
@@ -51,13 +87,23 @@
       </div>
       <div class="assistant-model-column" role="group" [attr.aria-label]="preview() ? 'Modelos de ' + preview()?.name : 'Modelos'">
         @if (preview(); as agent) {
+          @if (agent.modelsState) {
+            <div class="assistant-catalog-status">
+              <p class="assistant-empty" role="status">{{ agent.modelsMessage }}</p>
+              <button type="button" class="assistant-catalog-refresh" [attr.aria-label]="'Actualizar modelos de ' + agent.name" [disabled]="blocked() || agent.modelsState === 'loading'" (click)="connect('refresh')">Actualizar</button>
+            </div>
+          } @else if (agent.demonstration) {
+            <p class="assistant-empty">Modelos de demostración</p>
+          }
           @for (entry of matchingModels(); track entry.id) {
             @let chosen = selection()?.agentId === agent.id && selection()?.modelId === entry.id;
             <button type="button" class="assistant-model" [class.is-selected]="chosen" [attr.aria-pressed]="chosen" (click)="choose(agent, entry)">
               <span><strong>{{ entry.name }}</strong><small>{{ entry.description }}</small></span>
               @if (chosen) { <span class="material-symbols-outlined" aria-hidden="true">check_circle</span> }
             </button>
-          } @empty { <p class="assistant-empty">No hay modelos que coincidan.</p> }
+          } @empty {
+            @if (!agent.modelsState || agent.modelsState === 'ready' && agent.models.length > 0) { <p class="assistant-empty">No hay modelos que coincidan.</p> }
+          }
         } @else { <p class="assistant-empty">Selecciona un agente para ver sus modelos.</p> }
       </div>
     </div>
@@ -65,11 +111,11 @@
 </ng-template>
 
 <ng-template #addAgentForm let-ref="ref">
-  <form class="assistant-add-form orbita-chrome" (submit)="addAgent($event, ref)">
-    <h2>Añadir agente</h2>
-    <label>Nombre del agente<input #newAgent type="text" required maxlength="80" autocomplete="off" [value]="agentName()" (input)="agentName.set(newAgent.value)"></label>
-    <label>Modelo<input #newModel type="text" required maxlength="120" autocomplete="off" [value]="modelName()" (input)="modelName.set(newModel.value)"></label>
-    @if (agentName().trim() && modelName().trim() && addError()) { <p role="status">{{ addError() }}</p> }
-    <footer><button type="button" (click)="ref.close()">Cancelar</button><button type="submit" [disabled]="blocked() || !!addError()">Añadir</button></footer>
-  </form>
+ <section class="assistant-add-form orbita-chrome">
+  <h2>Codex · App Server</h2>
+  <p>Usa la sesión local de ChatGPT. El historial se guarda en Codex y Órbita conserva un índice local.</p>
+  <button type="button" (click)="connect('connect')">Detectar y conectar</button>
+  <button type="button" (click)="connect('choose')">Seleccionar codex.exe…</button>
+  @if (chat().state()?.connected) {<button type="button" (click)="connect('disconnect')">Desvincular</button>}
+ </section>
 </ng-template>

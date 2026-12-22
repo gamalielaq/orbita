@@ -79,6 +79,13 @@ const desktop: DesktopApi = {
     read: () => ipcRenderer.invoke('settings:read'),
     save: value => ipcRenderer.invoke('settings:save', value),
   },
+  chat: {
+    action: command=>ipcRenderer.invoke('assistant:action',command),
+    subscribe: listener=>subscribe('assistant:event',listener),
+  },
+  assistant: {
+    listCodexModels: () => ipcRenderer.invoke('assistant:list-codex-models'),
+  },
 };
 
 contextBridge.exposeInMainWorld('desktop', desktop);

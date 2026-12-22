@@ -97,6 +97,7 @@
           "options": {
             "tsConfig": "projects/orbita-ui/tsconfig.lib.json",
             "outputPath": "dist/orbita-ui",
+            "deleteOutputPath": false,
             "assets": [
               { "glob": "**/*.css", "input": "projects/orbita-ui/styles", "output": "styles" },
               { "glob": "**/*.md", "input": "projects/orbita-ui/docs", "output": "docs" },

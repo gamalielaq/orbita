@@ -54,6 +54,16 @@ npm run test:projects:desktop
 
 El registro `projects.json` y su backup están en `userData`, separados de `workspace.json`. No hay creación de carpetas, git init, ramas/worktrees, múltiples workspaces o IA. La instalación previa no se actualizó; para usar este código ejecuta `npm run build` y `npm start`.
 
+## Prueba técnica de Codex App Server
+
+`npm run codex:probe` ejecuta un diagnóstico explícito desde Electron main con un perfil temporal, la instalación/autenticación local de Codex y una conversación efímera de solo lectura. `npm run test:codex` comprueba el adaptador con fixtures locales. [Arquitectura, comandos, resultados y límites](docs/especificaciones/codex-app-server.md).
+
+Para comprobar instalación, aislamiento temporal de MCP, cuenta y modelos sin enviar un mensaje, usa `npm run codex:probe -- --check-only`.
+
+El selector del compositor ya consulta los **modelos reales de Codex** al explorarlo por hover, foco o clic; permite buscar, seleccionar y actualizar el catálogo. Los otros agentes y el envío continúan como demostración. [Uso y verificación](docs/especificaciones/codex-app-server.md#catálogo-real-de-codex-en-el-selector--ampliación-autorizada).
+
+Estado observado: Codex **0.166.0**, sesión ChatGPT existente y **9 modelos reales en la UI**. La última prueba de generación quedó bloqueada por **`usageLimitExceeded`**; consultar el catálogo no verifica cuota ni streaming.
+
 ## Orbita UI
 
 Librería Angular standalone **0.1.0**, con versionado independiente y sin publicación externa: `ContextualPanel` e `IconButton`, tema neutro y tokens CSS personalizables. [README de la librería](projects/orbita-ui/README.md) · [arquitectura y procedimiento de incorporación](docs/arquitectura/orbita-ui.md) · [validación](docs/validacion/orbita-ui/README.md).

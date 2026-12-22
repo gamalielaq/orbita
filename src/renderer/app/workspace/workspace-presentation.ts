@@ -15,7 +15,7 @@ export function workspaceLastOpenedLabel(opened: number | null | undefined, now 
 }
 
 export function workspaceDirectory(entry: WorkspaceEntry, projects: readonly Project[]): string | null {
-  return projects.find(project => project.id === entry.projectId)?.directory ?? entry.layout.defaultTerminal.cwd;
+  return entry.layout.defaultTerminal.cwd ?? projects.find(project => project.id === entry.projectId)?.directory ?? null;
 }
 
 export function workspaceProjectCount(entry: WorkspaceEntry, projects: readonly Project[], bindings: readonly ProjectBinding[]): number {

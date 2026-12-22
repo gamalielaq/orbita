@@ -70,14 +70,34 @@ application-shell {
 }
 
 .workspace-switch-trigger {
-  display: inline-flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-2);
-  border-radius: 999px; color: var(--orbita-on-surface); font-size: 12px; min-height: 30px;
-  &:hover, &[aria-expanded='true'] { background: var(--orbita-surface-container-highest); }
+  display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px;
+  border-radius: 999px; color: var(--orbita-on-surface); font: 500 12px/18px 'Geist', sans-serif;
+  &:hover { background: var(--orbita-surface-container-highest); }
   min-width: 0; max-width: min(260px, 40vw); border: 1px solid var(--orbita-outline-variant); background: var(--orbita-surface-container);
   .workspace-trigger-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .material-symbols-outlined { font-size: 1rem; flex: none; }
-  &[aria-expanded='true'] { border-color: var(--orbita-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--orbita-accent) 12%, transparent); }
-  .workspace-trigger-icon { width: 7px; height: 7px; border-radius: 50%; background: var(--orbita-accent); font-size: 0; }
+  .material-symbols-outlined { font-size: 14px; flex: none; color: var(--orbita-on-surface-variant); }
+  &[aria-expanded='true'] {
+    background: var(--orbita-surface-container-high);
+    border-color: color-mix(in srgb, var(--orbita-accent) 50%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--orbita-accent) 14%, transparent);
+    .material-symbols-outlined { color: var(--orbita-accent); transform: rotate(180deg); }
+  }
+  .workspace-trigger-icon { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--orbita-accent); }
+}
+// The pane surrounds the scrolling popover content, so its shadow is not clipped.
+.workspace-selector-pane {
+  border-radius: 20px;
+  box-shadow: 0 32px 80px var(--orbita-panel-shadow), 0 0 0 1px color-mix(in srgb, var(--orbita-on-surface) 4%, transparent);
+}
+.dark .workspace-selector-pane { box-shadow: 0 32px 80px rgb(0 0 0 / 88%), 0 0 0 1px rgb(255 255 255 / 4%); }
+// Anchor the projected counter to this specific PanelHeader heading.
+@supports (anchor-name: --workspace-heading) {
+  .workspace-manager #workspace-manager-title {
+    anchor-name: --workspace-heading;
+    width: fit-content;
+    letter-spacing: -.025em;
+    line-height: 1.5;
+  }
 }
 .shell-context-trigger {
   display: inline-flex; align-items: center; gap: 8px; max-width: 320px; min-width: 0; min-height: 30px; padding: 4px 12px;

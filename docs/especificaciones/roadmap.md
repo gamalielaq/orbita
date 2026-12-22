@@ -34,6 +34,12 @@ Alcance: [plan maestro v0.2](../plan-work-space/orbita_plan_completo.md) · [reg
 
 Se incorpora el [compositor flotante con agentes/modelos simulados](compositor-asistente.md), autorizado expresamente como UI independiente y reutilizable: escritura, mascota, selector ascendente y alta local. No implica ejecutar las fases futuras de Assistant/Connect/IA real ni autoriza transporte, autenticación, historial, panel lateral o automatizaciones. Implementación sin ejecutar pruebas, compilaciones, validaciones automatizadas ni empaquetado por instrucción expresa; aceptación en ejecución pendiente.
 
+## Validación técnica autorizada — Codex App Server
+
+[Prueba inicial](codex-app-server.md), independiente de las fases futuras del asistente: detección local y protocolo stdio desde Electron main, autenticación existente, modelos y conversación efímera de solo lectura. Codex 0.166.0 conectado correctamente; inferencia y streaming reales **bloqueados por `usageLimitExceeded`**. Aislamiento temporal de MCP autorizado y verificado sin generación. Build estricto y 24/24 comprobaciones locales correctos. No se implementa chat, persistencia, UI de autenticación ni otros agentes; el compositor permanece simulado.
+
+Ampliación posterior autorizada: [catálogo real de Codex en el selector](codex-app-server.md#catálogo-real-de-codex-en-el-selector--ampliación-autorizada). IPC específico de lectura, carga bajo demanda, caché en memoria, validación/cancelación y cierre de procesos en Main. Aplicación real: nueve modelos, búsqueda/selección y preservación de borrador/foco/PTY/cuadrícula/cámara, exit 0. El envío permanece simulado; sin chat ni nueva prueba de inferencia.
+
 ## Fase 11.2 — Orbita UI: cierre del alcance inicial
 
 La entrega se considera cerrada en el alcance implementado y pasa a ser base de F12: infraestructura APF Angular 22, versión independiente 0.1.0, tema neutro, ContextualPanel/IconButton y primer consumidor en Application Shell. Se registraron 12/12 pruebas unitarias, consumo de npm pack, pruebas nativas y build de producción. Sin dominio Project Workspace ni publicación. [Arquitectura y procedimiento](../arquitectura/orbita-ui.md) · [resultados y límites](../validacion/orbita-ui/README.md).

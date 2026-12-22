@@ -4,7 +4,7 @@
 
 «Espacios de trabajo» se abre al pasar el puntero por el selector superior, al pulsarlo o desde el acceso lateral. Seleccionar una tarjeta cambia el lienzo y cierra el panel. Escape y el clic exterior lo cierran sin crear espacios. Los favoritos guardados se muestran y pueden filtrarse; su marcado/desmarcado y la eliminación se realizan únicamente desde «Administrar espacios», accesible en el pie del selector.
 
-«Nuevo espacio» abre el creador existente para elegir una carpeta local, comenzar en blanco o reutilizar un proyecto registrado disponible. La búsqueda del creador filtra proyectos por nombre/ruta. Clonación y accesos de favoritos/recientes de **proyectos** siguen como no disponibles; son distintos de los favoritos/recientes reales de **espacios** del selector superior.
+«Nuevo espacio» abre el creador existente para elegir una carpeta local, comenzar en blanco o reutilizar un proyecto registrado disponible. La búsqueda del creador filtra proyectos por nombre/ruta. El nombre opcional reemplaza la propuesta automática. El creador ofrece favoritos y recientes de proyectos independientes de las tarjetas de espacios. La clonación sigue fuera de alcance.
 
 - **Abrir carpeta local** solicita una carpeta local existente con el selector nativo. Cancelar conserva el espacio activo. Al aceptar se reutiliza el proyecto de esa ruta canónica o se registra mediante el token de selección existente. El nuevo espacio se activa con ese proyecto y el directorio inicial de sus terminales, respetando la política del perfil elegido. Las terminales se abren bajo demanda.
 - **Comenzar desde un lienzo en blanco** activa un lienzo vacío sin proyecto y sin pedir nombre.
@@ -66,14 +66,10 @@ Se reutilizan el guardado serializado, debounce, guardado final y detección de 
 
 ### Incorporación de Administrar espacios
 
-- [x] Implementar la pantalla de **Administrar espacios** y habilitar el botón del selector, con validación de ejecución pendiente.
+- [x] Implementar la pantalla de **Administrar espacios** y habilitar el botón del selector.
 - [x] Incorporar allí el **marcado y desmarcado de favoritos**, retirado del selector por indicación expresa. Reutiliza `navigation.favorite`, conservando la última apertura.
 - [x] Incorporar allí la **eliminación de espacios**, retirada del selector por indicación expresa. Reutiliza el flujo de confirmación y baja por ID, con aviso y cierre selectivo de sesiones. No elimina archivos físicos del proyecto.
-- [ ] Adaptar posteriormente los recorridos automatizados que aún esperan el selector de una columna y la X de eliminación.
-
-### Estado de verificación de este ajuste
-
-Por solicitud expresa, **no se ejecutaron pruebas, compilaciones ni validaciones automatizadas para el selector expandido y su persistencia de navegación**. Quedan pendientes comprobación visual/interactiva, reinicio con favoritos/recientes, compatibilidad de catálogos y regresiones de sesiones. La evidencia del creador y las capturas anteriores no corresponden a este selector nuevo.
+- [x] Actualizar el recorrido de Electron del selector expandido y la baja desde el administrador.
 
 ## Administrador de espacios
 
@@ -92,7 +88,7 @@ Se reutiliza **PanelHeader sin ampliar su API**. Su contrato actual no ofrece un
 - **Eliminar:** disponible en la fila y en el inspector a través del mismo método. Pide la confirmación nativa existente de Main, conserva la opción Cancelar y exige mantener al menos un espacio. Si se elimina el activo, se selecciona el siguiente del catálogo según la lógica existente y se registra su apertura. Si el eliminado era el preferido de inicio, se intenta limpiar esa preferencia; un fallo se informa y la selección inexistente se ignora al reiniciar.
 - **Nuevo espacio:** cierra el administrador y abre el creador actual a través de su controlador existente, sin duplicarlo. El regreso del creador sigue llevando al selector de espacios.
 
-El inspector mantiene un borrador. Antes de cambiar de fila, crear, eliminar o usar una estrella de fila con cambios pendientes, se solicita guardar o **Descartar**. La X/Escape descartan únicamente el borrador no guardado y devuelven el foco al selector superior; el clic exterior cierra solo si no hay borrador pendiente. Durante guardado/eliminación se bloquean acciones y cierre para no repetir solicitudes ni perder el resultado.
+El inspector mantiene un borrador. Antes de cambiar de fila, crear, eliminar o usar una estrella de fila con cambios pendientes, se solicita guardar o **Descartar**. La X y Escape piden confirmación antes de descartar cambios y devuelven el foco al selector superior al cerrar; el clic exterior cierra solo si no hay borrador pendiente. Durante guardado/eliminación se bloquean acciones y cierre para no repetir solicitudes ni perder el resultado.
 
 ### Responsabilidades y persistencia
 
@@ -102,7 +98,7 @@ El inspector mantiene un borrador. Antes de cambiar de fila, crear, eliminar o u
 
 La lista y el contenido del inspector disponen de scroll interno y mantienen accesibles sus acciones inferiores. Si una operación o eliminación deja el foco en el documento/diálogo, se recupera en la búsqueda del administrador; no se roba el foco cuando ya está en otro control. El cierre continúa devolviéndolo al selector mediante la directiva compartida.
 
-`WorkspaceCollectionService.updateDetails` guarda nombre/favorito mediante la cola de modificaciones existente, espera el resultado y preserva las actualizaciones de geometría de terminales durante el IPC. Main/Core conservan las validaciones del catálogo, origen/generación, baja confirmada y transacción SQLite. No hay nuevos canales, tablas, dependencias o cambios de formato.
+`WorkspaceCollectionService.updateDetails` guarda nombre/favorito mediante la cola de modificaciones existente, espera el resultado y preserva las actualizaciones de geometría de terminales durante el IPC. Main/Core conservan las validaciones del catálogo, origen/generación, baja confirmada y transacción SQLite. No hay nuevos canales, tablas ni dependencias.
 
 Catálogo y preferencias son almacenes independientes. Si se guardan nombre/favorito pero falla el espacio de inicio, se comunica el resultado parcial y solo queda pendiente la preferencia en el borrador para reintentar. No se anuncia una transacción conjunta ni se revierten escrituras válidas. El modo de solo lectura deshabilita las escrituras correspondientes.
 
@@ -118,12 +114,19 @@ Se rastreó el límite antes de cualquier cambio de capacidad y se informó al u
 
 Ampliarlo requerirá una decisión explícita y revisar validación/lectura del catálogo, carga y retención de vistas, compatibilidad de datos y evidencia de rendimiento. No se realiza esa ampliación en este ajuste ni se modifica el límite de terminales.
 
-### Pendientes acordados
+### Consolidación del flujo
 
-- [ ] **Icono:** personalización pendiente; botón visible deshabilitado con explicación.
-- [ ] **Cambiar ruta:** pendiente de definir el alcance sobre proyectos compartidos y su selección nativa; botón visible deshabilitado. No modifica directorios ni cwd de terminales existentes.
-- [ ] Comprobar posteriormente diseño/foco/teclado, nombres y favoritos persistidos, inicio preferido, fallos parciales, eliminación/cancelación y continuidad de sesiones.
+- Si la carpeta ya corresponde a uno o más espacios, el creador ofrece volver a cada uno por su ID o crear otro independiente. Para comparar y mostrar la raíz se prioriza el directorio predeterminado del espacio y se usa el proyecto como alternativa. Sin raíz, un espacio vacío no genera duplicados.
+- Las preferencias opcionales `workspace.favoriteProjects` y `workspace.recentProjects` guardan identificadores UUID únicos, hasta 256 y 10 respectivamente. La lista muestra primero favoritos, después hasta tres recientes no favoritos y finalmente los demás proyectos. Solo incluye proyectos registrados. Recientes registra la creación o selección explícita con preferencias disponibles para escritura. No se registran comandos ni actividad de terminal.
+- El icono opcional pertenece a una lista cerrada de símbolos locales. Se persiste en la configuración del espacio en SQLite. Los formatos anteriores sin estos campos siguen siendo válidos. Un ejecutable antiguo con validación cerrada podría rechazar datos escritos por esta versión.
+- Cambiar la raíz usa el selector nativo. El borrador no crea registros. Al guardar, se reutiliza o registra el proyecto y se cambia el proyecto asociado y directorio por defecto únicamente del espacio editado. Aplican las reglas del perfil. No mueve carpetas, no relocaliza proyectos compartidos ni envía entrada a PTY vivas. Si falla el guardado del espacio tras registrar el proyecto, se informa que el registro se conserva.
+- Al filtrar, se selecciona la primera coincidencia si la selección quedó fuera. Si hay un borrador, se conserva con un aviso hasta guardar o descartar.
+- Al cerrar la ventana, el guardado final captura primero las configuraciones de PTY. Se drena ConPTY antes de destruir la ventana propietaria. El cierre de aplicación mantiene el drenaje final y el cierre de SQLite.
 
-**No se ejecutaron pruebas, compilaciones, validaciones automatizadas ni empaquetado para esta incorporación**, conforme a la indicación vigente. La implementación y sus estados están pendientes de comprobación en ejecución; los resultados históricos anteriores no la validan.
+### Evidencia de consolidación · Windows, 21 de diciembre de 2026
 
-La consolidación posterior con las dos plantillas de `stitch_rbita_spatial_developer_workspace` mantiene esa misma restricción. Quedan pendientes la comprobación visual de ambos paneles y los recorridos de búsqueda/favoritos/selección/creación, guardado y sincronización, límite 16, confirmación/cancelación de baja con sesiones activas y conservación de archivos físicos. No se altera la aplicación de documentación ni funcionalidades ajenas a espacios de trabajo.
+- Node 24.18.0. Los casos iniciales de icono, favoritos y recientes fallaron antes de incorporar los campos opcionales. Tras corregir una declaración duplicada de Angular (`NG1054`), `npm.cmd run build` terminó con código 0. No se empaquetó la aplicación.
+- `node --test` sobre los cinco archivos compilados en `dist/desktop/tests` (projects, workspace-store, spatial, settings y workspace-collection): 37/37. `npm.cmd run test:ui`: 25/25.
+- `npm.cmd run test:workspaces:desktop`: el primer intento detectó la ausencia del campo de nombre. La ejecución posterior terminó con 3221225477 durante el cierre previo a reabrir, sin diagnóstico concluyente del módulo nativo. Un recorrido con drenaje de ConPTY entre guardado y destrucción de ventana completó el reinicio y la baja con código 0. Esta secuencia se trasladó al cierre compartido.
+- El recorrido usa directorios temporales y sustituye la elección de carpeta y la confirmación nativa por adaptadores. No valida los diálogos del sistema operativo, la fidelidad en varios monitores ni una instalación de Windows.
+- La repetición final con el cierre compartido terminó con código 0, evidencia nueva y completa en `dist/workspace-consolidation/run.json`. Se comprobó el cierre de ambas ventanas, el retorno a espacios con la misma PTY antes de reiniciar, la creación independiente en la misma carpeta, el cambio de raíz e icono, la restauración con nuevas PTY y la baja confirmada conservando archivos.

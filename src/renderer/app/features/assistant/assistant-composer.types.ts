@@ -8,6 +8,9 @@ export interface AssistantAgent {
   readonly id: string;
   readonly name: string;
   readonly models: readonly AssistantModel[];
+  readonly modelsState?: 'idle' | 'loading' | 'ready' | 'error';
+  readonly modelsMessage?: string;
+  readonly demonstration?: boolean;
 }
 
 export interface AssistantSelection {

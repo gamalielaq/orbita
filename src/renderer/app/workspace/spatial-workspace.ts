@@ -141,6 +141,11 @@ export class SpatialWorkspace {
   private workspace = { id: 'principal', name: 'Principal' };
 
   constructor() {
+    // Only update the default for future terminals. Existing PTYs keep their own cwd.
+    effect(() => {
+      const root = this.initialLayout()?.defaultTerminal.cwd;
+      if (root !== undefined && this.headerActions()) this.directory.set(root ?? undefined);
+    });
     if (!this.loading()) return;
     const destroy = inject(DestroyRef);
     afterNextRender(() => {

@@ -9,7 +9,7 @@ app.whenReady().then(async () => {
   const header = readFileSync('src/renderer/app/layout/shell-header/shell-header.html', 'utf8');
   const shapes = header.match(/<circle[^>]*><\/circle>[\s\S]*?<ellipse[^>]*><\/ellipse>/)[0];
   const window = new BrowserWindow({ show: false, width: 256, height: 256, transparent: true, webPreferences: { offscreen: true, sandbox: true, contextIsolation: true, nodeIntegration: false } });
-  await window.loadURL('data:text/html,' + encodeURIComponent(`<body style="margin:0;background:transparent"><svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 24 24" fill="none" stroke="#D48C46" stroke-width="1.5">${shapes}</svg></body>`));
+  await window.loadURL('data:text/html,' + encodeURIComponent(`<body style="margin:0;background:transparent"><svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 24 24" fill="none" stroke="#5B9CF6" stroke-width="1.5">${shapes}</svg></body>`));
   await new Promise(resolve => setTimeout(resolve, 250));
   const image = await window.webContents.capturePage({ x: 0, y: 0, width: 256, height: 256 });
   const sizes = [16, 24, 32, 48, 64, 128, 256];

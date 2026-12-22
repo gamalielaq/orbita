@@ -1,7 +1,10 @@
-<button #trigger type="button" class="workspace-switch-trigger" [attr.aria-label]="'Espacio de trabajo: ' + name() + '. Cambiar espacio de trabajo'" aria-haspopup="dialog" aria-controls="workspace-switch-panel" [ouiPopover]="panel" [popoverConfig]="{trigger: 'hover', gap: 10, maxWidth: 'calc(100vw - 16px)', maxHeight: 'min(640px, calc(100dvh - 66px))'}" (opened)="selectorOpened()" [disabled]="busy()" [title]="name()">
-      <span class="material-symbols-outlined workspace-trigger-icon" aria-hidden="true">workspaces</span>
-      <span class="workspace-trigger-name">{{ name() }}</span><span class="material-symbols-outlined" aria-hidden="true">unfold_more</span>
-    </button>
+<button #trigger type="button" class="workspace-switch-trigger" [attr.aria-label]="'Espacio de trabajo: ' + name() + '. Cambiar espacio de trabajo'" aria-haspopup="dialog" aria-controls="workspace-switch-panel"
+  [ouiPopover]="panel" [popoverConfig]="{trigger: 'hover', panelClass: 'workspace-selector-pane', gap: 10, width: 580, maxWidth: 'calc(100vw - 16px)', maxHeight: 'min(640px, calc(100dvh - 66px))'}"
+  (opened)="selectorOpened()" [disabled]="busy()" [title]="name()">
+  <span class="workspace-trigger-icon" aria-hidden="true"></span>
+  <span class="workspace-trigger-name">{{ name() }}</span>
+  <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+</button>
 <ng-template #panel>
 <section id="workspace-switch-panel" class="workspace-switch-panel workspace-selector orbita-chrome" role="dialog" aria-labelledby="workspace-switch-title">
     <header class="selector-header">
@@ -37,8 +40,8 @@
                 @let worktrees = project && project.id === countedProject() ? worktreeCount() : undefined;
                 <div class="workspace-card" [class.favorite-card]="group.kind === 'favorite'" [class.recent-card]="group.kind === 'recent'" [class.is-current]="active">
                   <button type="button" class="workspace-choice" [attr.aria-current]="active ? 'true' : null" [disabled]="busy()" (click)="close(); activated.emit(id)" [title]="directory(entry)">
-                    @if (group.kind === 'favorite') {
-                      <span class="material-symbols-outlined tile" aria-hidden="true">{{ project ? 'deployed_code' : terminals ? 'terminal' : 'layers' }}</span>
+                    @if (entry.icon || group.kind === 'favorite') {
+                      <span class="material-symbols-outlined tile" aria-hidden="true">{{ entry.icon ?? (project ? 'deployed_code' : terminals ? 'terminal' : 'layers') }}</span>
                     }
                     <span class="workspace-card-copy">
                       <span class="workspace-choice-heading"><span>{{ label }}</span></span>
@@ -46,15 +49,15 @@
                     </span>
                     <span class="workspace-card-state" aria-hidden="true">
                       @if (active) { <span class="material-symbols-outlined current-mark">check</span> }
-                      @else if (sessions > 0) { <span class="workspace-running"><span class="session-dot"></span>{{ sessions }}</span> }
+                      @else if (sessions > 0) {
+                        <span class="workspace-running" [title]="sessions + ' ses.'"><span class="session-dot"></span>@if (group.kind !== 'all') { {{ sessions }} }</span>
+                      }
                       @else { <span>{{ openedLabel(entry) }}</span> }
                     </span>
                     <span class="sr-only">{{ active ? 'Seleccionado. ' : '' }}{{ sessions }} {{ sessions === 1 ? 'sesión activa' : 'sesiones activas' }} · {{ terminals }} {{ terminals === 1 ? 'terminal' : 'terminales' }}</span>
                     @if (worktrees !== undefined) { <span class="sr-only"> · {{ worktrees }} {{ worktrees === 1 ? 'worktree' : 'worktrees' }}</span> }
                   </button>
                 </div>
-              } @empty {
-                <p class="workspace-group-empty">{{ group.kind === 'favorite' ? 'Gestiona tus favoritos en Administrar espacios.' : group.kind === 'recent' ? 'Los espacios que abras aparecerán aquí.' : 'Todos los espacios están en Favoritos o Recientes.' }}</p>
               }
             </div>
           </section>
@@ -75,15 +78,28 @@
     </footer>
 </section>
 </ng-template>
-<dialog #launcher ouiModalPanel #creationPanel="ouiModalPanel" class="workspace-switch-panel launcher orbita-chrome" aria-labelledby="launcher-title" aria-describedby="launcher-subtitle" (keydown)="navigate($event, search)">
+<dialog #launcher ouiModalPanel #creationPanel="ouiModalPanel" [closeOnEscape]="!busy()" [closeOnOutsideClick]="!busy()" class="workspace-switch-panel launcher orbita-chrome" aria-labelledby="launcher-title" aria-describedby="launcher-subtitle" (keydown)="navigate($event, search)">
     <header ouiPanelHeader class="launcher-title" heading="Nuevo espacio de trabajo" subtitle="Elige cómo quieres comenzar a trabajar"
-      headingId="launcher-title" subtitleId="launcher-subtitle" closeLabel="Cerrar panel" (closeRequested)="creationPanel.close()">
-      <button ouiPanelActions ouiIconButton class="launcher-back" label="Volver a espacios de trabajo" (click)="back()"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span></button>
+      headingId="launcher-title" subtitleId="launcher-subtitle" closeLabel="Cerrar panel" (closeRequested)="!busy() && creationPanel.close()">
+      <button ouiPanelActions ouiIconButton class="launcher-back" [disabled]="busy()" label="Volver a espacios de trabajo" (click)="back()"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span></button>
       <kbd ouiPanelActions aria-hidden="true">Esc</kbd>
     </header>
     <div class="columns">
       <div class="options">
-        <button type="button" class="workspace-folder" autofocus [disabled]="busy() || !folderEnabled() || !writable()" (click)="create.emit('folder')">
+        <label class="workspace-create-name">Nombre del espacio
+          <input #customName maxlength="120" placeholder="Automático" [value]="newName()" (input)="newName.set(customName.value)" [disabled]="busy()">
+        </label>
+        @if (duplicate(); as project) {
+          <div class="workspace-duplicates">
+            <strong>Ya hay espacios para {{ project.name }}</strong>
+            @for (entry of existing(); track entry.layout.id) {
+              <button type="button" [disabled]="busy()" (click)="close(); activated.emit(entry.layout.id)">Abrir {{ labels().get(entry.layout.id) }}</button>
+            }
+            <button class="workspace-independent" type="button" [disabled]="busy() || invalidName()" (click)="createSeparate.emit(project)">Crear otro espacio independiente</button>
+            <button type="button" [disabled]="busy()" (click)="duplicate.set(null)">Cancelar</button>
+          </div>
+        } @else {
+        <button type="button" class="workspace-folder" autofocus [disabled]="busy() || invalidName() || !folderEnabled() || !writable()" (click)="create.emit('folder')">
           <span class="material-symbols-outlined tile" aria-hidden="true">folder_open</span>
           <span class="material-symbols-outlined forward" aria-hidden="true">arrow_forward</span>
           <strong>Abrir carpeta local</strong>
@@ -93,31 +109,35 @@
           <button type="button" disabled><span class="material-symbols-outlined tile" aria-hidden="true">terminal</span><span>Clonar desde GitHub<small>No disponible</small></span></button>
           <button type="button" disabled><span class="material-symbols-outlined tile" aria-hidden="true">link</span><span>Clonar desde una URL<small>No disponible</small></span></button>
         </div>
-        <button type="button" class="workspace-blank" [disabled]="busy() || !writable()" (click)="create.emit('blank')"><span class="material-symbols-outlined" aria-hidden="true">grid_view</span><span>Comenzar desde un lienzo en blanco</span></button>
+        <button type="button" class="workspace-blank" [disabled]="busy() || invalidName() || !writable()" (click)="create.emit('blank')"><span class="material-symbols-outlined" aria-hidden="true">grid_view</span><span>Comenzar desde un lienzo en blanco</span></button>
+        }
       </div>
       <div class="library">
         <label><span class="material-symbols-outlined" aria-hidden="true">search</span>
           <input #search type="search" placeholder="Buscar proyectos…" aria-label="Buscar proyectos registrados" [value]="query()" (input)="query.set(search.value)" autocomplete="off" aria-keyshortcuts="/" aria-controls="workspace-projects"><kbd aria-hidden="true">/</kbd>
         </label>
-        @if (!query().trim()) {
-          <h3><span><span class="material-symbols-outlined" aria-hidden="true">star</span>Favoritos</span><small>No disponible</small></h3>
-          <h3>Recientes <small>No disponible</small></h3>
-        }
-        <h3>Proyectos registrados <span>{{ matches().length }}</span></h3>
-        <ul id="workspace-projects" aria-label="Proyectos registrados">@for (project of matches(); track project.id) {
-          <li>
-            <button type="button" [disabled]="busy() || !writable() || !folderEnabled() || !available().has(project.id)"
-              [title]="project.directory" (click)="create.emit({projectId: project.id})">
-              <span class="material-symbols-outlined tile" aria-hidden="true">folder</span>
-              <span class="project-name"><strong>{{ project.name }}</strong><span class="path">{{ project.directory }}</span></span>
-              @if (available().has(project.id)) {
-                <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
-              } @else { <small>No disponible</small> }
-            </button>
-          </li>
-        } @empty {
-          <li class="empty">{{ projects().length ? 'Sin coincidencias' : 'Aún no hay proyectos registrados' }}</li>
-        }</ul>
+        @if (feedback()) { <p role="alert">{{ feedback() }}</p> }
+        <ul id="workspace-projects" aria-label="Proyectos registrados">
+          @for (group of projectGroups(); track group.title) {
+            @for (project of group.items; track project.id; let first = $first) {
+              <li>
+                @if (first) { <h3>{{ group.title }} <small>{{ group.items.length }}</small></h3> }
+                <div class="project-actions">
+                  <button type="button" class="open-project" [disabled]="busy() || invalidName() || !writable() || !available().has(project.id)"
+                    [title]="project.directory" (click)="create.emit({projectId: project.id})">
+                    <span class="material-symbols-outlined tile" aria-hidden="true">folder</span>
+                    <span class="project-name"><strong>{{ project.name }}</strong><span class="path">{{ project.directory }}</span></span>
+                    @if (!available().has(project.id)) { <small>No disponible</small> }
+                  </button>
+                  <button type="button" class="project-star" [attr.aria-pressed]="favorites().has(project.id)" [attr.aria-label]="'Favorito: ' + project.name"
+                    [disabled]="!settings.writable() || settings.busy() || busy()" (click)="favorite(project.id)">
+                    <span class="material-symbols-outlined" aria-hidden="true">star</span>
+                  </button>
+                </div>
+              </li>
+            }
+          } @empty { <li class="empty">{{ projects().length ? 'Sin coincidencias' : 'Aún no hay proyectos registrados' }}</li> }
+        </ul>
         <footer><span role="status">{{ matches().length }} {{ matches().length === 1 ? 'proyecto' : 'proyectos' }}</span><span class="keyboard-hint">↑↓ navegar · ↵ abrir</span></footer>
       </div>
     </div>

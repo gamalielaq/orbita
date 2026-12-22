@@ -3,7 +3,7 @@ import type { ProfileId } from './terminal-profiles.js';
 export interface Settings {
   readonly schemaVersion: 1;
   readonly appearance: { readonly theme: 'dark' | 'light' | 'system' };
-  readonly workspace: { readonly grid: boolean; readonly panelWidth: number; readonly startupId: string | null };
+  readonly workspace: { readonly grid: boolean; readonly panelWidth: number; readonly startupId: string | null; readonly favoriteProjects?: readonly string[]; readonly recentProjects?: readonly string[] };
   readonly terminal: { readonly fontSize: number; readonly scrollback: number; readonly defaultProfile: ProfileId | 'auto' };
 }
 export type SettingsSection = 'appearance' | 'workspace' | 'terminal';

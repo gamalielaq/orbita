@@ -112,7 +112,7 @@ export function registerWorkspaceIpc(directory: string, getWindow: () => Browser
                 const count = hooks.collection!.sessionCount(owner, id);
                 const confirm = hooks.collection!.confirm ?? (async (window: BrowserWindow, name: string, sessions: number) => (await dialog.showMessageBox(window, {
                     type: 'warning', title: 'Eliminar espacio de trabajo', message: `¿Eliminar el espacio «${name}»?`,
-                    detail: (sessions ? `Se cerrarán únicamente las ${sessions} sesiones de terminal de este espacio. ` : 'Se quitará su distribución guardada. ') + 'No se eliminarán archivos físicos de ningún proyecto.',
+                    detail: (sessions ? `Se cerrarán únicamente las ${sessions} sesiones de terminal de este espacio. ` : 'Se quitará su distribución guardada. ') + 'Se cancelarán los turnos asociados del asistente. No se eliminarán archivos físicos de ningún proyecto.',
                     buttons: ['Cancelar', 'Quitar'], cancelId: 0, defaultId: 0, noLink: true,
                 })).response === 1);
                 if (!await confirm(owner, entry.layout.name, count)) return cancelled;
@@ -163,21 +163,30 @@ export function registerWorkspaceIpc(directory: string, getWindow: () => Browser
     return {
         refresh,
         shutdown: async () => { await drain(); collections?.close(); },
+        chatRoot: (id:string)=>activeCollection?.workspaces.find(w=>w.layout.id===id)?.projectId,
         hasWorkspace: (id: string) => !!activeCollection?.workspaces.some(entry => entry.layout.id === id),
-        protectClose(window: BrowserWindow): void {
+        protectClose(window: BrowserWindow, retireTerminals?: () => Promise<void>): void {
             let released = false;
             window.webContents.on('did-start-navigation', event => { if (event.isMainFrame && !event.isSameDocument) generation++; });
             window.webContents.on('render-process-gone', () => { generation++; });
             window.on('close', event => {
-                if (released) return;
+                if (released || event.defaultPrevented) return;
                 event.preventDefault();
                 if (closing) return;
+                let draining = false;
                 const complete = () => {
-                    if (released) return;
+                    if (draining) return;
+                    draining = true;
                     clearTimeout(deadline);
-                    released = true;
-                    closing = undefined;
-                    if (!window.isDestroyed()) window.close();
+                    // Snapshot enrichment requires live PTYs. Retire them only afterwards,
+                    // while the owning WebContents is still available to ConPTY callbacks.
+                    const release = () => {
+                        released = true;
+                        closing = undefined;
+                        if (!window.isDestroyed()) window.close();
+                    };
+                    if (!retireTerminals) { release(); return; }
+                    void retireTerminals().catch(() => console.warn('No se completó el cierre de terminales.')).finally(release);
                 };
                 const deadline = setTimeout(() => {
                     console.warn('Se agotó el tiempo de guardado al cerrar Órbita.');

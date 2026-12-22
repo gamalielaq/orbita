@@ -11,6 +11,8 @@ import { ProjectsWorkspace } from '../../features/projects/projects-workspace';
 import { Welcome } from '../../features/welcome/welcome';
 import { ShellHeader } from '../shell-header/shell-header';
 import { NavigationRail } from '../navigation-rail/navigation-rail';
+import { workspaceDirectory } from '../../workspace/workspace-presentation';
+import { SettingsService } from '../../features/settings/settings.service';
 import { SettingsDialog } from '../../features/settings/settings-dialog';
 import { ProjectGit } from '../../features/projects/project-git';
 import { ShellStatus } from '../shell-status/shell-status';
@@ -18,8 +20,7 @@ import type { AgentSelection } from '../../features/terminal/agent-launch-dialog
 import { AgentPanel } from '../../features/terminal/agent-panel';
 import { WorkspaceManager } from '../../features/workspaces/workspace-manager';
 import { AssistantComposer } from '../../features/assistant/assistant-composer';
-import { DEMO_ASSISTANT_AGENTS, DEMO_ASSISTANT_SELECTION, createDemoAssistantAgent } from '../../features/assistant/assistant-composer.demo';
-import type { AssistantAgentRequest } from '../../features/assistant/assistant-composer.types';
+
 
 declare global { interface Window { readonly desktop?: DesktopApi; } }
 
@@ -46,8 +47,6 @@ export class ApplicationShell {
   // Presentation gate only; authorization remains in Main. Demo keeps its stricter CSP.
   protected readonly projectPanelSupported = location.search === '' || location.search === '?welcome=1';
   protected readonly notice = signal('');
-  protected readonly assistantAgents = signal(DEMO_ASSISTANT_AGENTS);
-  protected readonly assistantInitialSelection = DEMO_ASSISTANT_SELECTION;
   private readonly legacyMode = signal<PanelMode>('hidden');
   private readonly legacyWidth = signal<number | undefined>(320);
   protected readonly panelMode = computed(() => this.welcome() ? 'hidden' : this.activeEntry()?.panel.mode ?? this.legacyMode());
@@ -160,8 +159,23 @@ export class ApplicationShell {
   protected manageWorkspaces(origin: HTMLElement): void { this.workspaceManager()?.open(origin); }
   protected createFromManager(): void { this.switcher()?.startCreation(); }
 
+  private readonly preferences = inject(SettingsService);
+  private rememberProject(id: string | undefined): void {
+    if (!id || !this.preferences.writable() || this.preferences.busy()) return;
+    const prefs = this.preferences.value();
+    const current = prefs.workspace.recentProjects ?? [];
+    if (current[0] === id) return;
+    const recentProjects = [id, ...current.filter(item => item !== id)].slice(0, 10);
+    void this.preferences.save({ ...prefs, workspace: { ...prefs.workspace, recentProjects } });
+  }
+
   protected activateWorkspace(id: string): void {
-    if (this.collection.activate(id)) { this.welcome.set(false); this.focusWorkspace(); }
+    if (this.collection.activate(id)) {
+      const entry = this.activeEntry();
+      const directory = entry && workspaceDirectory(entry, this.projects.projects());
+      this.rememberProject(this.projects.projects().find(item => item.directory === directory)?.id);
+      this.welcome.set(false); this.focusWorkspace();
+    }
   }
 
   protected readonly projectPanel = viewChild(ProjectsWorkspace);
@@ -170,10 +184,14 @@ export class ApplicationShell {
   protected readonly workspaceLabels = computed(() => {
     const labels = new Map<string, string>();
     const used = new Set<string>();
-    for (const entry of this.collection.state()?.workspaces ?? []) {
+    const entries = this.collection.state()?.workspaces ?? [];
+    const reserved = new Set(entries.map(entry => entry.layout.name));
+    for (const entry of entries) {
       const base = entry.layout.name;
       let label = base;
-      for (let index = 2; used.has(label); index++) label = base + ' (' + index + ')';
+      for (let index = 2; used.has(label) || (label !== base && reserved.has(label)); index++) {
+        label = base + ' (' + index + ')';
+      }
       used.add(label);
       labels.set(entry.layout.id, label);
     }
@@ -198,30 +216,33 @@ export class ApplicationShell {
       try { project = await this.projects.chooseWorkspaceProject() ?? undefined; }
       finally { this.choosingFolder.set(false); }
       if (!project) {
-        if (this.projects.error()) { this.switcher()?.close(); this.notice.set(this.projects.error()); }
+        if (this.projects.error()) { this.switcher()?.feedback.set(this.projects.error()); }
         return;
       }
     }
-    const name = project ? this.folderName(project).slice(0, 120) : 'Espacio en blanco';
+    if (project && state.workspaces.some(entry => workspaceDirectory(entry, this.projects.projects()) === project?.directory)) {
+      this.switcher()?.duplicate.set(project);
+      return;
+    }
+    await this.finishCreation(project);
+  }
+
+  protected async finishCreation(project?: Project): Promise<void> {
+    if (!this.collection.canCreate()) return;
+    const name = this.switcher()?.newName().trim() || (project ? this.folderName(project).slice(0, 120) : 'Espacio en blanco');
     if (await this.collection.create(name, project)) {
+      this.rememberProject(project?.id);
       this.welcome.set(false);
       this.switcher()?.close();
       this.focusWorkspace();
     } else {
-      this.switcher()?.close();
-      this.notice.set(this.collection.status() || 'No se pudo crear el espacio de trabajo.');
+      this.switcher()?.feedback.set((this.collection.status() || 'No se pudo crear el espacio de trabajo.') + (project ? ' El proyecto sigue registrado.' : ''));
     }
   }
 
   protected openSettings(): void { void this.settingsDialog()?.open(); }
   protected launchAgent(selection: AgentSelection): void { this.welcome.set(false); this.workspace()?.openAgent(selection); }
   protected focusAgent(id: string): void { this.workspace()?.focusAgent(id); }
-  protected assistantSent(): void { this.showNotice('Envío simulado recibido. El borrador se conserva.'); }
-  protected addAssistantAgent(request: AssistantAgentRequest): void {
-    this.assistantAgents.update(agents => [...agents, createDemoAssistantAgent(request)]);
-    this.showNotice('Agente simulado añadido al catálogo en memoria.');
-  }
-
   private focusWorkspace(): void { afterNextRender(() => this.workspace()?.restoreFocus(), { injector: this.injector }); }
 
   protected showWelcome(): void {

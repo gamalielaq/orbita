@@ -2,6 +2,9 @@ import type { TerminalProfile } from './terminal-api.js';
 import type { AgentId } from './agent-api.js';
 
 /** Existing catalog bound; independent of the number of live terminal sessions. */
+export const WORKSPACE_ICONS = ['cloud', 'folder', 'palette', 'terminal', 'layers', 'deployed_code', 'smartphone', 'star'] as const;
+export type WorkspaceIcon = typeof WORKSPACE_ICONS[number];
+
 export const WORKSPACE_LIMIT = 16;
 
 export interface SavedTerminal { readonly profile: TerminalProfile | 'auto'; readonly cwd: string | null; readonly agent?: AgentId }
@@ -27,6 +30,7 @@ export type WorkspaceSave = { readonly ok: true } | { readonly ok: false; readon
 export interface WorkspaceEntry {
     readonly layout: WorkspaceSnapshot;
     readonly projectId: string | null;
+    readonly icon?: WorkspaceIcon;
     readonly panel: { readonly mode: 'hidden' | 'floating' | 'docked'; readonly width: number };
     /** Optional for catalogs created before favorites and recent workspace navigation. */
     readonly navigation?: { readonly favorite: boolean; readonly lastOpenedAt: number | null };
