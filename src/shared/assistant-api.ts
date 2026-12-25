@@ -11,8 +11,40 @@ export type AssistantCatalogError = 'UNAVAILABLE' | 'AUTH_REQUIRED' | 'UNSUPPORT
 export type CodexModelsResult = { readonly ok: true; readonly models: readonly CodexCatalogModel[] }
   | { readonly ok: false; readonly code: AssistantCatalogError; readonly message: string };
 
+export interface DetectedAgent {
+  readonly id: string;
+  readonly name: string;
+  readonly status: 'installed' | 'incompatible' | 'no-adapter' | 'missing';
+  readonly version: string;
+}
+export type DetectedAgentsResult = { readonly ok: true; readonly agents: readonly DetectedAgent[] }
+  | { readonly ok: false; readonly message: string };
+
+export function parseDetectedAgentsResult(raw: unknown): DetectedAgentsResult | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const value = raw as Record<string, unknown>;
+  if (value['ok'] === false) return typeof value['message'] === 'string' && value['message'].length <= 160
+    ? { ok: false, message: value['message'] } : null;
+  if (value['ok'] !== true || !Array.isArray(value['agents']) || value['agents'].length > 32) return null;
+  const agents: DetectedAgent[] = [];
+  const ids = new Set<string>();
+  for (const entry of value['agents']) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
+    const item = entry as Record<string, unknown>;
+    const id = item['id'], name = item['name'], status = item['status'], version = item['version'];
+    if (typeof id !== 'string' || !/^[a-z0-9_-]{1,64}$/.test(id) || ids.has(id) ||
+      typeof name !== 'string' || !name || name.length > 80 ||
+      !['installed', 'incompatible', 'no-adapter', 'missing'].includes(String(status)) ||
+      typeof version !== 'string' || version.length > 80) return null;
+    ids.add(id);
+    agents.push({ id, name, status: status as DetectedAgent['status'], version });
+  }
+  return { ok: true, agents };
+}
+
 export interface AssistantApi {
   listCodexModels(): Promise<CodexModelsResult>;
+  listDetectedAgents(): Promise<DetectedAgentsResult>;
 }
 
 export const ASSISTANT_CATALOG_MESSAGES: Readonly<Record<AssistantCatalogError, string>> = {

@@ -32,10 +32,10 @@ textarea::placeholder { color: color-mix(in srgb, var(--assistant-muted) 75%, tr
 .assistant-writing-row:focus-within .assistant-mascot { border-color: color-mix(in srgb, var(--orbita-accent) 45%, transparent); }
 .assistant-controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 2px; }
 .assistant-tools { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.assistant-selection { display: inline-flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 12px; border: 1px solid var(--orbita-outline-variant); border-radius: 999px; background: var(--assistant-hover); font-size: 11.5px; white-space: nowrap; }
+.assistant-selection { display: inline-flex; flex: none; align-items: center; gap: 6px; min-width: 205px; max-width: 290px; padding: 4px 12px; border: 1px solid var(--orbita-outline-variant); border-radius: 999px; background: var(--assistant-hover); color: var(--orbita-on-surface); font-size: 11.5px; white-space: nowrap; }
 .assistant-selection:hover:not(:disabled) { border-color: var(--orbita-accent); }
 .assistant-selection .material-symbols-outlined { color: var(--assistant-muted); font-size: 14px; }
-.assistant-agent-name { overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.assistant-agent-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
 .assistant-divider { color: var(--assistant-muted); }
 .assistant-model-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--orbita-accent); font: 10.5px/16px 'Geist Mono', monospace; }
 .assistant-accent-dot, .assistant-idle-dot { display: inline-block; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--orbita-accent); }
@@ -109,3 +109,6 @@ textarea::placeholder { color: color-mix(in srgb, var(--assistant-muted) 75%, tr
  pre { padding:10px; background:var(--assistant-card); }
  button, select { background:var(--assistant-card); color:inherit; border-radius:7px; padding:6px; max-width:100%; }
 }
+
+.chat .heading { display:block; font-size:14px; margin-block:6px; }
+.chat code { background:var(--assistant-card); padding:2px 4px; }

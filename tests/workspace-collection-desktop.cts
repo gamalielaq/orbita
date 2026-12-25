@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { app, type BrowserWindow } from 'electron';
 import { createWindow, loadUi, registerDesktopIpc, registerUiProtocol } from '../src/main/window.cjs';
+import { registerChat } from '../src/main/chat-ipc.cjs';
 import { registerWorkspaceIpc } from '../src/main/workspace-ipc.cjs';
 import { registerTerminalIpc } from '../src/main/terminal-ipc.cjs';
 import { registerProjectIpc } from '../src/main/project-ipc.cjs';
@@ -72,6 +73,8 @@ async function run(): Promise<void> {
       } });
     refresh = workspace.refresh;
     allowed = workspace.hasWorkspace;
+    const assistant = registerChat(profile, getWindow, workspace.chatRoot, project.chatDirectory);
+    drain = async () => { await assistant.shutdown(); await terminal.shutdown(); };
     const open = async () => {
       const window = main = createWindow(false);
       window.show(); window.focus();

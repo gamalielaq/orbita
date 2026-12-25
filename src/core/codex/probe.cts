@@ -39,7 +39,7 @@ export interface CodexProbeReport {
 
 const invalid = () => new CodexFault('PROTOCOL_ERROR', 'La respuesta de Codex no cumple el contrato validado de App Server 0.166.x.');
 
-function inspectLocalPolicy(value: unknown): string[] {
+function inspectLocalPolicy(value: unknown, tools=false): string[] {
   const config = record(record(value)?.['config']);
   const features = record(config?.['features']);
   const servers = record(config?.['mcp_servers']);
@@ -47,7 +47,10 @@ function inspectLocalPolicy(value: unknown): string[] {
   // header, environment, account or provider values, and never return this object.
   const disabled = ['shell_tool', 'unified_exec', 'shell_snapshot', 'shell_snapshot_v2', 'hooks', 'apps', 'plugins', 'js_repl', 'multi_agent', 'multi_agent_v2', 'memories', 'memory_tool'];
   if (!config || !features) throw invalid();
-  const blockers = disabled.filter(key => features[key] !== false && record(features[key])?.['enabled'] !== false);
+  const blockers = disabled.filter(key => {
+    const expected = tools && key === 'shell_tool';
+    return features[key] !== expected && record(features[key])?.['enabled'] !== expected;
+  });
   if (!Array.isArray(config['notify']) || config['notify'].length !== 0) blockers.push('notify');
   if (blockers.length) throw new CodexFault('UNSAFE_LOCAL_CONFIGURATION', `La configuración efectiva no confirmó el aislamiento de: ${blockers.join(', ')}. La prueba se detuvo antes de crear una conversación; es necesario acordar su aislamiento.`);
   if (config['mcp_servers'] !== undefined && !servers) throw invalid();
@@ -94,6 +97,7 @@ export async function runCodexProbe(cwd: string, options: {
   connect?: (installation: CodexInstallation, overrides: readonly string[]) => CodexStdioClient;
   turnTimeoutMs?: number;
   checkOnly?: boolean;
+  tools?:boolean;
   session?:(client:CodexStdioClient,report:CodexProbeReport,identity:string)=>Promise<void>;
 } = {}): Promise<CodexProbeReport> {
   const report: CodexProbeReport = {
@@ -119,7 +123,7 @@ export async function runCodexProbe(cwd: string, options: {
     if (!installation.protocolSupported) throw new CodexFault('UNSUPPORTED_VERSION', 'Esta prueba está validada para Codex 0.166.x. Revisar el esquema antes de admitir otra versión.');
     const knownMethods = new Set(['thread/started', 'thread/status/changed', 'turn/started', 'item/started', 'item/completed', 'item/agentMessage/delta', 'turn/completed', 'error']);
     const open = (overrides: readonly string[]) => options.connect?.(installation, overrides) ?? new CodexStdioClient(installation.executable,
-      ['app-server', '--listen', 'stdio://', ...[...PROBE_CONFIG, ...overrides].flatMap(value => ['-c', value])], cwd);
+      ['app-server', '--listen', 'stdio://', ...[...PROBE_CONFIG, ...(options.tools&&options.session?['features.shell_tool=true']:[]), ...overrides].flatMap(value => ['-c', value])], cwd);
     const initialize = async (connection: CodexStdioClient) => {
       connection.onNotification(method => { if (knownMethods.has(method)) report.notifications[method] = (report.notifications[method] ?? 0) + 1; });
       report.stage = 'initialize';
@@ -128,7 +132,7 @@ export async function runCodexProbe(cwd: string, options: {
       connection.notify('initialized', {});
       report.initialized = true;
       report.stage = 'configuration';
-      return inspectLocalPolicy(await connection.request('config/read', { includeLayers: false }));
+      return inspectLocalPolicy(await connection.request('config/read', { includeLayers: false }),!!options.tools&&!!options.session);
     };
     client = open([]);
     const enabledMcp = await initialize(client);

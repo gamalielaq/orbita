@@ -11,6 +11,7 @@ export interface AssistantAgent {
   readonly modelsState?: 'idle' | 'loading' | 'ready' | 'error';
   readonly modelsMessage?: string;
   readonly demonstration?: boolean;
+  readonly availability?: string;
 }
 
 export interface AssistantSelection {

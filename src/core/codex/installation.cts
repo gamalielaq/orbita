@@ -78,13 +78,17 @@ export function preferCompatible<T extends Pick<CodexInstallation,'protocolSuppo
 export async function detectCodex(cwd: string, path = process.env.PATH ?? '', manual?:string):Promise<CodexInstallation|null> {
   if (manual) {
     if (!local(manual) || basename(manual).toLowerCase() !== 'codex.exe') throw new CodexFault('INACCESSIBLE','Seleccione codex.exe.');
-    return inspect(await realpath(manual),manual,cwd);
+    const file=await realpath(manual);
+    if(!local(file)||basename(file).toLowerCase()!=='codex.exe'||!(await stat(file)).isFile())throw new CodexFault('INACCESSIBLE','Ejecutable no válido.');
+    return inspect(file,file,cwd);
   }
   const initial = await resolveDefault(cwd,path);
   if (initial?.protocolSupported && initial.appServerAvailable) return initial;
-  if (process.env.APPDATA && local(process.env.APPDATA)) {
-    const alternate = await resolveDefault(cwd,join(process.env.APPDATA,'npm') + delimiter + path).catch(()=>null);
-    if (alternate) return preferCompatible(initial ? [initial,alternate] : [alternate]) ?? null;
+  const directories = new Set(path.split(delimiter).filter(p=>local(p)&&basename(p).toLowerCase()==='npm'));
+  if (process.env.APPDATA && local(process.env.APPDATA)) directories.add(join(process.env.APPDATA,'npm'));
+  for(const directory of [...directories].slice(0,8)){
+    const alternate = await resolveDefault(cwd,directory + delimiter + path).catch(()=>null);
+    if (alternate?.appServerAvailable && alternate.protocolSupported) return preferCompatible(initial ? [initial,alternate] : [alternate]) ?? null;
   }
   return initial;
 }

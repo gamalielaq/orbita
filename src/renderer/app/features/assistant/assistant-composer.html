@@ -10,17 +10,24 @@
        @for(t of s?.history;track t.id){<option [value]="t.id">{{t.title}} {{ s?.running?.includes(t.id)?' · En curso':'' }}</option>}
       </select>
       <button type="button" [disabled]="!!c.pending || c.waiting()" (click)="switchThread('')">Nueva</button>
-      @if(hasRoot()){<label><input type="checkbox" [checked]="c.tools()" (change)="c.tools.set(!c.tools())"> Herramientas</label>}
+      @if(hasRoot() && c.agent === 'codex'){<label><input type="checkbox" [checked]="c.tools()" (change)="c.tools.set(!c.tools())"> Herramientas</label>}
       <button type="button" (click)="c.open.set(false)">Ocultar</button>
      </div>
      @if(c.waiting()){<p>Consultando…</p>}
      @if(c.error()){<p role="alert">{{c.error()}}</p>}
-     @if(!s?.connected && !c.waiting()){<p>Añade Codex desde el selector para conversar.</p>}
+     @if(!s?.connected && !c.waiting()){<p>Selecciona un agente y modelo para conversar.</p>}
      @for(line of (activeThread?.lines ?? []).concat(activeThread?.partial ?? []);track $index){
       <article><strong>{{line.role==='user'?'Tú':line.role==='tool'?'Herramienta':'Asistente'}}</strong>
        @for(part of parts(line.text);track $index){
         @if($odd){<button type="button" (click)="copy(part)">Copiar</button><pre>{{part}}</pre>}
-        @else {<p>{{part}}</p>}
+        @else {<p>@for(chunk of markdown(part);track $index){
+          @switch(chunk.kind){
+            @case('strong'){<strong>{{chunk.text}}</strong>}
+            @case('heading'){<strong class="heading">{{chunk.text}}</strong>}
+            @case('code'){<code>{{chunk.text}}</code>}
+            @default {<span>{{chunk.text}}</span>}
+          }
+        }</p>}
        }
       </article>
      }
@@ -30,7 +37,7 @@
        <button type="button" (click)="call({kind:'decide',id:ask.id,request:ask.request!,allow:true})">Autorizar una vez</button>
      }
      @if(c.pending || running()){
-      <p role="status">En curso… <button type="button" (click)="call({kind:'cancel',id:c.pending?s!.running[s!.running.length-1]!:c.focus()})">Cancelar</button></p>
+      <p role="status">En curso… <button type="button" [disabled]="!!c.pending && !c.pendingId" (click)="call({kind:'cancel',id:c.pending?c.pendingId:c.focus()})">Cancelar</button></p>
      }
     </section>
   }
@@ -74,12 +81,17 @@
         <div class="assistant-agent-list" role="group" aria-label="Agentes">
           @for (agent of matchingAgents(); track agent.id) {
             <button type="button" class="assistant-agent" [class.is-preview]="preview()?.id === agent.id" [attr.aria-pressed]="preview()?.id === agent.id" [attr.aria-label]="'Ver modelos de ' + agent.name"
-              (pointerenter)="browse(agent)" (focus)="browse(agent)" (click)="browse(agent)" (keydown)="navigateAgents($event)">
-              <span>@if (preview()?.id === agent.id) { <span class="assistant-accent-dot" aria-hidden="true"></span> }{{ agent.name }}</span>
+              (pointerenter)="browse(agent)" (focus)="browse(agent)" (click)="activate(agent)" (keydown)="navigateAgents($event)">
+              <span>@if (preview()?.id === agent.id) { <span class="assistant-accent-dot" aria-hidden="true"></span> }{{ agent.name }}<small>{{ agent.availability }}</small></span>
               @if (preview()?.id === agent.id) { <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span> }
               @else { <span class="assistant-idle-dot" aria-hidden="true"></span> }
             </button>
-          } @empty { <p class="assistant-empty">No hay agentes que coincidan.</p> }
+          } @empty {
+            @if (c.waiting()) { <p class="assistant-empty" role="status">Buscando agentes compatibles…</p> }
+            @else if (c.error()) { <p class="assistant-empty" role="alert">{{ c.error() }}</p> }
+            @else if (query()) { <p class="assistant-empty">No hay agentes que coincidan.</p> }
+            @else { <p class="assistant-empty">No se detectaron agentes compatibles.</p> }
+          }
         </div>
         <button type="button" class="assistant-add" [ouiPopover]="addAgentForm" [popoverConfig]="{position: 'top-start', gap: 8, width: 300, maxWidth: 'calc(100vw - 16px)', maxHeight: 'calc(100dvh - 32px)', autoFocus: true}" [disabled]="blocked()">
           <span class="material-symbols-outlined" aria-hidden="true">add_circle</span>Añadir agente
@@ -90,7 +102,7 @@
           @if (agent.modelsState) {
             <div class="assistant-catalog-status">
               <p class="assistant-empty" role="status">{{ agent.modelsMessage }}</p>
-              <button type="button" class="assistant-catalog-refresh" [attr.aria-label]="'Actualizar modelos de ' + agent.name" [disabled]="blocked() || agent.modelsState === 'loading'" (click)="connect('refresh')">Actualizar</button>
+              <button type="button" class="assistant-catalog-refresh" [attr.aria-label]="'Actualizar modelos de ' + agent.name" [disabled]="blocked() || agent.modelsState === 'loading' || (agent.id !== 'codex' && agent.id !== 'opencode')" (click)="refreshAgent(agent)">Actualizar</button>
             </div>
           } @else if (agent.demonstration) {
             <p class="assistant-empty">Modelos de demostración</p>

@@ -41,7 +41,7 @@
     "test:agents:desktop": "node tests/agent-launcher-desktop.cjs",
     "test:codex": "npm run build:desktop && node --test dist/desktop/tests/codex-app-server.test.cjs",
     "codex:probe": "npm run build:desktop && node scripts/run-codex-probe.cjs",
-    "test:assistant": "npm run build:desktop && node --test dist/desktop/tests/assistant-model-catalog.test.cjs dist/desktop/tests/codex-app-server.test.cjs",
+    "test:assistant": "npm run build:desktop && node --test dist/desktop/tests/assistant-chat.test.cjs dist/desktop/tests/assistant-model-catalog.test.cjs dist/desktop/tests/codex-app-server.test.cjs",
     "test:assistant:ipc": "npm run build:desktop && node scripts/run-assistant-ipc.cjs",
     "test:assistant:desktop": "npm run build && node tests/assistant-models-desktop.cjs",
     "test:settings": "node --test dist/desktop/tests/settings.test.cjs",

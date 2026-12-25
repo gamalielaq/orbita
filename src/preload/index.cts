@@ -85,6 +85,7 @@ const desktop: DesktopApi = {
   },
   assistant: {
     listCodexModels: () => ipcRenderer.invoke('assistant:list-codex-models'),
+    listDetectedAgents: () => ipcRenderer.invoke('assistant:list-agents'),
   },
 };
 

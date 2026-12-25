@@ -1,3 +1,5 @@
+import {registerChat} from '../src/main/chat-ipc.cjs';
+import type {ChatAction,ChatState} from '../src/shared/chat-api.js';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { mkdtempSync } from 'node:fs';
@@ -46,6 +48,36 @@ async function run(): Promise<void> {
   const invoke = (args = '') => window.webContents.executeJavaScript(`window.catalogTest.invoke(${args})`) as Promise<CodexModelsResult>;
   const reload = async () => { const loaded = once(window.webContents, 'did-finish-load'); window.webContents.reload(); await loaded; };
   await window.loadURL('workspace://app/');
+  let decision:boolean|undefined;
+  let confirmations=0;
+  const bridge=registerChat(profile,()=>owner,space=>space==='s'?'p':undefined,async()=>profile,{
+    id:'fixture',name:'Fixture',account:'Fixture',catalog:false,
+    async session(_,visit){
+      await visit({identity:'local',executable:'mock',models:[],version:'1',
+        async open(){return 'thread';},async read(){return [];},
+        async send(job,_id,_model,_input,emit){
+          await new Promise<void>(resolve=>{
+            job.decide=(id,allow)=>{if(id==='request'){decision=allow;resolve();}};
+            emit({type:'approval',detail:'fixture only',request:'request'});
+          });
+          emit({type:'done'});
+        }});
+    }
+  },async()=>{confirmations++;return true;});
+  const action=(cmd:ChatAction)=>window.webContents.executeJavaScript(`window.catalogTest.chat(${JSON.stringify(cmd)})`) as Promise<ChatState>;
+  assert.ok((await action({kind:'connect',space:'s'})).connected);
+  assert.ok((await action({kind:'send',space:'s',model:'default',text:'fixture',tools:true})).running.length);
+  await until(()=>bridge.chat.count()>0,'turno');
+  await delay(150);
+  const approve={kind:'decide',space:'s',request:'request',id:'thread',allow:true} as const;
+  assert.ok((await action({...approve,space:'foreign'})).error);
+  assert.ok((await action({...approve,request:'invalid'})).error);
+  await action(approve);
+  await until(()=>decision===true,'aprobación del propietario');
+  assert.ok((await action(approve)).error);
+  assert.equal(confirmations,2);
+  await bridge.shutdown();
+  console.log('PASS assistant approval IPC (fixture)');
   assert.equal(calls, 0, 'no consulta automática');
   assert.equal((await invoke('"argumento"')).ok, false);
   assert.equal(calls, 0);

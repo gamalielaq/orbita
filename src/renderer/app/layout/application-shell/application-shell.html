@@ -53,7 +53,7 @@
                [projectAssociations]="projects.associations(entry.layout.id)" (snapshotChanged)="collection.record($event)" (associationCleared)="projects.forget($event, entry.layout.id)" (unavailable)="unavailable($event)" />
             @if (projectPanelSupported) {
               <div #assistantDock class="shell-assistant-dock">
-                <orbita-assistant-composer [space]="entry.layout.id" [hasRoot]="!!entry.layout.defaultTerminal.cwd" [active]="entry.layout.id === catalog.activeId && !welcome()" [disabled]="collection.closing()" />
+                <orbita-assistant-composer [space]="entry.layout.id" [hasRoot]="!!entry.projectId" [active]="entry.layout.id === catalog.activeId && !welcome()" [disabled]="collection.closing()" />
               </div>
             }
           </div>
