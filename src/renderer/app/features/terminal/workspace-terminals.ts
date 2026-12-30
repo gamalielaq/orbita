@@ -1,6 +1,7 @@
 import { ApplicationRef, Component, ComponentRef, ElementRef, EnvironmentInjector, Injectable, createComponent, effect, inject, input, output, signal, untracked } from '@angular/core';
 import type { SavedTerminal } from '../../../../shared/workspace-api';
 import { TerminalView } from './terminal-view';
+import { TerminalGitContexts } from './terminal-git.service';
 
 type Session = { view: ComponentRef<TerminalView>; owner?: HTMLElement };
 
@@ -11,6 +12,7 @@ export class WorkspaceTerminals {
   private readonly spaces = new Map<string, Map<string, Session>>();
   private readonly app = inject(ApplicationRef);
   private readonly environmentInjector = inject(EnvironmentInjector);
+  private readonly gitContexts = inject(TerminalGitContexts);
 
   acquire(space: string, frame: string, owner: HTMLElement): ComponentRef<TerminalView> {
     const sessions = this.spaces.get(space) ?? new Map<string, Session>();
@@ -50,6 +52,7 @@ export class WorkspaceTerminals {
     sessions.delete(frame);
     if (!sessions.size) this.spaces.delete(space);
     session.view.destroy();
+    this.gitContexts.forgetFrame(space || 'principal', frame);
   }
 
   remove(space: string): void {

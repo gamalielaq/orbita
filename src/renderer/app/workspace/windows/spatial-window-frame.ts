@@ -11,13 +11,13 @@ import type { SpatialWindow } from './window-manager';
     <header class="spatial-window-header">
       <h2 class="spatial-window-grip" [id]="model().id + '-title'" (pointerdown)="start($event, 'move')">
         @if (presentation(); as style) { <span class="material-symbols-outlined window-leading-icon" aria-hidden="true">{{ style.icon }}</span> }
-        <span class="window-title-label">{{ model().title }}</span>
+        <span class="window-title-label">{{ displayTitle() ?? model().title }}</span>
         @if (presentation()?.label; as label) { <span class="window-label">{{ label }}</span> }
       </h2>
       <div class="spatial-window-actions">
         <ng-content select="[window-header-git]" />
         @if (presentation()?.status; as status) { <button type="button" class="window-header-status" [class.is-running]="presentation()?.running" (click)="focusContent.emit()">{{ status }}</button> }
-        <button type="button" class="spatial-window-close" [attr.aria-label]="'Cerrar ' + model().title" title="Cerrar" (click)="closed.emit()">@if (presentation()) { <span class="material-symbols-outlined" aria-hidden="true">close</span> } @else { × }</button>
+        <button type="button" class="spatial-window-close" [attr.aria-label]="'Cerrar ' + (displayTitle() ?? model().title)" title="Cerrar" (click)="closed.emit()">@if (presentation()) { <span class="material-symbols-outlined" aria-hidden="true">close</span> } @else { × }</button>
       </div>
     </header>
     <div class="spatial-window-content"><ng-content /></div>
@@ -39,6 +39,7 @@ import type { SpatialWindow } from './window-manager';
 })
 export class SpatialWindowFrame {
   readonly model = input.required<SpatialWindow>();
+  readonly displayTitle = input<string>();
   readonly active = input.required<boolean>();
   readonly presentation = input<{ icon: string; label?: string; status?: string; running?: boolean }>();
   readonly minSize = input.required<Size>();

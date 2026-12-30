@@ -8,6 +8,7 @@ import type { AgentPanelEntry } from '../features/terminal/agent-panel';
 import { AGENTS } from '../../../shared/agent-api';
 import { TerminalProfilesService } from '../features/terminal/terminal-profiles.service';
 import { TerminalGitContexts } from '../features/terminal/terminal-git.service';
+import { terminalDirectoryName } from '../features/terminal/terminal-name';
 import { TerminalGitSelector } from '../features/terminal/terminal-git-selector';
 import { BUILTIN_PROFILES, isBuiltinProfile, isCustomProfile } from '../../../shared/terminal-profiles';
 import { WorkspaceViewport } from './viewport/workspace-viewport';
@@ -58,6 +59,7 @@ const defaultTerminal: SavedTerminal = { profile: 'auto', cwd: null };
       <span workspace-action class="terminal-directory-error" [hidden]="!directoryError()" role="alert">{{ directoryError() }}</span>
       @for (window of windows.windows(); track window.id) {
         <spatial-window-frame [model]="window" [active]="windows.activeId() === window.id" [minSize]="windows.minSize"
+          [displayTitle]="window.kind === 'terminal' ? terminalDisplayName(window.id) : undefined"
           [attr.data-project-id]="projectAssociations().get(window.id) ?? null" [begin]="beginGesture" (activated)="windows.select(window.id)" (closed)="close(window.id)"
           (geometryChange)="windows.setGeometry(window.id, $event)" [presentation]="window.kind === 'terminal' ? terminalChrome(window.id) : undefined"
           (focusContent)="focusTerminal(window.id)">
@@ -79,9 +81,18 @@ const defaultTerminal: SavedTerminal = { profile: 'auto', cwd: null };
 })
 export class SpatialWorkspace {
   private readonly gitContexts = inject(TerminalGitContexts);
-  protected terminalGitContext(frameId: string) {
+  private terminalDirectoryContext(frameId: string) {
     const space = this.initialLayout()?.id ?? 'principal';
-    return this.gitContexts.entries().find(context => context.workspaceId === space && context.frameId === frameId && context.snapshot());
+    return this.gitContexts.entries().find(context => context.workspaceId === space && context.frameId === frameId);
+  }
+  protected terminalGitContext(frameId: string) {
+    const context = this.terminalDirectoryContext(frameId);
+    return context?.snapshot() ? context : undefined;
+  }
+  protected terminalDisplayName(frameId: string): string {
+    const space = this.initialLayout()?.id ?? 'principal';
+    const cwd = this.terminalDirectoryContext(frameId)?.cwd() ?? this.gitContexts.lastDirectory(space, frameId) ?? this.configFor(frameId).cwd;
+    return cwd ? terminalDirectoryName(cwd) : 'Iniciando';
   }
   readonly unavailable = output<string>();
   readonly associationCleared = output<string>();

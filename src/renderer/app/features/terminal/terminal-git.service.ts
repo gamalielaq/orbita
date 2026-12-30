@@ -61,8 +61,21 @@ export class TerminalGitContext {
 @Injectable({ providedIn: 'root' })
 export class TerminalGitContexts {
   readonly entries = signal<readonly TerminalGitContext[]>([]);
+  private readonly lastDirectories = signal<ReadonlyMap<string, string>>(new Map());
   private readonly contexts = new Map<string, TerminalGitContext>();
   private readonly unsubscribe: (() => void)[] = [];
+  private frameKey(space: string, frame: string): string { return JSON.stringify([space, frame]); }
+  private remember(context: TerminalGitContext, cwd: string): void {
+    if (context.frameId) this.lastDirectories.update(current => new Map(current).set(this.frameKey(context.workspaceId, context.frameId!), cwd));
+  }
+  lastDirectory(space: string, frame: string): string | undefined { return this.lastDirectories().get(this.frameKey(space, frame)); }
+  forgetFrame(space: string, frame: string): void {
+    this.lastDirectories.update(current => {
+      const next = new Map(current);
+      next.delete(this.frameKey(space, frame));
+      return next;
+    });
+  }
 
   register(id: string, workspaceId: string, frameId: string | undefined, cwd: string): TerminalGitContext {
     if (!this.contexts.size) {
@@ -72,6 +85,7 @@ export class TerminalGitContexts {
           const context = this.contexts.get(event.id);
           if (!context) return;
           context.cwd.set(event.cwd);
+          this.remember(context, event.cwd);
           context.snapshot.set(null);
           void context.inspect();
         }));
@@ -83,6 +97,7 @@ export class TerminalGitContexts {
     }
     const context = new TerminalGitContext(id, workspaceId, frameId, cwd);
     this.contexts.set(id, context);
+    this.remember(context, cwd);
     this.entries.set([...this.contexts.values()]);
     return context;
   }
@@ -90,7 +105,7 @@ export class TerminalGitContexts {
   initialize(id: string, cwd?: string): void {
     const context = this.contexts.get(id);
     if (!context) return;
-    if (cwd !== undefined) context.cwd.set(cwd);
+    if (cwd !== undefined) { context.cwd.set(cwd); this.remember(context, cwd); }
     void context.inspect(true);
   }
 
