@@ -63,10 +63,8 @@ const defaultTerminal: SavedTerminal = { profile: 'auto', cwd: null };
           [attr.data-project-id]="projectAssociations().get(window.id) ?? null" [begin]="beginGesture" (activated)="windows.select(window.id)" (closed)="close(window.id)"
           (geometryChange)="windows.setGeometry(window.id, $event)" [presentation]="window.kind === 'terminal' ? terminalChrome(window.id) : undefined"
           (focusContent)="focusTerminal(window.id)">
+          <orbita-terminal-git-selector window-header-git [context]="window.kind === 'terminal' ? terminalGitContext(window.id) : undefined" />
           @if (window.kind === 'terminal') {
-            @if (terminalGitContext(window.id); as context) {
-              <orbita-terminal-git-selector window-header-git [context]="context" />
-            }
             @for (config of [configFor(window.id)]; track config) {
               <orbita-terminal-slot [windowId]="window.id" [workspaceId]="initialLayout()?.id" [visible]="visible()" [projectId]="projectTargets().get(window.id)?.id" [worktree]="projectTargets().get(window.id)?.worktree" [configuration]="config" [requireStart]="restoredCustom().has(window.id)" [canAutoFocus]="isActive"
                 (configurationChange)="setConfiguration(window.id, $event)" />
@@ -99,6 +97,7 @@ export class SpatialWorkspace {
   readonly initialLayout = input<WorkspaceSnapshot>();
   readonly headerActions = input(false);
   readonly activeProject = input<{ readonly id: string; readonly directory: string }>();
+  readonly selectedGitDirectory = input<string | null>(null);
   readonly visible = input(true);
   readonly collectionClosing = input(false);
   readonly snapshotChanged = output<WorkspaceSnapshot>();
@@ -271,15 +270,15 @@ export class SpatialWorkspace {
 
   protected create(projectId?: string, projectDirectory?: string, worktree?: string): void {
     if (this.loading() || this.closing() || this.collectionClosing() || !this.visible()) return;
-    const selected = this.profiles.state()?.catalog.profiles.find(item => item.id === this.profile());
-    if (!projectId && selected?.directory.kind === 'project') {
+    const selectedGitDirectory = this.selectedGitDirectory();
+    if (!projectId && !selectedGitDirectory) {
       projectId = this.activeProject()?.id;
       projectDirectory = this.activeProject()?.directory;
     }
     const window = this.windows.create(this.demo ? 'demo' : 'terminal', this.demo ? 'Ventana ' + ++this.sequence : this.nextTerminalTitle(), this.viewport().visibleWorld());
     if (this.demo) this.focusAfterRender(window.id);
     else {
-      this.setConfiguration(window.id, { cwd: projectId ? projectDirectory ?? null : this.directory() ?? null, profile: this.profile() });
+      this.setConfiguration(window.id, { cwd: projectId ? projectDirectory ?? null : selectedGitDirectory ?? this.directory() ?? null, profile: this.profile() });
       if (projectId) this.projectTargets.update(current => new Map(current).set(window.id, { id: projectId, worktree }));
     }
   }

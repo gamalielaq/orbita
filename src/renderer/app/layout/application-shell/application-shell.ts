@@ -60,6 +60,9 @@ export class ApplicationShell {
       return true;
     });
   });
+  protected readonly selectedGitContextId = signal<string | null>(null);
+  protected readonly selectedGitDirectory = computed(() => this.terminalGit.entries().find(context =>
+    context.id === this.selectedGitContextId() && context.workspaceId === (this.collection.state()?.activeId ?? 'principal'))?.snapshot()?.root ?? null);
   protected readonly projectAssociations = computed(() => this.projects.associations(this.workspace()?.workspaceId() ?? 'principal'));
   protected projectForWorkspace(id: string | null): Project | undefined { return this.projects.projects().find(project => project.id === id); }
   protected readonly status = signal('Consultando la versión…');

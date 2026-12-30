@@ -24,7 +24,7 @@ import { ProjectGitState, ProjectGitStates, type GitContextView } from './projec
         <div class="project-git-contexts" role="group" aria-label="Repositorios del espacio">
           @for (context of contexts(); track context.id) {
             @if (context.snapshot(); as item) {
-              <button type="button" [class.is-selected]="state()?.id === context.id" (click)="selectedId.set(context.id)">{{ label(context) }} · {{ item.branch ?? 'HEAD separado' }}</button>
+              <button type="button" [class.is-selected]="state()?.id === context.id" (click)="selectContext(context.id)">{{ label(context) }} · {{ item.branch ?? 'HEAD separado' }}</button>
             }
           }
         </div>
@@ -98,6 +98,7 @@ export class ProjectGit {
   readonly compact = input(false);
   readonly selector = input(false);
   readonly terminalRequested = output<string>();
+  readonly contextSelected = output<string>();
   protected readonly expanded = signal(false);
   protected readonly selectorOpen = signal(false);
   protected readonly selectedId = signal<string | null>(null);
@@ -120,6 +121,7 @@ export class ProjectGit {
   }
 
   protected refresh(): void { void this.state()?.inspect(true); }
+  protected selectContext(id: string): void { this.selectedId.set(id); this.contextSelected.emit(id); }
 
   protected switchBranch(_repo: GitSnapshot, branch: GitBranch): void { void this.state()?.switchBranch(branch); }
   protected createBranch(event: Event, _repo: GitSnapshot, name: string): void {

@@ -6,7 +6,7 @@ import { TerminalGitContext } from './terminal-git.service';
 @Component({
   selector: 'orbita-terminal-git-selector', standalone: true, imports: [PopoverDirective],
   template: `
-    @if (context().snapshot(); as repo) {
+    @if (context()?.snapshot(); as repo) {
       <button type="button" class="terminal-git-trigger" aria-label="Seleccionar rama de esta terminal" aria-haspopup="dialog"
         [title]="repo.root" [ouiPopover]="branches" [popoverConfig]="{position: 'bottom-end', gap: 6, maxHeight: 320}"
         (opened)="refresh()">
@@ -15,18 +15,18 @@ import { TerminalGitContext } from './terminal-git.service';
         <span class="material-symbols-outlined terminal-git-chevron" aria-hidden="true">expand_more</span>
       </button>
       <ng-template #branches>
-        <section class="terminal-git-panel" role="dialog" aria-label="Ramas de esta terminal" [attr.aria-busy]="context().busy()">
+        <section class="terminal-git-panel" role="dialog" aria-label="Ramas de esta terminal" [attr.aria-busy]="context()?.busy()">
           <div class="terminal-git-heading">
             <strong>Ramas locales</strong>
             <button type="button" class="terminal-git-refresh" aria-label="Actualizar ramas" title="Actualizar ramas"
-              [disabled]="context().busy()" (click)="refresh()"><span class="material-symbols-outlined" aria-hidden="true">refresh</span></button>
+              [disabled]="context()?.busy()" (click)="refresh()"><span class="material-symbols-outlined" aria-hidden="true">refresh</span></button>
           </div>
-          @if (context().message()) { <p class="terminal-git-error" role="status">{{ context().message() }}</p> }
+          @if (context()?.message()) { <p class="terminal-git-error" role="status">{{ context()?.message() }}</p> }
           <div class="terminal-git-list" role="group" aria-label="Ramas disponibles">
             @for (branch of localBranches(repo); track branch.name) {
                 <button type="button" class="terminal-git-branch" [class.is-active]="branch.name === repo.branch"
                   [attr.aria-current]="branch.name === repo.branch ? 'true' : null"
-                  [title]="blockedReason(repo, branch)" [disabled]="context().busy() || branch.name === repo.branch || !!branch.worktree || repo.submodule || dirty(repo)"
+                  [title]="blockedReason(repo, branch)" [disabled]="context()?.busy() || branch.name === repo.branch || !!branch.worktree || repo.submodule || dirty(repo)"
                   (click)="switchBranch(branch)">
                   <span class="terminal-git-check material-symbols-outlined" aria-hidden="true">{{ branch.name === repo.branch ? 'check' : '' }}</span>
                   <span class="terminal-git-name">{{ branch.name }}</span>
@@ -62,10 +62,10 @@ import { TerminalGitContext } from './terminal-git.service';
   `],
 })
 export class TerminalGitSelector {
-  readonly context = input.required<TerminalGitContext>();
+  readonly context = input<TerminalGitContext>();
 
-  protected refresh(): void { void this.context().inspect(true); }
-  protected switchBranch(branch: GitBranch): void { void this.context().switchBranch(branch); }
+  protected refresh(): void { void this.context()?.inspect(true); }
+  protected switchBranch(branch: GitBranch): void { void this.context()?.switchBranch(branch); }
   protected localBranches(repo: GitSnapshot): readonly GitBranch[] { return repo.branches.filter(branch => !branch.remote); }
   protected dirty(repo: GitSnapshot): boolean { return !!(repo.staged + repo.unstaged + repo.untracked + repo.conflicts); }
   protected blockedReason(repo: GitSnapshot, branch: GitBranch): string {

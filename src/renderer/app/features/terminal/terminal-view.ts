@@ -441,6 +441,7 @@ export class TerminalView {
                     historyHost.addEventListener('pointerup', () => { this.focus(); });
                 }
                 this.session.set(result.value);
+                if (integration) { this.directoryCwd.set(result.value.cwd); positionPrompt(); }
                 this.gitContexts.register(key, this.workspaceId() ?? 'principal', this.windowId(), result.value.cwd);
                 stop = this.service.watch(key, {
                     data: event => {

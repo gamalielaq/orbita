@@ -9,7 +9,7 @@
   <div shell-branches class="shell-branch-slot">
   @if (projectPanelSupported && !welcome()) {
     @if (gitContexts().length) {
-      <orbita-project-git shell-branches [selector]="true" [contexts]="gitContexts()" [projectName]="activeProject()?.name ?? 'Repositorio'" [projectRoot]="activeProjectGitRoot()" (terminalRequested)="openActiveProjectTerminal($event)" />
+      <orbita-project-git shell-branches [selector]="true" [contexts]="gitContexts()" [projectName]="activeProject()?.name ?? 'Repositorio'" [projectRoot]="activeProjectGitRoot()" (contextSelected)="selectedGitContextId.set($event)" (terminalRequested)="openActiveProjectTerminal($event)" />
     } @else if (!activeProject()) {
       <button shell-branches type="button" class="shell-context-trigger shell-no-project" title="Seleccionar un proyecto para consultar sus ramas" (click)="toggleProjects()"><span class="material-symbols-outlined" aria-hidden="true">account_tree</span><span>Sin proyecto</span></button>
     }
@@ -49,7 +49,7 @@
       @for (entry of catalog.workspaces; track entry.layout.id) {
         @if (collection.visited().has(entry.layout.id)) {
           <div class="workspace-slot" [class.workspace-background]="entry.layout.id !== catalog.activeId" [class.has-assistant-composer]="projectPanelSupported" [attr.inert]="entry.layout.id === catalog.activeId ? null : ''" [attr.data-workspace-id]="entry.layout.id">
-            <spatial-workspace [initialLayout]="entry.layout" [headerActions]="true" [activeProject]="projectForWorkspace(entry.projectId)" [visible]="entry.layout.id === catalog.activeId && !welcome()" [collectionClosing]="collection.closing()"
+            <spatial-workspace [initialLayout]="entry.layout" [headerActions]="true" [activeProject]="projectForWorkspace(entry.projectId)" [selectedGitDirectory]="entry.layout.id === catalog.activeId ? selectedGitDirectory() : null" [visible]="entry.layout.id === catalog.activeId && !welcome()" [collectionClosing]="collection.closing()"
                [projectAssociations]="projects.associations(entry.layout.id)" (snapshotChanged)="collection.record($event)" (associationCleared)="projects.forget($event, entry.layout.id)" (unavailable)="unavailable($event)" />
             @if (projectPanelSupported) {
               <div #assistantDock class="shell-assistant-dock">
