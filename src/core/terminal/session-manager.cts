@@ -37,12 +37,13 @@ interface Session {
 }
 
 export class TerminalSessionManager {
-    constructor(private readonly cwdChanged: () => void = () => {}) {}
+    constructor(private readonly cwdChanged: (id: string, cwd: string) => void = () => {}) {}
     private readonly sessions = new Map<string, Session>();
     private readonly retiring = new Set<Promise<void>>();
     get size(): number { return this.sessions.size; }
 
     async create(request: CreateTerminal, stillOwned: () => boolean, launch?: TerminalLaunch): Promise<TerminalState> {
+        if (!stillOwned()) throw new TerminalFault('NOT_AUTHORIZED', 'El documento solicitante ya no está activo.');
         if (!launch && isCustomProfile(request.profile)) throw new TerminalFault('SHELL_UNAVAILABLE', 'El perfil personalizado no está disponible.');
         const shell: TerminalLaunch = launch ?? await resolveWindowsShell(isCustomProfile(request.profile) ? undefined : request.profile, request.cwd);
         if (!stillOwned()) throw new TerminalFault('NOT_AUTHORIZED', 'El documento solicitante ya no está activo.');
@@ -137,7 +138,7 @@ export class TerminalSessionManager {
         const cwd = session.state.agent || session.state.profile === 'gitbash' || isCustomProfile(session.state.profile) ? undefined : session.cwdTracker.accept(data);
         if (cwd && cwd !== session.state.cwd) {
             session.state = { ...session.state, cwd };
-            this.cwdChanged();
+            this.cwdChanged(session.state.id, cwd);
         }
         if (session.pending.length + data.length > MAX_PENDING) {
             session.overflow = true;

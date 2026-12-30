@@ -22,6 +22,11 @@ const desktop: DesktopApi = {
     writeText: text => ipcRenderer.invoke('clipboard:write-text', text),
   },
   terminal: {
+        git: {
+            inspect: (id, force) => ipcRenderer.invoke('terminal:git-inspect', id, !!force),
+            switchBranch: (id, request) => ipcRenderer.invoke('terminal:git-switch', id, request),
+            onChanged: listener => subscribe<string>('terminal:git-changed', listener),
+        },
         agents: {
             list: () => ipcRenderer.invoke('terminal-agents:list'),
             choose: id => ipcRenderer.invoke('terminal-agents:choose', id),
@@ -48,6 +53,7 @@ const desktop: DesktopApi = {
         onData: listener => subscribe<TerminalData>('terminal:data', listener),
         onExit: listener => subscribe<TerminalExitEvent>('terminal:exit', listener),
         onError: listener => subscribe<TerminalErrorEvent>('terminal:error', listener),
+        onCwd: listener => subscribe<{ id: string; cwd: string }>('terminal:cwd', listener),
   },
   projects: {
     git: {

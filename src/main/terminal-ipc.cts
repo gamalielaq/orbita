@@ -11,6 +11,9 @@ import { isBuiltinProfile, isCustomProfile } from '../shared/terminal-profiles.j
 import type { TerminalProfileCatalog } from '../core/terminal/profile-catalog.cjs';
 import type { AgentLauncher } from '../core/terminal/agent-launcher.cjs';
 import { AGENTS, isAgentId } from '../shared/agent-api.js';
+import type { GitContextHub } from './git-context.cjs';
+import { GitFault, isOid } from '../core/git/git-repository.cjs';
+import type { GitResult, GitSnapshot } from '../shared/git-api.js';
 
 const invalid = () => new TerminalFault('INVALID_ARGUMENT', 'Parámetros de terminal no válidos.');
 const denied = () => new TerminalFault('NOT_AUTHORIZED', 'La sesión o el documento no están autorizados.');
@@ -53,8 +56,13 @@ const frameKey = (workspaceId: string | undefined, windowId: string) => JSON.str
 
 export function registerTerminalIpc(pickDirectory = chooseDirectory, cwdChanged: () => void = () => {},
     projectDirectory?: (owner: WebContents, projectId: string, windowId: string, current: () => boolean, worktree?: string, workspaceId?: string) => Promise<string>,
-    workspaceAllowed: (workspaceId: string) => boolean = () => false, profiles?: TerminalProfileCatalog, agents?: AgentLauncher) {
-    const sessions = new TerminalSessionManager(cwdChanged);
+    workspaceAllowed: (workspaceId: string) => boolean = () => false, profiles?: TerminalProfileCatalog, agents?: AgentLauncher, gitHub?: GitContextHub) {
+    const sessions = new TerminalSessionManager((id, cwd) => {
+        cwdChanged();
+        gitHub?.release(id);
+        const owner = owners.get(id);
+        if (owner && !owner.isDestroyed() && allowed.get(owner)?.url === owner.getURL()) owner.send('terminal:cwd', { id, cwd });
+    });
     const frames = new Map<string, { key: string; workspaceId?: string; windowId: string }>();
     const completed = new Map<WebContents, Map<string, { workspaceId?: string; windowId: string; configuration: SavedTerminal }>>();
     const owners = new Map<string, WebContents>();
@@ -169,6 +177,63 @@ export function registerTerminalIpc(pickDirectory = chooseDirectory, cwdChanged:
             isAuthorized(event) && owners.get(key) === event.sender);
     });
     route('state', 1, ({ sender }, [id]) => sessions.getState(owns(sender, id)));
+    if (gitHub) {
+        const gitRoute = (name: string, handler: (event: IpcMainInvokeEvent, args: unknown[]) => Promise<GitSnapshot>) => {
+            ipcMain.handle(`terminal:git-${name}`, async (event, ...args: unknown[]): Promise<GitResult<GitSnapshot>> => {
+                try {
+                    if (!isAuthorized(event)) throw denied();
+                    return { ok: true, value: await handler(event, args) };
+                } catch (error) {
+                    const fault = error instanceof GitFault ? error : null;
+                    return { ok: false, error: { code: fault?.code ?? 'NOT_AUTHORIZED', message: fault?.message ?? 'La sesión Git no está disponible.' } };
+                }
+            });
+        };
+        gitRoute('inspect', async (event, args) => {
+            if (args.length < 1 || args.length > 2 || (args.length === 2 && typeof args[1] !== 'boolean')) throw invalid();
+            const id = owns(event.sender, args[0]);
+            const cwd = sessions.getState(id).cwd;
+            try {
+                const snapshot = await gitHub.inspect(id, cwd, args[1] === true);
+                if (sessions.getState(id).cwd !== cwd) { gitHub.release(id); throw new GitFault('STALE', 'La terminal cambió de directorio.'); }
+                return snapshot;
+            }
+            catch (error) { gitHub.release(id); throw error; }
+        });
+        gitRoute('switch', async (event, args) => {
+            if (args.length !== 2) throw invalid();
+            const id = owns(event.sender, args[0]);
+            const data = record(args[1]);
+            if (Object.keys(data).some(field => !['branch', 'newBranch', 'expectedRoot', 'expectedBranch', 'expectedHead', 'expectedTarget'].includes(field)) ||
+                typeof data.branch !== 'string' || !data.branch || data.branch.length > 512 || data.branch.startsWith('-') || /[\x00-\x1f]/.test(data.branch) ||
+                typeof data.expectedRoot !== 'string' || data.expectedRoot.length > 4096 ||
+                (data.expectedBranch !== null && (typeof data.expectedBranch !== 'string' || data.expectedBranch.length > 512)) ||
+                (data.expectedHead !== null && !isOid(data.expectedHead)) ||
+                (data.newBranch !== undefined && typeof data.newBranch !== 'boolean') ||
+                (data.newBranch ? data.expectedTarget !== null : !isOid(data.expectedTarget))) throw invalid();
+            const cwd = sessions.getState(id).cwd;
+            const generation = allowed.get(event.sender)?.generation;
+            const current = () => isAuthorized(event) && allowed.get(event.sender)?.generation === generation && owners.get(id) === event.sender && sessions.getState(id).cwd === cwd;
+            const snapshot = await gitHub.inspect(id, cwd);
+            const owner = BrowserWindow.fromWebContents(event.sender);
+            if (!owner || !current()) throw denied();
+            const result = await gitHub.repository.switchBranch(cwd, {
+                branch: data.branch, newBranch: data.newBranch, expectedRoot: data.expectedRoot, expectedBranch: data.expectedBranch,
+                expectedHead: data.expectedHead, expectedTarget: data.expectedTarget as string | null,
+            }, async () => {
+                if (!current()) return false;
+                const count = gitHub.count(snapshot.root);
+                return (await dialog.showMessageBox(owner, {
+                    type: 'warning', title: data.newBranch ? 'Crear rama local' : 'Cambiar rama local',
+                    message: data.newBranch ? `¿Crear y activar «${data.branch}»?` : `¿Cambiar a «${data.branch}»?`,
+                    detail: `Directorio: ${snapshot.root}\n${count} terminal${count === 1 ? '' : 'es'} de Órbita tiene${count === 1 ? '' : 'n'} detectado este directorio de trabajo. Los procesos y agentes activos pueden ver archivos de otra rama.`,
+                    buttons: ['Cancelar', 'Continuar'], defaultId: 0, cancelId: 0, noLink: true,
+                })).response === 1 && current();
+            }, current);
+            gitHub.invalidate(result.root);
+            return result;
+        });
+    }
     route('attach', 1, (event, [id]) => {
         const key = owns(event.sender, id);
         const generation = allowed.get(event.sender)?.generation;
@@ -189,6 +254,7 @@ export function registerTerminalIpc(pickDirectory = chooseDirectory, cwdChanged:
     });
     route('close', 1, ({ sender }, [id]) => {
         const key = owns(sender, id, true);
+        gitHub?.release(key);
         const frame = frames.get(key);
         if (frame) {
             const state = sessions.getState(key);
@@ -204,11 +270,15 @@ export function registerTerminalIpc(pickDirectory = chooseDirectory, cwdChanged:
     });
 
     const clean = (contents: WebContents) => {
-        for (const [id, owner] of owners) if (owner === contents) { owners.delete(id); frames.delete(id); sessions.close(id, false); }
+        for (const [id, owner] of owners) if (owner === contents) { gitHub?.release(id); owners.delete(id); frames.delete(id); sessions.close(id, false); }
         completed.delete(contents);
         creatingFrames.delete(contents);
     };
     return {
+        notifyGit(id: string): void {
+            const owner = owners.get(id);
+            if (owner && !owner.isDestroyed() && allowed.get(owner)?.url === owner.getURL()) owner.send('terminal:git-changed', id);
+        },
         allow(contents: WebContents, mode: 'workspace' | 'welcome' | 'lab'): void {
             if (allowed.has(contents)) return;
             allowed.set(contents, { url: uiUrls[mode], generation: 0 });
@@ -249,13 +319,13 @@ export function registerTerminalIpc(pickDirectory = chooseDirectory, cwdChanged:
         },
         closeWorkspace(sender: WebContents, workspaceId: string): void {
             for (const [id, frame] of frames) if (frame.workspaceId === workspaceId && owners.get(id) === sender) {
-                owners.delete(id); frames.delete(id); sessions.close(id, false);
+                gitHub?.release(id); owners.delete(id); frames.delete(id); sessions.close(id, false);
             }
             for (const [key, frame] of completed.get(sender) ?? []) if (frame.workspaceId === workspaceId) completed.get(sender)?.delete(key);
         },
-        closeAll(): void { allowed.clear(); owners.clear(); frames.clear(); completed.clear(); sessions.closeAll(); },
+        closeAll(): void { gitHub?.close(); allowed.clear(); owners.clear(); frames.clear(); completed.clear(); sessions.closeAll(); },
         async shutdown(): Promise<void> {
-            allowed.clear(); owners.clear(); frames.clear(); completed.clear(); sessions.closeAll();
+            gitHub?.close(); allowed.clear(); owners.clear(); frames.clear(); completed.clear(); sessions.closeAll();
             await sessions.drain();
         },
         get count(): number { return sessions.size; },

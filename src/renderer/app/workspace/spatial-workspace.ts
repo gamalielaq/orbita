@@ -7,6 +7,8 @@ import { AgentLaunchDialog, type AgentSelection } from '../features/terminal/age
 import type { AgentPanelEntry } from '../features/terminal/agent-panel';
 import { AGENTS } from '../../../shared/agent-api';
 import { TerminalProfilesService } from '../features/terminal/terminal-profiles.service';
+import { TerminalGitContexts } from '../features/terminal/terminal-git.service';
+import { TerminalGitSelector } from '../features/terminal/terminal-git-selector';
 import { BUILTIN_PROFILES, isBuiltinProfile, isCustomProfile } from '../../../shared/terminal-profiles';
 import { WorkspaceViewport } from './viewport/workspace-viewport';
 import { DemoWindowContent } from './windows/demo-window-content';
@@ -21,7 +23,7 @@ const defaultTerminal: SavedTerminal = { profile: 'auto', cwd: null };
 @Component({
   selector: 'spatial-workspace',
   standalone: true,
-  imports: [WorkspaceViewport, SpatialWindowFrame, TerminalSlot, TerminalProfileEditor, AgentLaunchDialog, DemoWindowContent],
+  imports: [WorkspaceViewport, SpatialWindowFrame, TerminalSlot, TerminalProfileEditor, AgentLaunchDialog, TerminalGitSelector, DemoWindowContent],
   template: `
     <workspace-viewport [worldBounds]="windows.windows()" [outsideResize]="outsideResize" [attr.inert]="loading() || closing() || collectionClosing() || !visible() ? '' : null">
       <div workspace-toolbar class="canvas-controls canvas-creation-toolbar orbita-chrome" [hidden]="headerActions()">
@@ -60,6 +62,9 @@ const defaultTerminal: SavedTerminal = { profile: 'auto', cwd: null };
           (geometryChange)="windows.setGeometry(window.id, $event)" [presentation]="window.kind === 'terminal' ? terminalChrome(window.id) : undefined"
           (focusContent)="focusTerminal(window.id)">
           @if (window.kind === 'terminal') {
+            @if (terminalGitContext(window.id); as context) {
+              <orbita-terminal-git-selector window-header-git [context]="context" />
+            }
             @for (config of [configFor(window.id)]; track config) {
               <orbita-terminal-slot [windowId]="window.id" [workspaceId]="initialLayout()?.id" [visible]="visible()" [projectId]="projectTargets().get(window.id)?.id" [worktree]="projectTargets().get(window.id)?.worktree" [configuration]="config" [requireStart]="restoredCustom().has(window.id)" [canAutoFocus]="isActive"
                 (configurationChange)="setConfiguration(window.id, $event)" />
@@ -73,6 +78,11 @@ const defaultTerminal: SavedTerminal = { profile: 'auto', cwd: null };
   `,
 })
 export class SpatialWorkspace {
+  private readonly gitContexts = inject(TerminalGitContexts);
+  protected terminalGitContext(frameId: string) {
+    const space = this.initialLayout()?.id ?? 'principal';
+    return this.gitContexts.entries().find(context => context.workspaceId === space && context.frameId === frameId && context.snapshot());
+  }
   readonly unavailable = output<string>();
   readonly associationCleared = output<string>();
   readonly initialLayout = input<WorkspaceSnapshot>();

@@ -10,6 +10,7 @@ export interface GitBranch {
 
 export interface GitSnapshot {
   readonly root: string;
+  readonly gitDir: string;
   readonly commonDir: string;
   readonly version: string;
   readonly branch: string | null;
@@ -47,12 +48,13 @@ export interface GitWorktreeRequest {
 }
 
 export interface GitSwitchRequest {
-  readonly projectId: string;
+  readonly projectId?: string;
   readonly branch: string;
+  readonly newBranch?: boolean;
   readonly expectedRoot: string;
   readonly expectedBranch: string | null;
   readonly expectedHead: string | null;
-  readonly expectedTarget: string;
+  readonly expectedTarget: string | null;
 }
 
 export interface GitApi {

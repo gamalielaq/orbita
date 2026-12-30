@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { GitFault, GitRepository } from '../src/core/git/git-repository.cjs';
+import { GitContextHub } from '../src/main/git-context.cjs';
 import type { GitFailureCode, GitSnapshot, GitSwitchRequest } from '../src/shared/git-api.js';
 
 const run = (cwd: string, ...argv: string[]) => execFileSync('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', '-c', 'user.name=Orbita Test', '-c', 'user.email=orbita@example.invalid', ...argv], { cwd, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -125,4 +126,39 @@ test('crea worktrees aislados en rama existente o nueva y revalida el destino', 
   assert.equal(final.worktrees.length, 3);
   assert.equal(run(join(base, 'tercer árbol'), 'branch', '--show-current'), 'nueva');
   await assert.rejects(repo.worktreeDirectory(root, base), hasCode('STALE'));
+});
+
+test('crea una rama en el directorio seleccionado y conserva el estado ante cambios locales', async t => {
+  const { root } = await fixture(t);
+  const state = await repo.inspect(root);
+  const create: GitSwitchRequest = { branch: 'nueva-contextual', newBranch: true, expectedRoot: state.root,
+    expectedBranch: state.branch, expectedHead: state.oid, expectedTarget: null };
+  await assert.rejects(repo.switchBranch(root, create, async () => false, current), hasCode('NOT_AUTHORIZED'));
+  assert.equal(run(root, 'branch', '--show-current'), 'principal');
+  await writeFile(join(root, 'cambio-local.txt'), 'pendiente');
+  await assert.rejects(repo.switchBranch(root, create, confirm, current), hasCode('DIRTY'));
+  assert.equal(run(root, 'branch', '--show-current'), 'principal');
+  await rm(join(root, 'cambio-local.txt'));
+  const changed = await repo.switchBranch(root, create, confirm, current);
+  assert.equal(changed.branch, 'nueva-contextual');
+  assert.equal(run(root, 'branch', '--show-current'), 'nueva-contextual');
+});
+
+test('mantiene identidades separadas para worktrees y libera observadores al cerrar terminales', async t => {
+  const { root, base } = await fixture(t);
+  const sibling = join(base, 'sibling');
+  run(root, 'branch', 'sibling-branch');
+  run(root, 'worktree', 'add', '--', sibling, 'sibling-branch');
+  const hub = new GitContextHub(() => {});
+  t.after(() => hub.close());
+  const [main, shared, tree] = await Promise.all([hub.inspect('a', root), hub.inspect('b', root), hub.inspect('c', sibling)]);
+  assert.equal(main.root, shared.root);
+  assert.notEqual(main.root, tree.root);
+  assert.equal(main.commonDir, tree.commonDir);
+  assert.notEqual(main.gitDir, tree.gitDir);
+  assert.equal(hub.count(root), 2);
+  assert.equal(hub.count(sibling), 1);
+  hub.release('a'); hub.release('b'); hub.release('c');
+  assert.equal(hub.count(root), 0);
+  assert.equal(hub.count(sibling), 0);
 });

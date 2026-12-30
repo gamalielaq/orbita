@@ -41,3 +41,5 @@ Separador interno de terminal: [uso, conservación del prompt nativo y validaci�
 | Reglas de trabajo | [AGENTS.md](../AGENTS.md) |
 
 [Sesiones locales y catálogo SQLite](arquitectura/sesiones-locales.md)
+
+[Git contextual por terminal y múltiples repositorios](arquitectura/git-contextual.md)

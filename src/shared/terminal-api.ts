@@ -1,6 +1,7 @@
 export type TerminalSessionId = string;
 import type { ProfileId, TerminalProfilesApi } from './terminal-profiles.js';
 import type { AgentApi, AgentId } from './agent-api.js';
+import type { GitResult, GitSnapshot, GitSwitchRequest } from './git-api.js';
 export type TerminalProfile = ProfileId;
 export interface TerminalSize { readonly cols: number; readonly rows: number }
 export interface CreateTerminal extends TerminalSize { readonly profile?: TerminalProfile; readonly cwd?: string; readonly directoryNavigation?: boolean; readonly windowId?: string; readonly projectId?: string; readonly worktree?: string; readonly workspaceId?: string; readonly resumeDirectory?: boolean; readonly agent?: AgentId }
@@ -24,6 +25,11 @@ export interface TerminalData { readonly id: TerminalSessionId; readonly sequenc
 export interface TerminalExitEvent { readonly id: TerminalSessionId; readonly exit: TerminalExit }
 export interface TerminalErrorEvent { readonly id: TerminalSessionId; readonly error: TerminalFailure }
 export interface TerminalApi {
+  readonly git: {
+    inspect(id: TerminalSessionId, force?: boolean): Promise<GitResult<GitSnapshot>>;
+    switchBranch(id: TerminalSessionId, request: Omit<GitSwitchRequest, 'projectId'>): Promise<GitResult<GitSnapshot>>;
+    onChanged(listener: (id: TerminalSessionId) => void): () => void;
+  };
   readonly profiles: TerminalProfilesApi;
   readonly agents: AgentApi;
   listDirectories(id: TerminalSessionId, path: string | null, search: string): Promise<TerminalResult<DirectoryListing>>;
@@ -40,5 +46,6 @@ export interface TerminalApi {
   onData(listener: (event: TerminalData) => void): () => void;
   onExit(listener: (event: TerminalExitEvent) => void): () => void;
   onError(listener: (event: TerminalErrorEvent) => void): () => void;
+  onCwd(listener: (event: { readonly id: TerminalSessionId; readonly cwd: string }) => void): () => void;
 }
 import type { DirectoryListing } from './directory-api.js';

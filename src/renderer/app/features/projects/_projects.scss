@@ -64,3 +64,10 @@
   summary { cursor: pointer; font-weight: 500; }
   ul { margin-bottom: 0; }
 }
+.project-git-contexts {
+  display: grid; gap: 4px; max-height: 112px; overflow: auto;
+  padding: 6px; border: 1px solid var(--orbita-outline-variant); border-radius: 12px;
+  background: var(--orbita-surface-container-high);
+  button { overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+  button.is-selected { border-color: var(--orbita-accent); color: var(--orbita-accent); }
+}

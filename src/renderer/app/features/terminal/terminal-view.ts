@@ -13,6 +13,7 @@ import { TerminalProfilesService } from './terminal-profiles.service';
 import { AGENTS, type AgentId } from '../../../../shared/agent-api';
 import { SettingsService } from '../settings/settings.service';
 import { TerminalSplit } from './terminal-split';
+import { TerminalGitContexts } from './terminal-git.service';
 
 const TERMINAL_FONT = 'Geist Mono, monospace';
 const TERMINAL_FONT_SIZE = 12;
@@ -119,6 +120,7 @@ export class TerminalView {
     private refreshGrid?: () => void;
     private applyTypography?: (fontSize: number, scrollback: number) => void;
     private readonly settings = inject(SettingsService);
+    private readonly gitContexts = inject(TerminalGitContexts);
     private terminalElement?: HTMLElement;
     protected readonly recentDirectories = signal<readonly string[]>([]);
     readonly headerState = computed(() => {
@@ -439,6 +441,7 @@ export class TerminalView {
                     historyHost.addEventListener('pointerup', () => { this.focus(); });
                 }
                 this.session.set(result.value);
+                this.gitContexts.register(key, this.workspaceId() ?? 'principal', this.windowId(), result.value.cwd);
                 stop = this.service.watch(key, {
                     data: event => {
                         outputPending++;
@@ -456,6 +459,7 @@ export class TerminalView {
                     },
                     error: event => this.status.set(event.error.message),
                     exit: event => {
+                        this.gitContexts.remove(key);
                         clearPrompt();
                         this.session.update(current => current ? { ...current, status: 'exited', exit: event.exit } : null);
                         this.status.set(event.exit.reason === 'overflow' ? 'Sesión cerrada: se superó el límite de salida.'
@@ -470,6 +474,7 @@ export class TerminalView {
                 if (disposed || !id) return;
                 if (!attached.ok) {
                     closeInput();
+                    this.gitContexts.remove(key);
                     stop?.(); id = undefined;
                     this.status.set(attached.error.message);
                     this.failed.set(true);
@@ -477,6 +482,9 @@ export class TerminalView {
                     await api.closeSession(key);
                     return;
                 }
+                const current = await api.getState(key).catch(() => null);
+                if (disposed || !id) return;
+                this.gitContexts.initialize(key, current?.ok ? current.value.cwd : undefined);
                 inputState = 'ready';
                  this.status.set(`En ejecución · ${result.value.profileName ?? result.value.profile}`);
                 void write();
@@ -486,6 +494,7 @@ export class TerminalView {
                 } else if (host.ownerDocument.activeElement === initialFocus) this.focus();
             };
             destroy.onDestroy(() => {
+                if (id) this.gitContexts.remove(id);
                 disposed = true;
                 closeInput();
                 this.focusTerminal = undefined;
@@ -515,7 +524,7 @@ export class TerminalView {
             });
             const launch = () => { void start().catch(() => {
                 closeInput(); stop?.();
-                if (id) { const key = id; id = undefined; void api.closeSession(key).catch(() => { }); }
+                if (id) { const key = id; id = undefined; this.gitContexts.remove(key); void api.closeSession(key).catch(() => { }); }
                 if (!disposed) this.failed.set(true);
                 error();
             }); };

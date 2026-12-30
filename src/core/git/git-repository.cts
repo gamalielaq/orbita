@@ -122,9 +122,13 @@ export class GitRepository {
       throw failure();
     }
     if (!/^false\r?\ntrue\r?\n$/.test(probe.stdout)) throw new GitFault('UNSUPPORTED', 'Git no tiene un árbol de trabajo compatible para este proyecto.');
-    const root = cleanOutput((await git(cwd, ['rev-parse', '--show-toplevel'])).stdout);
+    const rawRoot = cleanOutput((await git(cwd, ['rev-parse', '--show-toplevel'])).stdout);
+    if (!isAbsolute(rawRoot) || /[\r\n\0]/.test(rawRoot)) throw failure();
+    const root = await realpath(rawRoot).catch(() => { throw failure(); });
+    const rawGitDir = cleanOutput((await git(root, ['rev-parse', '--path-format=absolute', '--absolute-git-dir'])).stdout);
     const rawCommonDir = cleanOutput((await git(root, ['rev-parse', '--path-format=absolute', '--git-common-dir'])).stdout);
-    if (!isAbsolute(root) || !isAbsolute(rawCommonDir) || /[\r\n\0]/.test(root + rawCommonDir)) throw failure();
+    if (!isAbsolute(root) || !isAbsolute(rawGitDir) || !isAbsolute(rawCommonDir) || /[\r\n\0]/.test(root + rawGitDir + rawCommonDir)) throw failure();
+    const gitDir = await realpath(rawGitDir).catch(() => { throw failure(); });
     const commonDir = await realpath(rawCommonDir).catch(() => { throw failure(); });
     await checkFilters(git, root);
     const [status, refs, superproject, worktrees] = await Promise.all([
@@ -142,10 +146,21 @@ export class GitRepository {
       if (!symref) branches.push({ name: ref.slice(prefix.length), oid, worktree: worktree || null, remote });
     }
     if (branches.length > 1000) throw new GitFault('UNSUPPORTED', 'El repositorio supera el límite de 1.000 ramas y referencias remotas.');
-    return { root, commonDir, version, ...parseStatus(status.stdout), submodule: !!superproject.stdout.trim(), branches, worktrees: parseWorktrees(worktrees.stdout) };
+    return { root, gitDir, commonDir, version, ...parseStatus(status.stdout), submodule: !!superproject.stdout.trim(), branches, worktrees: parseWorktrees(worktrees.stdout) };
   }
 
   async inspect(cwd: string): Promise<GitSnapshot> { return this.inspectWith(runner(await this.locate()), cwd); }
+
+  async resolveRoot(cwd: string): Promise<string> {
+    const result = await runner(await this.locate())(cwd, ['rev-parse', '--show-toplevel'], [128]);
+    if (result.code) {
+      if (result.stderr.includes('not a git repository')) throw new GitFault('NOT_REPOSITORY', 'El directorio no pertenece a un repositorio Git.');
+      throw new GitFault('UNSUPPORTED', 'Git no tiene un árbol de trabajo compatible.');
+    }
+    const root = cleanOutput(result.stdout);
+    if (!isAbsolute(root) || /[\r\n\0]/.test(root)) throw failure();
+    return realpath(root).catch(() => { throw failure(); });
+  }
 
   async switchBranch(cwd: string, request: GitSwitchRequest, confirm: () => Promise<boolean>, current: () => boolean): Promise<GitSnapshot> {
     const git = runner(await this.locate());
@@ -153,25 +168,27 @@ export class GitRepository {
     return this.exclusive(snapshot.commonDir, async () => {
       const verify = (state: GitSnapshot) => {
         const target = state.branches.find(branch => !branch.remote && branch.name === request.branch);
-        if (state.commonDir !== snapshot.commonDir || state.root !== request.expectedRoot || state.oid !== request.expectedHead || state.branch !== request.expectedBranch || target?.oid !== request.expectedTarget) throw stale();
+        if (state.commonDir !== snapshot.commonDir || state.root !== request.expectedRoot || state.oid !== request.expectedHead || state.branch !== request.expectedBranch ||
+          (request.newBranch ? !!target || request.expectedTarget !== null : target?.oid !== request.expectedTarget)) throw stale();
         if (state.staged || state.unstaged || state.untracked || state.conflicts) throw new GitFault('DIRTY', 'Hay cambios locales. Resuélvelos antes de cambiar de rama.');
-        if (target.worktree && comparePath(target.worktree) !== comparePath(state.root)) throw new GitFault('BRANCH_OCCUPIED', 'La rama está ocupada por otro worktree.');
+        if (target?.worktree && comparePath(target.worktree) !== comparePath(state.root)) throw new GitFault('BRANCH_OCCUPIED', 'La rama está ocupada por otro worktree.');
       };
       verify(snapshot);
       if (snapshot.branch === request.branch) return snapshot;
       if (!current() || !await confirm() || !current()) throw new GitFault('NOT_AUTHORIZED', 'Cambio de rama cancelado.');
       const latest = await this.inspectWith(git, cwd);
       verify(latest);
-      await checkFilters(git, latest.root, request.expectedTarget);
+      if (request.newBranch && (request.branch.startsWith('-') || (await git(latest.root, ['check-ref-format', `refs/heads/${request.branch}`], [1])).code)) throw new GitFault('INVALID_ARGUMENT', 'El nombre de rama no es válido.');
+      await checkFilters(git, latest.root, request.newBranch ? undefined : request.expectedTarget ?? undefined);
       // Do not rely on porcelain's deliberate omission of dirty submodule state.
       const [tracked, targetTree] = await Promise.all([
-        git(latest.root, ['ls-files', '--stage', '-z']), git(latest.root, ['ls-tree', '-r', '-z', request.expectedTarget]),
+        git(latest.root, ['ls-files', '--stage', '-z']), git(latest.root, ['ls-tree', '-r', '-z', request.newBranch ? 'HEAD' : request.expectedTarget!], request.newBranch && !latest.oid ? [128] : []),
       ]);
       if (latest.submodule || [tracked.stdout, targetTree.stdout].some(output => /(?:^|\0)160000 /.test(output))) {
         throw new GitFault('UNSUPPORTED', 'El cambio de rama en repositorios con submódulos no está habilitado.');
       }
       if (!current()) throw new GitFault('NOT_AUTHORIZED', 'Cambio de rama cancelado.');
-      await git(latest.root, ['switch', '--no-guess', '--', request.branch]);
+      await git(latest.root, request.newBranch ? ['switch', '-c', request.branch] : ['switch', '--no-guess', '--', request.branch]);
       return this.inspectWith(git, cwd);
     });
   }

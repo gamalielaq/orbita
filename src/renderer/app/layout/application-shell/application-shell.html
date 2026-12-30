@@ -8,9 +8,9 @@
   }
   <div shell-branches class="shell-branch-slot">
   @if (projectPanelSupported && !welcome()) {
-    @if (activeProject(); as project) {
-      <orbita-project-git shell-branches [selector]="true" [projectId]="project.id" [projectName]="project.name" (terminalRequested)="openProjectTerminal(project.id, $event)" />
-    } @else {
+    @if (gitContexts().length) {
+      <orbita-project-git shell-branches [selector]="true" [contexts]="gitContexts()" [projectName]="activeProject()?.name ?? 'Repositorio'" [projectRoot]="activeProjectGitRoot()" (terminalRequested)="openActiveProjectTerminal($event)" />
+    } @else if (!activeProject()) {
       <button shell-branches type="button" class="shell-context-trigger shell-no-project" title="Seleccionar un proyecto para consultar sus ramas" (click)="toggleProjects()"><span class="material-symbols-outlined" aria-hidden="true">account_tree</span><span>Sin proyecto</span></button>
     }
   }

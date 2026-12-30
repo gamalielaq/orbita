@@ -17,6 +17,7 @@ import { registerProjectIpc } from './project-ipc.cjs';
 import { registerWorkspaceIpc } from './workspace-ipc.cjs';
 import { configureStorage, installerStartup } from './installation.cjs';
 import { registerAssistantIpc } from './assistant-ipc.cjs';
+import { GitContextHub } from './git-context.cjs';
 
 let mainWindow: BrowserWindow | null = null;
 const terminalLab = process.argv.includes('--terminal-lab');
@@ -54,7 +55,9 @@ void app.whenReady().then(async () => {
     registerDesktopIpc(() => mainWindow);
     let refresh = () => {};
     let workspaceAllowed = (_id: string) => false;
-    const projects = registerProjectIpc(app.getPath('userData'), () => terminalLab ? null : mainWindow, undefined, undefined, undefined, id => workspaceAllowed(id));
+    let notifyGit = (_id: string) => {};
+    const gitHub = new GitContextHub(id => notifyGit(id));
+    const projects = registerProjectIpc(app.getPath('userData'), () => terminalLab ? null : mainWindow, undefined, undefined, undefined, id => workspaceAllowed(id), gitHub);
     const profiles = new TerminalProfileCatalog(app.getPath('userData'));
     registerProfileIpc(() => terminalLab ? null : mainWindow, profiles);
     const agents = new AgentLauncher(app.getPath('userData'));
@@ -62,7 +65,8 @@ void app.whenReady().then(async () => {
     const settings = new SettingsStore(app.getPath('userData'));
     registerSettingsIpc(() => terminalLab ? null : mainWindow, settings);
     const assistant = registerAssistantIpc(() => terminalLab ? null : mainWindow);
-    const terminal = registerTerminalIpc(undefined, () => refresh(), projects.terminalDirectory, id => workspaceAllowed(id), profiles, agents);
+    const terminal = registerTerminalIpc(undefined, () => refresh(), projects.terminalDirectory, id => workspaceAllowed(id), profiles, agents, gitHub);
+    notifyGit = id => terminal.notifyGit(id);
     const workspace = registerWorkspaceIpc(app.getPath('userData'), () => terminalLab ? null : mainWindow,
         (snapshot, scoped) => mainWindow ? terminal.snapshot(mainWindow.webContents, snapshot, scoped) : snapshot,
         { loaded: projects.workspaceLoaded, beforeClose: async () => { await Promise.all([projects.drain(), profiles.drain(), agents.drain(), settings.drain()]); }, collection: {

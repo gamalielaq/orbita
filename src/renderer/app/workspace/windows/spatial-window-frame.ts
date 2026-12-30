@@ -15,6 +15,7 @@ import type { SpatialWindow } from './window-manager';
         @if (presentation()?.label; as label) { <span class="window-label">{{ label }}</span> }
       </h2>
       <div class="spatial-window-actions">
+        <ng-content select="[window-header-git]" />
         @if (presentation()?.status; as status) { <button type="button" class="window-header-status" [class.is-running]="presentation()?.running" (click)="focusContent.emit()">{{ status }}</button> }
         <button type="button" class="spatial-window-close" [attr.aria-label]="'Cerrar ' + model().title" title="Cerrar" (click)="closed.emit()">@if (presentation()) { <span class="material-symbols-outlined" aria-hidden="true">close</span> } @else { × }</button>
       </div>

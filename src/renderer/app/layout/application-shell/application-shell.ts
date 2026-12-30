@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, inject, signal, viewChild, viewChildren } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, effect, inject, signal, untracked, viewChild, viewChildren } from '@angular/core';
 import { ContextualPanel, IconButton, type PanelMode } from 'orbita-ui';
 import type { DesktopApi } from '../../../../shared/desktop-api';
 import type { Project } from '../../../../shared/project-api';
@@ -14,12 +14,14 @@ import { NavigationRail } from '../navigation-rail/navigation-rail';
 import { workspaceDirectory } from '../../workspace/workspace-presentation';
 import { SettingsService } from '../../features/settings/settings.service';
 import { SettingsDialog } from '../../features/settings/settings-dialog';
+import { ProjectGitStates } from '../../features/projects/project-git-state';
 import { ProjectGit } from '../../features/projects/project-git';
 import { ShellStatus } from '../shell-status/shell-status';
 import type { AgentSelection } from '../../features/terminal/agent-launch-dialog';
 import { AgentPanel } from '../../features/terminal/agent-panel';
 import { WorkspaceManager } from '../../features/workspaces/workspace-manager';
 import { AssistantComposer } from '../../features/assistant/assistant-composer';
+import { TerminalGitContexts } from '../../features/terminal/terminal-git.service';
 
 
 declare global { interface Window { readonly desktop?: DesktopApi; } }
@@ -38,6 +40,26 @@ export class ApplicationShell {
     return this.projects.projects().some(project => project.id === id) ? id ?? null : null;
   });
   protected readonly activeProject = computed(() => this.projects.projects().find(project => project.id === this.activeProjectId()));
+  private readonly terminalGit = inject(TerminalGitContexts);
+  private readonly projectGit = inject(ProjectGitStates);
+  protected readonly activeProjectGitRoot = computed(() => {
+    const project = this.activeProject();
+    return project ? this.projectGit.forProject(project.id).snapshot()?.root ?? null : null;
+  });
+  protected readonly gitContexts = computed(() => {
+    const seen = new Set<string>();
+    const project = this.activeProject();
+    const contexts = [...(project ? [this.projectGit.forProject(project.id)] : []),
+      ...this.terminalGit.entries().filter(context => context.workspaceId === (this.collection.state()?.activeId ?? 'principal'))];
+    return contexts.filter(context => {
+      const repo = context.snapshot();
+      if (!repo) return false;
+      const root = repo.root.toLowerCase();
+      if (seen.has(root)) return false;
+      seen.add(root);
+      return true;
+    });
+  });
   protected readonly projectAssociations = computed(() => this.projects.associations(this.workspace()?.workspaceId() ?? 'principal'));
   protected projectForWorkspace(id: string | null): Project | undefined { return this.projects.projects().find(project => project.id === id); }
   protected readonly status = signal('Consultando la versión…');
@@ -99,6 +121,10 @@ export class ApplicationShell {
 
   constructor() {
     const destroy = inject(DestroyRef);
+    effect(() => {
+      const project = this.activeProject();
+      if (project) untracked(() => { void this.projectGit.forProject(project.id).inspect(); });
+    });
     this.collection.collectBeforeClose(() => {
       for (const space of this.spaces()) {
         const snapshot = space.currentSnapshot();
@@ -147,6 +173,10 @@ export class ApplicationShell {
     if (!project) return;
     this.welcome.set(false);
     this.workspace()?.openProjectTerminal(project.id, worktree ?? project.directory, worktree);
+  }
+  protected openActiveProjectTerminal(worktree: string): void {
+    const id = this.activeProjectId();
+    if (id) this.openProjectTerminal(id, worktree);
   }
 
   protected selectProject(id: string | null): void {
