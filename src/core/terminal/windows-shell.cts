@@ -9,6 +9,10 @@ export class TerminalFault extends Error {
   constructor(readonly code: TerminalFailure['code'], message: string) { super(message); }
 }
 
+// Fixed startup configuration for the built-in Git Bash (--noprofile/--norc).
+// No path or renderer data is interpolated into shell code; never sent to a live PTY.
+export const GIT_BASH_PROMPT_COMMAND = String.raw`printf '\033]9;9;%s\007' "$(/usr/bin/cygpath -w -- "$PWD")"`;
+
 const localPath = (path: string) => /^[A-Za-z]:[\\/]/.test(path) && !path.includes('\0');
 
 export async function resolveTerminalDirectory(path?: string): Promise<string> {

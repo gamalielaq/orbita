@@ -22,19 +22,19 @@ import type { TerminalResult } from '../../../../shared/terminal-api';
         <header>
           <div class="directory-menu-line">
             <span class="directory-location" [title]="cwd()">cwd: {{ cwd() }}</span>
-            @if (query() && !selected()) { <span class="directory-count">{{ entries().length }} coincidencias</span> }
-            @else { <button type="button" class="directory-parent" aria-label="Directorio superior" [disabled]="root() === null || waiting()" (click)="browse(listing()?.parent ?? null)"><span class="material-symbols-outlined" aria-hidden="true">arrow_upward</span>..</button> }
+            @if (query()) { <span class="directory-count">{{ entries().length }} coincidencias</span> }
+            @else { <button type="button" class="directory-parent" aria-label="Directorio superior" [disabled]="root() === null || waiting() || changing()" (click)="goToParent()"><span class="material-symbols-outlined" aria-hidden="true">arrow_upward</span>..</button> }
           </div>
-          <div class="directory-exploring" [hidden]="!!query() && !selected()" aria-label="Explorando" [title]="root() ?? ''">
+          <div class="directory-exploring" [hidden]="!!query()" aria-label="Explorando" [title]="root() ?? ''">
             @if (mode() === 'folders') {
               @for (part of explored(); track part.path) {
-                <button type="button" [title]="part.path" [class.directory-count]="$last" (click)="browse(part.path)">{{ part.name }}</button>
+                <button type="button" [title]="part.path" [class.directory-count]="$last" (click)="selectPath(part.path)">{{ part.name }}</button>
                 @if (!$last) { <span aria-hidden="true">/</span> }
               }
             } @else { <span>{{ mode() === 'drives' ? 'Unidades y recientes' : 'Directorios recientes' }}</span> }
           </div>
         </header>
-        <div class="directory-search-tools" [hidden]="!!selected()">
+        <div class="directory-search-tools">
           <div class="directory-search">
             <span class="material-symbols-outlined" aria-hidden="true">search</span>
             <input #search type="search" maxlength="120" placeholder="Filtrar carpetas…" aria-label="Filtrar carpetas" [value]="query()" (input)="filter($event)" (keydown.arrowdown)="focusFirst($event)">
@@ -42,7 +42,7 @@ import type { TerminalResult } from '../../../../shared/terminal-api';
             @else { <kbd>/</kbd> }
           </div>
           <div class="directory-shortcuts" [hidden]="!!query()" aria-label="Accesos rápidos">
-            <button type="button" [disabled]="!home()" (click)="browse(home())"><span class="material-symbols-outlined" aria-hidden="true">home</span>Personal</button>
+            <button type="button" [disabled]="!home()" (click)="selectPath(home())"><span class="material-symbols-outlined" aria-hidden="true">home</span>Personal</button>
             <button type="button" aria-label="Recientes" [class.selected]="mode() === 'recent'" (click)="openShortcut('recent')"><span class="material-symbols-outlined" aria-hidden="true">history</span>Recientes</button>
             <button type="button" aria-label="Unidades" [class.selected]="mode() === 'drives'" (click)="openShortcut('drives')"><span class="material-symbols-outlined" aria-hidden="true">hard_drive</span>Unidades</button>
           </div>
@@ -59,24 +59,19 @@ import type { TerminalResult } from '../../../../shared/terminal-api';
           }
         </div>
         <ng-template #directoryRow let-entry>
-          <div class="directory-row" [class.selected]="selected()?.path === entry.path">
-            <button type="button" class="directory-entry" [title]="entry.path" [attr.aria-pressed]="selected()?.path === entry.path" (click)="select(entry)" (dblclick)="browse(entry.path)" (keydown.arrowright)="expand($event, entry.path)">
-              <span class="material-symbols-outlined" aria-hidden="true">{{ entry.freeBytes !== undefined || entry.path === entry.name && mode() === 'drives' ? 'hard_drive' : selected()?.path === entry.path ? 'folder_open' : 'folder' }}</span>
+          <div class="directory-row">
+            <button type="button" class="directory-entry" [title]="entry.path" [disabled]="changing()" (click)="select(entry)" (keydown.arrowright)="expand($event, entry.path)">
+              <span class="material-symbols-outlined" aria-hidden="true">{{ entry.freeBytes !== undefined || entry.path === entry.name && mode() === 'drives' ? 'hard_drive' : 'folder' }}</span>
               <span class="directory-entry-name">@for (part of highlight(entry.name); track $index) {@if (part.match) {<mark>{{ part.text }}</mark>} @else {<ng-container>{{ part.text }}</ng-container>}}</span>
-              @if (selected()?.path === entry.path) { <span class="directory-count directory-check"><span>Seleccionada</span><span class="material-symbols-outlined" aria-hidden="true">check</span></span> }
-              @else if (entry.freeBytes !== undefined) { <small>{{ freeSpace(entry.freeBytes) }}</small> }
+              @if (entry.freeBytes !== undefined) { <small>{{ freeSpace(entry.freeBytes) }}</small> }
             </button>
-            <button type="button" class="directory-expand" [attr.aria-label]="'Explorar ' + entry.name" (click)="browse(entry.path)"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+            <button type="button" class="directory-expand" [attr.aria-label]="'Ir a ' + entry.name" [disabled]="changing()" (click)="select(entry)"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
           </div>
         </ng-template>
         @if (listing()?.truncated) { <small>Hay más carpetas. Acota el filtro.</small> }
         @if (waiting()) { <small role="status">Cargando carpetas…</small> }
         @if (message(); as error) { <small role="status">{{ error }}</small> }
-        <footer>
-          @if (selected(); as destination) { <span class="directory-destination" [title]="destination.path">→ {{ destination.path }}</span> }
-          @else { <button type="button" class="directory-destination" aria-label="Cancelar" (click)="dismiss()">{{ query() ? '↑↓ Navegar · Esc para cerrar' : 'Esc para cerrar' }}</button> }
-          <button type="button" class="directory-confirm" [disabled]="(!selected() && (mode() !== 'folders' || !listing()?.path)) || waiting() || changing()" (click)="confirm()">{{ selected() ? 'Confirmar ↵' : 'Ir a esta carpeta' }}</button>
-        </footer>
+        <footer><button type="button" class="directory-destination" aria-label="Cancelar" (click)="dismiss()">{{ query() ? '↑↓ Navegar · Esc para cerrar' : 'Esc para cerrar' }}</button></footer>
       </section>
     }
   `,
@@ -101,7 +96,6 @@ export class DirectoryPicker {
     protected readonly root = signal<string | null>(null);
     protected readonly mode = signal<'folders' | 'drives' | 'recent'>('folders');
     protected readonly home = signal<string | null>(null);
-    protected readonly selected = signal<DirectoryEntry | null>(null);
     protected readonly query = signal('');
     protected readonly listing = signal<DirectoryListing | null>(null);
     protected readonly waiting = signal(false);
@@ -210,23 +204,26 @@ export class DirectoryPicker {
         if (this.changing()) return;
         const mode = path === null ? 'drives' : 'folders';
         if (this.root() !== path || this.mode() !== mode || this.query()) { this.listing.set(null); this.waiting.set(true); }
-        this.mode.set(mode); this.root.set(path); this.query.set(''); this.selected.set(null);
+        this.mode.set(mode); this.root.set(path); this.query.set('');
     }
     protected openShortcut(mode: 'drives' | 'recent'): void {
         if (this.changing()) return;
         if (mode === 'drives') { this.browse(null); return; }
-        this.mode.set('recent'); this.query.set(''); this.selected.set(null); this.waiting.set(false); this.message.set('');
+        this.mode.set('recent'); this.query.set(''); this.waiting.set(false); this.message.set('');
     }
-    protected select(entry: DirectoryEntry): void { if (!this.changing() && !this.waiting()) this.selected.set(entry); }
-    protected expand(event: Event, path: string): void { event.preventDefault(); this.browse(path); }
-    protected filter(event: Event): void { this.selected.set(null); this.query.set((event.target as HTMLInputElement).value); }
-    protected clearSearch(): void { this.selected.set(null); this.query.set(''); this.search()?.nativeElement.focus(); }
+    protected select(entry: DirectoryEntry): void { this.selectPath(entry.path); }
+    protected goToParent(): void {
+        const parent = this.listing()?.parent;
+        if (parent) this.selectPath(parent);
+        else this.browse(null);
+    }
+    protected selectPath(path: string | null): void { if (path) void this.changeTo(path); }
+    protected expand(event: Event, path: string): void { event.preventDefault(); this.selectPath(path); }
+    protected filter(event: Event): void { this.query.set((event.target as HTMLInputElement).value); }
+    protected clearSearch(): void { this.query.set(''); this.search()?.nativeElement.focus(); }
     protected shortcut(event: KeyboardEvent): void {
         if (event.key === '/' && !(event.target instanceof HTMLInputElement) && !event.ctrlKey && !event.altKey && !event.metaKey) {
             event.preventDefault(); this.search()?.nativeElement.focus();
-        }
-        if (event.key === 'Enter' && event.target === this.search()?.nativeElement && this.selected()) {
-            event.preventDefault(); void this.confirm();
         }
     }
     protected freeSpace(bytes: number): string { return `${new Intl.NumberFormat('es', { maximumFractionDigits: 1 }).format(bytes / 1e9)} GB libres`; }
@@ -268,15 +265,17 @@ export class DirectoryPicker {
         else buttons[index + direction]?.focus();
     }
 
-    protected async confirm(): Promise<void> {
-        const path = this.selected()?.path ?? (this.mode() === 'folders' ? this.listing()?.path : null);
-        if (!path || this.waiting() || this.changing()) return;
+    private async changeTo(path: string): Promise<void> {
+        if (this.waiting() || this.changing()) return;
+        this.anchor = this.host.querySelector<HTMLButtonElement>('.directory-trigger') ?? this.anchor;
         this.changing.set(true);
+        let changed = false;
         try {
             const result = await this.change()(path);
-            if (result.ok) this.dismiss();
+            if (result.ok) changed = true;
             else this.message.set(result.error.message);
-        } catch { this.message.set('No se pudo confirmar el cambio de directorio.'); }
+        } catch { this.message.set('No se pudo cambiar de directorio.'); }
         finally { this.changing.set(false); }
+        if (changed && this.open()) { this.browse(path); this.search()?.nativeElement.focus({ preventScroll: true }); }
     }
 }

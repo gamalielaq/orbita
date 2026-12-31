@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { IDisposable, IPty } from 'node-pty';
-import { resolveWindowsShell, TerminalFault } from './windows-shell.cjs';
+import { GIT_BASH_PROMPT_COMMAND, resolveTerminalDirectory, resolveWindowsShell, TerminalFault } from './windows-shell.cjs';
 import { CwdTracker } from './cwd-tracker.cjs';
 import { PowerShellDirectory } from './powershell-directory.cjs';
 import type { CreateTerminal, TerminalData, TerminalErrorEvent, TerminalExit, TerminalExitEvent, TerminalSize, TerminalState } from '../../shared/terminal-api.js';
@@ -49,17 +49,28 @@ export class TerminalSessionManager {
         if (!stillOwned()) throw new TerminalFault('NOT_AUTHORIZED', 'El documento solicitante ya no está activo.');
         if (this.sessions.size >= MAX_TERMINAL_SESSIONS) throw new TerminalFault('LIMIT', 'Se alcanzó el límite de 16 sesiones simultáneas.');
         const directory = !request.agent && request.directoryNavigation && (shell.profile === 'powershell' || shell.profile === 'pwsh') ? await PowerShellDirectory.create().catch(() => undefined) : undefined;
-        if (!stillOwned() || this.sessions.size >= MAX_TERMINAL_SESSIONS) {
+        let cwd: string;
+        try {
+            if (!stillOwned()) throw new TerminalFault('NOT_AUTHORIZED', 'El documento solicitante ya no está activo.');
+            // Resolved launches (custom profiles and agents included) can await other work.
+            // Revalidate in Core immediately before spawning, not just in their resolver.
+            cwd = await resolveTerminalDirectory(shell.cwd);
+            if (!stillOwned()) throw new TerminalFault('NOT_AUTHORIZED', 'El documento solicitante ya no está activo.');
+            if (this.sessions.size >= MAX_TERMINAL_SESSIONS) throw new TerminalFault('LIMIT', 'Se alcanzó el límite de 16 sesiones simultáneas.');
+        } catch (error) {
             directory?.dispose();
-            throw new TerminalFault('NOT_AUTHORIZED', 'No se pudo reservar la sesión de terminal.');
+            throw error;
         }
-        const state: TerminalState = { id: randomUUID(), profile: shell.profile, ...(request.agent ? { agent: request.agent } : {}), ...(shell.name ? { profileName: shell.name } : {}), cwd: shell.cwd, cols: request.cols, rows: request.rows, status: 'running', directoryNavigation: !!directory };
+        const cwdTracking = request.agent ? 'agent-launch' : directory || shell.profile === 'cmd' || shell.profile === 'gitbash' ? 'pending' : 'unavailable';
+        const state: TerminalState = { id: randomUUID(), profile: shell.profile, ...(request.agent ? { agent: request.agent } : {}), ...(shell.name ? { profileName: shell.name } : {}), cwd, cwdTracking, cols: request.cols, rows: request.rows, status: 'running', directoryNavigation: !!directory };
         let pty: IPty;
         try {
             const { spawn }: typeof import('node-pty') = require('node-pty');
-            pty = spawn(shell.executable, directory?.argsFor(shell.cwd) ?? shell.args, {
-                cwd: shell.cwd, cols: state.cols, rows: state.rows,
-                env: { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor', ...(shell.profile === 'cmd' ? { PROMPT: '$E]9;9;$P$E\\' + (process.env.PROMPT ?? '$P$G') } : {}) }, name: 'xterm-256color', useConptyDll: true
+            pty = spawn(shell.executable, directory?.argsFor(cwd) ?? shell.args, {
+                cwd, cols: state.cols, rows: state.rows,
+                env: { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor',
+                    ...(!request.agent && shell.profile === 'cmd' ? { PROMPT: '$E]9;9;$P$E\\' + (process.env.PROMPT ?? '$P$G') } : {}),
+                    ...(!request.agent && shell.profile === 'gitbash' ? { PROMPT_COMMAND: GIT_BASH_PROMPT_COMMAND } : {}) }, name: 'xterm-256color', useConptyDll: true
             });
         } catch { directory?.dispose(); throw new TerminalFault('PTY_FAILURE', 'No se pudo iniciar la pseudoterminal.'); }
         const session: Session = { state, pty, directory, cwdTracker: new CwdTracker(), pending: '', paused: false, sequence: 0, subscriptions: [] };
@@ -71,6 +82,14 @@ export class TerminalSessionManager {
     }
 
     getState(id: string): TerminalState { return this.get(id).state; }
+
+    splitContext(id: string): Pick<TerminalState, 'profile' | 'cwd'> {
+        const { state } = this.running(id).session;
+        if (state.cwdTracking !== 'observed' && state.cwdTracking !== 'agent-launch') {
+            throw new TerminalFault('CWD_UNAVAILABLE', 'No se puede dividir: el perfil aún no ha comunicado un directorio actual fiable. Requiere metadatos de cwd compatibles (OSC 9;9).');
+        }
+        return { profile: state.profile, cwd: state.cwd };
+    }
 
     directory(id: string): PowerShellDirectory {
         const channel = this.running(id).session.directory;
@@ -135,9 +154,9 @@ export class TerminalSessionManager {
 
     private receive(session: Session, data: string): void {
         if (!session.pty) return;
-        const cwd = session.state.agent || session.state.profile === 'gitbash' || isCustomProfile(session.state.profile) ? undefined : session.cwdTracker.accept(data);
-        if (cwd && cwd !== session.state.cwd) {
-            session.state = { ...session.state, cwd };
+        const cwd = session.state.agent ? undefined : session.cwdTracker.accept(data);
+        if (cwd && (cwd !== session.state.cwd || session.state.cwdTracking !== 'observed')) {
+            session.state = { ...session.state, cwd, cwdTracking: 'observed' };
             this.cwdChanged(session.state.id, cwd);
         }
         if (session.pending.length + data.length > MAX_PENDING) {

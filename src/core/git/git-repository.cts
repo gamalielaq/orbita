@@ -162,7 +162,7 @@ export class GitRepository {
     return realpath(root).catch(() => { throw failure(); });
   }
 
-  async switchBranch(cwd: string, request: GitSwitchRequest, confirm: () => Promise<boolean>, current: () => boolean): Promise<GitSnapshot> {
+  async switchBranch(cwd: string, request: GitSwitchRequest, confirm: () => Promise<boolean>, current: () => boolean, onConfirmed?: () => void): Promise<GitSnapshot> {
     const git = runner(await this.locate());
     const snapshot = await this.inspectWith(git, cwd);
     return this.exclusive(snapshot.commonDir, async () => {
@@ -176,6 +176,7 @@ export class GitRepository {
       verify(snapshot);
       if (snapshot.branch === request.branch) return snapshot;
       if (!current() || !await confirm() || !current()) throw new GitFault('NOT_AUTHORIZED', 'Cambio de rama cancelado.');
+      onConfirmed?.();
       const latest = await this.inspectWith(git, cwd);
       verify(latest);
       if (request.newBranch && (request.branch.startsWith('-') || (await git(latest.root, ['check-ref-format', `refs/heads/${request.branch}`], [1])).code)) throw new GitFault('INVALID_ARGUMENT', 'El nombre de rama no es válido.');

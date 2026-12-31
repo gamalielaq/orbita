@@ -74,11 +74,13 @@ function calibrateTerminalLineHeight(terminal: Terminal, host: HTMLElement): voi
 })
 export class TerminalView {
     readonly windowId = input<string>();
+    readonly splitFrom = input<string>();
   readonly projectId = input<string>();
   readonly worktree = input<string>();
   readonly workspaceId = input<string>();
   readonly visible = input(true);
     readonly cwd = input<string>();
+    readonly forceDirectory = input(false);
     readonly profile = input<SavedTerminal['profile']>('auto');
     readonly agent = input<AgentId>();
     readonly requireStart = input(false);
@@ -161,6 +163,7 @@ export class TerminalView {
         this.focusTerminal();
         return true;
     }
+    currentSession(): TerminalState | null { return this.session(); }
 
     protected focusOnChrome(event: PointerEvent): void {
         // xterm handles pointer input inside its own DOM, including selection and mouse reporting.
@@ -249,6 +252,11 @@ export class TerminalView {
             let id: string | undefined;
             let stop: (() => void) | undefined;
             let disposed = false;
+            const stopCwd = api.onCwd(event => {
+                if (disposed || event.id !== id) return;
+                this.session.update(current => current?.id === event.id && !current.agent
+                    ? { ...current, cwd: event.cwd, cwdTracking: 'observed' } : current);
+            });
             let inputState: 'starting' | 'ready' | 'closed' = 'starting';
             let pendingInput = '';
             let writing = false;
@@ -418,7 +426,10 @@ export class TerminalView {
                 if (disposed) return;
                 calibrateTerminalLineHeight(terminal, host);
                 size = fitSize();
-                 const result = await api.createSession({ ...size, cwd: this.projectId() ? undefined : this.cwd(), projectId: this.projectId(), worktree: this.worktree(), profile: profile === 'auto' ? undefined : profile, directoryNavigation: !!windowId, windowId, workspaceId: this.workspaceId(), agent: this.agent(), resumeDirectory: this.requireStart() && this.cwd() && (this.agent() || isCustomProfile(profile)) ? true : undefined });
+                const splitFrom = this.splitFrom();
+                const result = await api.createSession(splitFrom !== undefined
+                    ? { ...size, splitFrom, directoryNavigation: !!windowId, windowId, workspaceId: this.workspaceId() }
+                    : { ...size, cwd: this.projectId() ? undefined : this.cwd(), projectId: this.projectId(), worktree: this.worktree(), profile: profile === 'auto' ? undefined : profile, directoryNavigation: !!windowId, windowId, workspaceId: this.workspaceId(), agent: this.agent(), resumeDirectory: (this.requireStart() && this.cwd() && (this.agent() || isCustomProfile(profile))) || (this.forceDirectory() && this.cwd() && isCustomProfile(profile)) ? true : undefined });
                 if (!result.ok) { closeInput(); if (!disposed) { this.status.set(result.error.message); this.failed.set(true); } return; }
                 const key = result.value.id;
                 if (disposed) { await api.closeSession(key); return; }
@@ -485,6 +496,9 @@ export class TerminalView {
                 }
                 const current = await api.getState(key).catch(() => null);
                 if (disposed || !id) return;
+                // A cwd event may arrive before the create reply, or while state is
+                // in flight. Fill the initial signal without overwriting a newer event.
+                if (current?.ok) this.session.update(state => state?.id === key && state.cwdTracking !== 'observed' ? current.value : state);
                 this.gitContexts.initialize(key, current?.ok ? current.value.cwd : undefined);
                 inputState = 'ready';
                  this.status.set(`En ejecución · ${result.value.profileName ?? result.value.profile}`);
@@ -520,7 +534,7 @@ export class TerminalView {
                 observer.disconnect();
                 themeObserver.disconnect();
                 if (resizeFrame) cancelAnimationFrame(resizeFrame);
-                stop?.(); terminal.dispose(); history?.dispose();
+                stopCwd(); stop?.(); terminal.dispose(); history?.dispose();
                 if (id) void api.closeSession(id).catch(() => { });
             });
             const launch = () => { void start().catch(() => {

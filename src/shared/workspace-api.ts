@@ -6,12 +6,24 @@ export const WORKSPACE_ICONS = ['cloud', 'folder', 'palette', 'terminal', 'layer
 export type WorkspaceIcon = typeof WORKSPACE_ICONS[number];
 
 export const WORKSPACE_LIMIT = 16;
+/** Layout limits also used by renderer mutations; live capacity remains independent. */
+export const WORKSPACE_WINDOW_LIMIT = 64;
+export const WORKSPACE_PANE_LIMIT = 64;
+export const WORKSPACE_MAX_BYTES = 512 * 1024;
+export const PANE_MAX_DEPTH = 16;
+export const PANE_RATIO_LIMITS = { min: 0.1, max: 0.9 } as const;
+export const TERMINAL_VIEW_LIMIT = 16;
 
 export interface SavedTerminal { readonly profile: TerminalProfile | 'auto'; readonly cwd: string | null; readonly agent?: AgentId }
+export type SavedPane =
+    | { readonly kind: 'terminal'; readonly id: string; readonly terminal: SavedTerminal }
+    | { readonly kind: 'split'; readonly id: string; readonly axis: 'vertical' | 'horizontal'; readonly ratio: number; readonly first: SavedPane; readonly second: SavedPane };
 export interface SavedWindow {
     readonly id: string; readonly kind: 'terminal'; readonly title: string;
     readonly x: number; readonly y: number; readonly width: number; readonly height: number; readonly order: number;
     readonly terminal: SavedTerminal;
+    readonly panes?: SavedPane;
+    readonly activePaneId?: string;
 }
 export interface WorkspaceSnapshot {
     readonly schemaVersion: 1;

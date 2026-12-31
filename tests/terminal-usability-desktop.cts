@@ -8,6 +8,8 @@ import { app } from 'electron';
 import { createWindow, loadUi, registerDesktopIpc, registerUiProtocol } from '../src/main/window.cjs';
 import { registerTerminalIpc } from '../src/main/terminal-ipc.cjs';
 import { registerWorkspaceIpc } from '../src/main/workspace-ipc.cjs';
+import { registerProjectIpc } from '../src/main/project-ipc.cjs';
+import { GitContextHub } from '../src/main/git-context.cjs';
 import type { TerminalResult, TerminalState } from '../src/shared/terminal-api.js';
 
 const profile = mkdtempSync(join(tmpdir(), 'orbita-usability-'));
@@ -15,7 +17,7 @@ const destination = join(profile, 'Ruta ñ & [literal]');
 mkdirSync(destination);
 app.setPath('userData', profile);
 if (process.env.ORBITA_TEST_DPI) app.commandLine.appendSwitch('force-device-scale-factor', process.env.ORBITA_TEST_DPI);
-const output = resolve(__dirname, `../../terminal-adjustments/after${process.env.ORBITA_TEST_DPI ? '-' + process.env.ORBITA_TEST_DPI : ''}`);
+const output = process.env.ORBITA_DESKTOP_REPORT ?? resolve(__dirname, `../../terminal-adjustments/after${process.env.ORBITA_TEST_DPI ? '-' + process.env.ORBITA_TEST_DPI : ''}`);
 const quote = JSON.stringify;
 interface Box { x: number; y: number; width: number; height: number; right: number; bottom: number }
 async function until(check: () => Promise<boolean>, label: string): Promise<void> {
@@ -28,8 +30,11 @@ async function run(): Promise<void> {
   await app.whenReady(); await mkdir(output, { recursive: true }); registerUiProtocol();
   const window = createWindow(); window.setContentSize(1440, 900); window.focus();
   const contents = window.webContents; contents.setBackgroundThrottling(false);
-  registerDesktopIpc(() => window); registerWorkspaceIpc(profile, () => window);
-  const manager = registerTerminalIpc(async () => profile); manager.allow(contents, 'workspace');
+  registerDesktopIpc(() => window);
+  const hub = new GitContextHub(id => manager.notifyGit(id));
+  const projects = registerProjectIpc(profile, () => window, async () => profile, undefined, undefined, undefined, hub);
+  registerWorkspaceIpc(profile, () => window, undefined, { loaded: projects.workspaceLoaded });
+  const manager = registerTerminalIpc(async () => profile, undefined, undefined, undefined, undefined, undefined, hub); manager.allow(contents, 'workspace');
   const errors: string[] = []; contents.on('console-message', event => { if (event.level === 'error') { errors.push(event.message); console.error(event.message); } });
   const js = <T,>(source: string): Promise<T> => contents.executeJavaScript(source);
   const frame = (index = 1) => `spatial-window-frame:nth-of-type(${index})`;
@@ -149,6 +154,13 @@ async function run(): Promise<void> {
       assert.equal(await id(),first);
     }
     await click('button[title="Restablecer zoom al 100 %"]');
+    // This scenario specifically exercises an upward overlay. Give the adaptive
+    // picker enough space above its anchor before arranging the adjacent frame.
+    const viewportBounds = await box('.workspace-viewport');
+    const smallBounds = await box(frame()), smallGrip = await box(frame()+' .spatial-window-grip');
+    await gesture(1, {x:smallGrip.x+smallGrip.width/2,y:smallGrip.y+smallGrip.height/2}, 0,
+      Math.min(viewportBounds.y+360,viewportBounds.bottom-440)-smallBounds.y);
+    assert.equal(await id(), first);
     await click('button[title="Nueva terminal"]'); await nativePrompt(2);
     const second = await id(2);
     const a = await box(frame(1)), grip = await box(frame(2)+' .spatial-window-grip');
@@ -189,18 +201,20 @@ async function run(): Promise<void> {
     await click(frame(1)+' .directory-trigger');
     await until(() => js(`Boolean(document.querySelector('.directory-row .directory-entry'))`), 'lista flotante');
     await until(() => js(`Array.from(document.querySelectorAll('.directory-entry')).some(b=>b.title===${quote(destination)})`), 'destino Unicode en selector');
-    await until(() => js(`document.querySelector('.directory-confirm')?.disabled === false`), 'consulta de carpetas finalizada');
+    await until(() => js(`Array.from(document.querySelectorAll('.directory-entry')).some(b=>b.title===${quote(destination)} && !b.disabled) && !document.querySelector('.directory-menu [role=status]')`), 'destino inmediato disponible');
     await js(`Array.from(document.querySelectorAll('.directory-entry')).find(b=>b.title===${quote(destination)}).click()`);
-    await until(() => js(`document.querySelector('.directory-row.selected .directory-entry')?.title === ${quote(destination)}`), 'selección visual confirmada');
-    await click('.directory-confirm');
-    await until(() => js(`!document.querySelector('.directory-menu') && document.activeElement.matches('.xterm-helper-textarea')`), 'cambio visual devuelve foco').catch(async error => {
-      console.error(await js(`({menu:!!document.querySelector('.directory-menu'),message:document.querySelector('.directory-menu [role=status]')?.textContent,disabled:document.querySelector('.directory-confirm')?.disabled,selected:document.querySelector('.directory-row.selected')?.textContent,focus:document.activeElement?.outerHTML.slice(0,180)})`)); throw error;
+    await until(() => state(first).then(value=>value.cwd===destination), 'cwd inmediato confirmado por Main');
+    await until(() => js(`document.querySelector('.directory-exploring')?.title===${quote(destination)} && document.activeElement===document.querySelector('.directory-menu input')`), 'navegación inmediata conserva explorador y foco del filtro');
+    contents.sendInputEvent({type:'keyDown',keyCode:'Escape'});contents.sendInputEvent({type:'keyUp',keyCode:'Escape'});
+    await until(() => js(`!document.querySelector('.directory-menu') && document.activeElement===document.querySelector(${quote(frame(1)+' .terminal-emulator .xterm-helper-textarea')})`), 'cambio visual devuelve foco al xterm propietario').catch(async error => {
+      console.error(await js(`({menu:!!document.querySelector('.directory-menu'),message:document.querySelector('.directory-menu [role=status]')?.textContent,entries:Array.from(document.querySelectorAll('.directory-entry')).map(b=>({path:b.title,disabled:b.disabled})),focus:document.activeElement?.outerHTML.slice(0,180)})`)); throw error;
     });
     await nativePrompt();
     await until(() => js(`Array.from(document.querySelectorAll(${quote(frame(1)+' .directory-crumbs button')})).at(-1)?.title===${quote(destination)}`), 'cwd visual actualizado por el shell').catch(async error => { console.error(await js(`({paths:Array.from(document.querySelectorAll(${quote(frame(1)+' .directory-crumbs button')})).map(b=>b.title),tail:window.usabilityTails[${quote(first)}]})`)); throw error; });
     assert.notEqual(await id(1), second);
     assert.equal(await id(1), first);
     assert.equal((await state(first)).status, 'running');
+    assert.equal((await state(second)).cwd, profile, 'selector conserva el cwd vecino');
     await capture('05-directory-changed');
     await click(frame(1)+' .directory-trigger');
     await until(() => js(`document.querySelector('.directory-menu')?.matches(':popover-open') ?? false`), 'panel abierto antes de cerrar su terminal');
@@ -211,7 +225,11 @@ async function run(): Promise<void> {
     assert.deepEqual(errors, []);
     await writeFile(join(output,'results.json'),JSON.stringify({platform:process.platform,electron:process.versions.electron,dpr:process.env.ORBITA_TEST_DPI??'1',default:{width:800,height:420},outsideSlopCssPixels:7,prompt:'native cursor-following; permanent bottom pinning not implemented',popover:'manual top layer',sessions:manager.count},null,2));
     console.log(`Terminales: entrada nativa sin anclaje permanente, salida conservada, ocho bordes exteriores, tamaño 800×420, panel fuera del marco/encima de vecinos, zoom, pan, Escape y cambio de directorio. Capturas: ${output}`);
-  } finally { manager.closeAll(); window.destroy(); try { rmSync(profile,{recursive:true,force:true,maxRetries:5,retryDelay:100}); } catch { /* Chromium may retain the temporary profile until exit. */ } }
+  } catch (error) {
+    try { await capture('failure'); await writeFile(join(output, 'failure.json'), JSON.stringify(await js(`({focus:document.activeElement?.outerHTML.slice(0,500),body:document.body.innerText,rows:[...document.querySelectorAll('spatial-window-frame .terminal-emulator .xterm-rows > div')].map(r=>r.textContent),tails:window.usabilityTails})`), null, 2)); }
+    catch (diagnosticError) { console.error('Diagnóstico incompleto', diagnosticError); }
+    throw error;
+  } finally { await manager.shutdown(); await projects.drain(); console.log(`Native shutdown/drain: terminal-usability; sessions=${manager.count}`); window.destroy(); try { rmSync(profile,{recursive:true,force:true,maxRetries:5,retryDelay:100}); } catch { /* Chromium may retain the temporary profile until exit. */ } }
 }
 const timeout=setTimeout(()=>{console.error('Timeout de usabilidad');app.exit(1);},100000);
 void run().then(()=>{clearTimeout(timeout);app.exit(0)},error=>{clearTimeout(timeout);console.error(error);app.exit(1)});

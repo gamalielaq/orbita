@@ -15,11 +15,13 @@ import type { SpatialWindow } from './window-manager';
         @if (presentation()?.label; as label) { <span class="window-label">{{ label }}</span> }
       </h2>
       <div class="spatial-window-actions">
+        <ng-content select="[window-header-actions]" />
         <ng-content select="[window-header-git]" />
         @if (presentation()?.status; as status) { <button type="button" class="window-header-status" [class.is-running]="presentation()?.running" (click)="focusContent.emit()">{{ status }}</button> }
-        <button type="button" class="spatial-window-close" [attr.aria-label]="'Cerrar ' + (displayTitle() ?? model().title)" title="Cerrar" (click)="closed.emit()">@if (presentation()) { <span class="material-symbols-outlined" aria-hidden="true">close</span> } @else { × }</button>
+        <button type="button" class="spatial-window-close" [attr.aria-label]="closeLabel() ?? 'Cerrar ' + (displayTitle() ?? model().title)" title="Cerrar" (click)="closed.emit()">@if (presentation()) { <span class="material-symbols-outlined" aria-hidden="true">close</span> } @else { × }</button>
       </div>
     </header>
+    @if (gitSwitching()) { <div class="window-git-progress" aria-hidden="true"></div> }
     <div class="spatial-window-content"><ng-content /></div>
     @for (edge of edges; track edge) {
       <div class="spatial-window-resize" [attr.data-edge]="edge" aria-hidden="true" (pointerdown)="start($event, edge)"></div>
@@ -31,6 +33,7 @@ import type { SpatialWindow } from './window-manager';
     '[attr.data-window-id]': 'model().id',
     '[class.is-active]': 'active()',
     '[class.terminal-frame]': '!!presentation()',
+    '[class.has-terminal-panes]': 'paneLayout()',
     '[style.left.px]': 'model().x', '[style.top.px]': 'model().y',
     '[style.width.px]': 'model().width', '[style.height.px]': 'model().height',
     '[style.z-index]': 'model().order',
@@ -40,8 +43,11 @@ import type { SpatialWindow } from './window-manager';
 export class SpatialWindowFrame {
   readonly model = input.required<SpatialWindow>();
   readonly displayTitle = input<string>();
+  readonly closeLabel = input<string>();
   readonly active = input.required<boolean>();
   readonly presentation = input<{ icon: string; label?: string; status?: string; running?: boolean }>();
+  readonly gitSwitching = input(false);
+  readonly paneLayout = input(false);
   readonly minSize = input.required<Size>();
   readonly begin = input.required<() => WorldInteraction | null>();
   readonly activated = output<void>();
@@ -55,6 +61,7 @@ export class SpatialWindowFrame {
   constructor() { inject(DestroyRef).onDestroy(() => this.disposeGesture?.()); }
 
   focusFrame(): void { this.element.focus({ preventScroll: true }); }
+  startMove(event: PointerEvent): void { this.start(event, 'move'); }
 
   containsFocus(): boolean { return this.element.contains(this.element.ownerDocument.activeElement); }
 

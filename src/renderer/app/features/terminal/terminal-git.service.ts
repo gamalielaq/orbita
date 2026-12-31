@@ -4,6 +4,7 @@ import type { GitBranch, GitSnapshot } from '../../../../shared/git-api';
 export class TerminalGitContext {
   readonly snapshot = signal<GitSnapshot | null>(null);
   readonly busy = signal(false);
+  readonly switching = signal(false);
   readonly message = signal('');
   readonly cwd = signal('');
   private sequence = 0;
@@ -45,6 +46,7 @@ export class TerminalGitContext {
       else { this.message.set(result.error.message); await this.refreshAfterFailure(api); }
     } catch { this.message.set('No se pudo cambiar de rama.'); await this.refreshAfterFailure(api); }
     finally {
+      this.switching.set(false);
       this.busy.set(false);
       if (this.refreshRequested) { this.refreshRequested = false; void this.inspect(true); }
     }
@@ -55,7 +57,7 @@ export class TerminalGitContext {
     catch { this.snapshot.set(null); }
   }
 
-  dispose(): void { this.sequence++; }
+  dispose(): void { this.sequence++; this.switching.set(false); }
 }
 
 @Injectable({ providedIn: 'root' })
@@ -90,6 +92,10 @@ export class TerminalGitContexts {
           void context.inspect();
         }));
         this.unsubscribe.push(api.git.onChanged(id => { const context = this.contexts.get(id); if (context) void context.inspect(); }));
+        this.unsubscribe.push(api.git.onSwitchStarted(id => {
+          const context = this.contexts.get(id);
+          if (context?.busy()) context.switching.set(true);
+        }));
         const focus = () => { for (const context of this.contexts.values()) void context.inspect(true); };
         window.addEventListener('focus', focus);
         this.unsubscribe.push(() => window.removeEventListener('focus', focus));

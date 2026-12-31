@@ -8,6 +8,9 @@ import { app, clipboard, ClipboardItem, session } from 'electron';
 import { createWindow, loadUi, registerDesktopIpc, registerUiProtocol } from '../src/main/window.cjs';
 import { registerTerminalIpc } from '../src/main/terminal-ipc.cjs';
 import { registerWorkspaceIpc } from '../src/main/workspace-ipc.cjs';
+import { registerProjectIpc } from '../src/main/project-ipc.cjs';
+import { GitContextHub } from '../src/main/git-context.cjs';
+import { writeFile } from 'node:fs/promises';
 import type { TerminalResult, TerminalState } from '../src/shared/terminal-api.js';
 
 const profile = mkdtempSync(join(tmpdir(), 'orbita-workspace-'));
@@ -39,12 +42,14 @@ async function run() {
   registerUiProtocol();
   const window = createWindow(false);
   registerDesktopIpc(() => window);
-  registerWorkspaceIpc(profile, () => window);
+  const hub = new GitContextHub(id => terminal.notifyGit(id));
+  const projects = registerProjectIpc(profile, () => window, async () => chosen, undefined, undefined, undefined, hub);
+  registerWorkspaceIpc(profile, () => window, undefined, { loaded: projects.workspaceLoaded });
   let picks = 0;
   const terminal = registerTerminalIpc(async parent => {
     assert.equal(parent, window);
     return [chosen, null, join(chosen, 'ya no existe')][picks++] ?? null;
-  });
+  }, undefined, undefined, undefined, undefined, undefined, hub);
   const contents = window.webContents;
   contents.setBackgroundThrottling(false);
   terminal.allow(contents, 'workspace');
@@ -81,6 +86,12 @@ async function run() {
   })()`);
   const hasFocus = (id: string) => evaluate<boolean>(`document.activeElement.closest('spatial-window-frame')?.dataset.windowId === ${quote(id)} && document.activeElement.classList.contains('xterm-helper-textarea')`);
   async function clickTerminal(id: string, target = '.window-header-status') {
+    if (target === '.xterm-screen') {
+      // The four frames overlap. Raise the intended owner through its visible
+      // native status control, then remove focus to test the content click itself.
+      await clickTerminal(id, '.window-header-status');
+      await evaluate(`document.querySelector('.workspace-viewport').focus({preventScroll:true})`);
+    }
     let location = await point(id, target);
     if (!location.hits && target === '.xterm-screen') {
       location = await evaluate(`(() => {
@@ -182,7 +193,9 @@ async function run() {
     await until(async () => (await read(active)).replace(/\s+/g, '').includes('orbita-validacion.txt'), 'dir ejecutado desde el teclado');
     await enter('cd ..');
     await enter('pwd');
-    await until(async () => (await read(active)).split('\n').some(line => line.trim().toLowerCase() === realpathSync(profile).toLowerCase()), 'cd cambia el directorio real');
+    // PowerShell's table formatter abbreviates long fixture paths with "...".
+    // Confirm the actual shell directory through Main's observed cwd instead.
+    await until(async () => (await state(ids[3])).cwd.toLowerCase() === realpathSync(profile).toLowerCase(), 'cd cambia el directorio real confirmado por Main');
     if (process.env.ORBITA_TEST_CODEX === '1') {
       await enter('git status');
       await until(async () => /not a git repository|on branch/i.test(await read(active)), 'git status ejecutado desde el teclado');
@@ -336,7 +349,14 @@ async function run() {
     const dpr = await evaluate<number>('devicePixelRatio');
     if (process.env.ORBITA_TEST_DPI) assert.equal(dpr, Number(process.env.ORBITA_TEST_DPI));
     console.log(`Workspace: cuatro PTY reales, foco, salida fuera de vista, resize, cwd, cierres y recarga (DPR ${dpr}). Electron agregado (sin shells): base ${idle.mib} MiB / ${idle.cpu.toFixed(1)} % CPU; cuatro vistas en uso ${activeLoad.mib} MiB / ${activeLoad.cpu.toFixed(1)} % CPU.`);
-  } finally { terminal.closeAll(); if (!window.isDestroyed()) window.destroy(); }
+  } catch (error) {
+    const output = process.env.ORBITA_DESKTOP_REPORT;
+    if (output && !window.isDestroyed()) {
+      try { await writeFile(join(output, 'failure.png'), (await contents.capturePage()).toPNG()); await writeFile(join(output, 'failure.json'), JSON.stringify(await evaluate(`({focus:document.activeElement?.outerHTML.slice(0,500),body:document.body.innerText})`), null, 2)); }
+      catch (diagnosticError) { console.error('Diagnóstico incompleto', diagnosticError); }
+    }
+    throw error;
+  } finally { await terminal.shutdown(); await projects.drain(); console.log(`Native shutdown/drain: workspace-terminal; sessions=${terminal.count}`); if (!window.isDestroyed()) window.destroy(); }
 }
 
 const timeout = setTimeout(() => { console.error('Timeout de prueba de integración'); app.exit(1); }, 90000);

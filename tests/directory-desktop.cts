@@ -8,6 +8,8 @@ import { app, BrowserWindow, protocol, type WebContents } from 'electron';
 import { createWindow, loadUi, registerDesktopIpc, registerUiProtocol } from '../src/main/window.cjs';
 import { registerTerminalIpc } from '../src/main/terminal-ipc.cjs';
 import { registerWorkspaceIpc } from '../src/main/workspace-ipc.cjs';
+import { registerProjectIpc } from '../src/main/project-ipc.cjs';
+import { GitContextHub } from '../src/main/git-context.cjs';
 
 const profile = mkdtempSync(join(tmpdir(), 'orbita-directory-'));
 const visual = process.env.ORBITA_DIRECTORY_VISUAL === '1';
@@ -121,8 +123,10 @@ async function run() {
   const window = createWindow();
   const other = createWindow(false);
   registerDesktopIpc(() => window);
-  const manager = registerTerminalIpc(async () => profile);
-  registerWorkspaceIpc(profile, () => window);
+  const hub = new GitContextHub(id => manager.notifyGit(id));
+  const projects = registerProjectIpc(profile, () => window, async () => profile, undefined, undefined, undefined, hub);
+  const manager = registerTerminalIpc(async () => profile, undefined, undefined, undefined, undefined, undefined, hub);
+  registerWorkspaceIpc(profile, () => window, undefined, { loaded: projects.workspaceLoaded });
   manager.allow(window.webContents, 'workspace');
   manager.allow(other.webContents, 'lab');
   const contents = window.webContents;
@@ -197,7 +201,7 @@ async function run() {
     assert.equal((await other.webContents.executeJavaScript(`window.desktop.terminal.listDirectories(${quote(first)},null,'')`)).error.code, 'NOT_AUTHORIZED');
     assert.equal((await js<{ error: { code: string } }>(`window.desktop.terminal.listDirectories(${quote(first)},'\\\\.\\C:','')`)).error.code, 'INVALID_CWD');
     await until(() => js(`window.desktop.terminal.getState(${quote(first)}).then(r=>r.ok && r.value.rows===document.querySelector(${quote(`${frame(1)} .terminal-emulator .xterm-rows`)}).children.length)`), 'cuadrícula inicial confirmada por la PTY y el renderer');
-    const browsingState = await js(`window.desktop.terminal.getState(${quote(first)})`);
+    const browsingState = await js<{ ok: boolean; value: { id: string; rows: number } }>(`window.desktop.terminal.getState(${quote(first)})`);
     await click(`${frame(1)} .directory-crumbs button:last-of-type`);
     await until(() => js(`Boolean(document.querySelector('.directory-entry'))`), 'carpetas iniciales');
     await screenshot('terminal_dir_opened');
@@ -212,8 +216,8 @@ async function run() {
     await js(`document.querySelector('.directory-menu input').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}))`);
     assert.ok(await js(`document.activeElement.matches('.directory-entries button')`));
     await click('.directory-entry');
-    await until(() => js(`Boolean(document.querySelector('.directory-row.selected'))`), 'destino marcado sin cambiar cwd');
-    await screenshot('terminal_dir_ready_to_confirm');
+    await until(async () => (await path(1)).endsWith(name) && await js(`Boolean(document.querySelector('.directory-menu')) && document.querySelector('.directory-menu input').value === '' && Array.from(document.querySelectorAll('.directory-entry')).some(b => b.textContent.includes('Hija'))`), 'cambio inmediato y subcarpetas visibles');
+    await screenshot('terminal_dir_updated_cwd');
     if (visual) await js(`(() => {
       const component=document.querySelector('orbita-directory-picker');
       const rects=['.directory-crumbs','.directory-menu'].map(s=>component.querySelector(s).getBoundingClientRect());
@@ -224,20 +228,21 @@ async function run() {
     })()`);
     await screenshot('directory_selector_close_up', '#terminal-detail-crop');
     if (visual) await js(`document.querySelector('#terminal-detail-crop').remove()`);
-    await click('.directory-entries .directory-expand');
-    await until(() => js(`Array.from(document.querySelectorAll('.directory-entries button')).some(b=>b.textContent.includes('Hija'))`), 'subcarpeta visible');
-    assert.equal(await path(1), realpathSync(profile));
+    assert.equal(await id(1), first);
     assert.equal(manager.count, 1);
     assert.ok(await js(`document.querySelector('.directory-exploring').title.endsWith(${quote(name)})`));
     await screenshot('terminal_dir_nested_navigation');
-    // Opening/filtering the overlay must not resize or replace the PTY.
-    assert.deepEqual(await js(`window.desktop.terminal.getState(${quote(first)})`), browsingState);
-    await wait(650); // The command must still be accepted after PowerShell has already been idle.
-    await selectButton('.directory-menu button', 'Ir a esta carpeta');
-    await until(async () => (await path(1)).endsWith(name) || await js(`Boolean(document.querySelector('.directory-menu [role=status]'))`), 'confirmación del cambio');
-    assert.ok((await path(1)).endsWith(name), await js<string>(`document.querySelector('.directory-menu [role=status]')?.textContent ?? 'sin actualización de ruta'`));
-    await until(() => js(`!document.querySelector('.directory-menu') && document.activeElement.matches('.xterm-helper-textarea')`), 'foco devuelto tras confirmar');
-    await screenshot('terminal_dir_updated_cwd');
+    // Navigation changes the PTY cwd while retaining the same session and grid.
+    const navigatedState = await js<{ ok: boolean; value: { id: string; rows: number } }>(`window.desktop.terminal.getState(${quote(first)})`);
+    assert.equal(navigatedState.value.id, browsingState.value.id);
+    assert.equal(navigatedState.value.rows, browsingState.value.rows);
+    await selectButton('.directory-menu button', 'Directorio superior');
+    await until(async () => (await path(1)).toLowerCase() === realpathSync(profile).toLowerCase(), 'regreso al directorio padre');
+    assert.ok(await js(`Boolean(document.querySelector('.directory-menu'))`));
+    await click(`.directory-entry[title=${quote(join(profile, name))}]`);
+    await until(async () => (await path(1)).endsWith(name), 'regreso a la carpeta');
+    await selectButton('.directory-menu button', 'Cancelar');
+    await until(() => js(`!document.querySelector('.directory-menu') && document.activeElement.matches('.xterm-helper-textarea')`), 'foco devuelto al cerrar');
     if (visual) {
       await capture(contents, frame(1), `${defaultReference}-orbita.png`);
       await js(`Array.from(document.querySelectorAll(${quote(`${frame(1)} .xterm-rows > div span`)})).find(el => el.textContent.includes('Salida de validación'))?.setAttribute('data-typography-sample','true')`);
@@ -260,10 +265,8 @@ async function run() {
     mkdirSync(deleted);
     await click(`${frame(1)} .directory-crumbs button:last-of-type`);
     await until(() => js(`Array.from(document.querySelectorAll('.directory-entries button')).some(b=>b.title===${quote(deleted)})`), 'carpeta para probar eliminación');
-    await click(`.directory-entries button[title=${quote(deleted)}]`);
-    await until(() => js(`document.querySelector('.directory-menu footer button:last-child')?.disabled === false`), 'carpeta explorada');
     rmSync(deleted, { recursive: true });
-    await selectButton('.directory-menu button', 'Confirmar ↵');
+    await click(`.directory-entries button[title=${quote(deleted)}]`);
     await until(() => js(`document.querySelector('.directory-menu [role=status]')?.textContent.includes('directorio local') ?? false`), 'error visible al eliminar carpeta');
     assert.equal(await path(1), realpathSync(join(profile, name, 'Hija')));
     await js(`document.querySelector('.directory-menu').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`);
@@ -369,7 +372,16 @@ async function run() {
     assert.deepEqual(errors, []);
     if (visual) await references();
     console.log('Selector: PowerShell real, unidades, filtro, ruta literal Unicode, cd manual, foco, Escape/exterior, zoom, movimiento, resize, dos PTY, errores, entrada pendiente y rechazo con CLI activo.');
-  } finally { manager.closeAll(); window.destroy(); other.destroy(); }
+  } catch (error) {
+    const output = process.env.ORBITA_DESKTOP_REPORT;
+    if (output) {
+      try {
+        await writeFile(join(output, 'failure.png'), (await contents.capturePage()).toPNG());
+        await writeFile(join(output, 'failure.json'), JSON.stringify(await js(`({focus:document.activeElement?.outerHTML.slice(0,500),body:document.body.innerText,rows:[...document.querySelectorAll('spatial-window-frame .terminal-emulator .xterm-rows > div')].map(r=>r.textContent),tails:window.directoryTails,epochs:window.directoryEpochs})`), null, 2));
+      } catch (diagnosticError) { console.error('Diagnóstico incompleto', diagnosticError); }
+    }
+    throw error;
+  } finally { await manager.shutdown(); await projects.drain(); console.log(`Native shutdown/drain: directories; sessions=${manager.count}`); window.destroy(); other.destroy(); }
 }
 
 const timeout = setTimeout(() => { console.error('Timeout de prueba de carpetas'); app.exit(1); }, visual ? 110_000 : 60_000);

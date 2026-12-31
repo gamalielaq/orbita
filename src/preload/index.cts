@@ -26,6 +26,7 @@ const desktop: DesktopApi = {
             inspect: (id, force) => ipcRenderer.invoke('terminal:git-inspect', id, !!force),
             switchBranch: (id, request) => ipcRenderer.invoke('terminal:git-switch', id, request),
             onChanged: listener => subscribe<string>('terminal:git-changed', listener),
+            onSwitchStarted: listener => subscribe<string>('terminal:git-switch-started', listener),
         },
         agents: {
             list: () => ipcRenderer.invoke('terminal-agents:list'),

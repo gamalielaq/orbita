@@ -116,10 +116,15 @@ async function run() {
   // Use the real floating selector to choose a child; no fake directory confirmation.
   await until(() => evalJs(`!!document.querySelector(${JSON.stringify(owner + ' .directory-trigger')})`), Boolean, 'breadcrumb');
   await evalJs(`document.querySelector(${JSON.stringify(owner + ' .directory-trigger')}).click()`);
-  await until(() => evalJs(`!![...document.querySelectorAll('.directory-menu button')].find(e=>e.textContent.includes('visual'))`), Boolean, 'opción visual');
-  await evalJs(`[...document.querySelectorAll('.directory-menu button')].find(e=>e.textContent.includes('visual')).click()`);
-  await evalJs(`document.querySelector('.directory-confirm').click()`);
+  await until(() => evalJs(`!![...document.querySelectorAll('.directory-menu .directory-entry')].find(e=>e.title===${JSON.stringify(visual)} && !e.disabled) && !document.querySelector('.directory-menu [role=status]')`), Boolean, 'opción visual inmediata');
+  await evalJs(`[...document.querySelectorAll('.directory-menu .directory-entry')].find(e=>e.title===${JSON.stringify(visual)}).click()`);
   await until(() => state(1), result => result.ok && result.value.cwd === visual, 'cwd del selector confirmado');
+  await until(() => evalJs(`document.querySelector('.directory-exploring')?.title===${JSON.stringify(visual)} && document.activeElement===document.querySelector('.directory-menu input')`), Boolean, 'explorador sigue abierto con filtro enfocado');
+  await app.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await app.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await until(() => evalJs(`!document.querySelector('.directory-menu') && document.activeElement===document.querySelector(${JSON.stringify(owner + ' .terminal-emulator .xterm-helper-textarea')})`), Boolean, 'selector inmediato devuelve foco a su xterm');
+  assert.equal((await state(0)).value.cwd, manual, 'cwd vecino conservado');
+  assert.equal((await frames())[1].session, initial[1].session, 'selector no recrea la PTY');
   await evalJs(`document.querySelector('button[title="Acercar"]').click();document.querySelector('.workspace-viewport').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}))`);
   await until(disk, value => value?.windows.length === 4 && value.windows[1].terminal.cwd === visual && value.windows[2].terminal.cwd === manual, 'autosave con cwd real');
   const before = await disk();

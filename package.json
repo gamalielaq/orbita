@@ -31,6 +31,7 @@
     "test:desktop": "electron dist/desktop/tests/desktop-smoke.cjs",
     "test:terminal": "electron dist/desktop/tests/terminal-desktop.cjs",
     "test:workspace-terminal": "electron dist/desktop/tests/workspace-terminal-desktop.cjs",
+    "test:split-panes:desktop": "node scripts/run-split-panes-desktop.cjs",
     "test:terminal:portable": "node tests/terminal-portable.cjs",
     "test:persistence": "node --test dist/desktop/tests/workspace-store.test.cjs",
     "test:persistence:desktop": "node tests/workspace-persistence-runner.cjs",

@@ -3,7 +3,7 @@ import { MAX_TERMINAL_SESSIONS, TerminalSessionManager, type TerminalLaunch } fr
 import { resolveWindowsShell, TerminalFault } from '../core/terminal/windows-shell.cjs';
 import { listDirectories } from '../core/terminal/directory-listing.cjs';
 import type { CreateTerminal, TerminalResult, TerminalSize } from '../shared/terminal-api.js';
-import type { SavedTerminal, WorkspaceSnapshot } from '../shared/workspace-api.js';
+import type { SavedPane, SavedTerminal, WorkspaceSnapshot } from '../shared/workspace-api.js';
 import { isWorkspaceUrl, uiOrigin, uiUrls } from './window.cjs';
 import { ProjectFault } from '../core/projects/project-validation.cjs';
 import { hasUnsafePasteControls, MAX_CLIPBOARD_TEXT } from '../shared/clipboard-text.js';
@@ -29,8 +29,12 @@ function size(input: unknown): TerminalSize {
 }
 function createRequest(input: unknown): CreateTerminal {
     const data = record(input);
-    const { cwd, profile, directoryNavigation, windowId, projectId, worktree, workspaceId, resumeDirectory, agent } = data;
-    if (Object.keys(data).some(key => !['cols', 'rows', 'cwd', 'profile', 'directoryNavigation', 'windowId', 'projectId', 'worktree', 'workspaceId', 'resumeDirectory', 'agent'].includes(key))) throw invalid();
+    const { cwd, profile, directoryNavigation, windowId, projectId, worktree, workspaceId, resumeDirectory, agent, splitFrom } = data;
+    const splitSource = splitFrom === undefined ? undefined : sessionId(splitFrom);
+    if (Object.keys(data).some(key => !['cols', 'rows', 'cwd', 'profile', 'directoryNavigation', 'windowId', 'projectId', 'worktree', 'workspaceId', 'resumeDirectory', 'agent', 'splitFrom'].includes(key))) throw invalid();
+    if (splitFrom !== undefined) {
+        if (!windowId || agent !== undefined || projectId !== undefined || worktree !== undefined || resumeDirectory !== undefined) throw invalid();
+    }
     if (agent !== undefined && (!isAgentId(agent) || !workspaceId || !windowId)) throw invalid();
     if (resumeDirectory !== undefined && (resumeDirectory !== true || (!agent && !isCustomProfile(profile)) || !cwd || !!projectId)) throw invalid();
     if (workspaceId !== undefined && (!windowId || typeof workspaceId !== 'string' || !workspaceId.trim() || workspaceId.length > 64 || /[\x00-\x1f]/.test(workspaceId))) throw invalid();
@@ -40,7 +44,7 @@ function createRequest(input: unknown): CreateTerminal {
     if (cwd !== undefined && (typeof cwd !== 'string' || cwd.length === 0 || cwd.length > 4096 || cwd.includes('\0'))) throw invalid();
     if (profile !== undefined && !isBuiltinProfile(profile) && !isCustomProfile(profile)) throw invalid();
     if (directoryNavigation !== undefined && typeof directoryNavigation !== 'boolean') throw invalid();
-    return { ...size(data), cwd, profile, directoryNavigation, windowId, projectId, worktree, workspaceId, resumeDirectory, agent };
+    return { ...size(data), cwd, profile, directoryNavigation, windowId, projectId, worktree, workspaceId, resumeDirectory, agent, splitFrom: splitSource };
 }
 function sessionId(input: unknown): string {
     if (typeof input !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(input)) throw invalid();
@@ -112,16 +116,35 @@ export function registerTerminalIpc(pickDirectory = chooseDirectory, cwdChanged:
     route('create', 1, async (event, [input]) => {
         const request = createRequest(input);
         if (request.workspaceId !== undefined && !workspaceAllowed(request.workspaceId)) throw denied();
+        const source = request.splitFrom === undefined ? undefined : owns(event.sender, request.splitFrom);
+        const sourceContext = () => {
+            if (!source) return undefined;
+            if (!frames.has(source) || frames.get(source)?.workspaceId !== request.workspaceId) throw denied();
+            return sessions.splitContext(source);
+        };
+        const context = sourceContext();
         const frame = request.windowId && { key: frameKey(request.workspaceId, request.windowId), workspaceId: request.workspaceId, windowId: request.windowId };
         const pendingFrames = creatingFrames.get(event.sender) ?? new Set<string>();
         if (frame && (pendingFrames.has(frame.key) || [...frames].some(([id, other]) => other.key === frame.key && owners.get(id) === event.sender))) throw new TerminalFault('INVALID_ARGUMENT', 'El marco ya tiene una terminal o una creación pendiente.');
         if (frame) completed.get(event.sender)?.delete(frame.key);
         if (sessions.size + pendingCreates >= MAX_TERMINAL_SESSIONS) throw new TerminalFault('LIMIT', 'Se alcanzó el límite de 16 sesiones simultáneas.');
         const generation = allowed.get(event.sender)?.generation;
-        const current = () => allowed.get(event.sender)?.generation === generation && isAuthorized(event) && (request.workspaceId === undefined || workspaceAllowed(request.workspaceId));
+        const current = () => {
+            if (allowed.get(event.sender)?.generation !== generation || !isAuthorized(event) || (request.workspaceId !== undefined && !workspaceAllowed(request.workspaceId))) return false;
+            if (!source) return true;
+            if (owners.get(source) !== event.sender || !frames.has(source) || frames.get(source)?.workspaceId !== request.workspaceId) return false;
+            const state = sessions.getState(source);
+            return state.status === 'running' && state.profile === context?.profile && state.cwd === context?.cwd;
+        };
         pendingCreates++;
         if (frame) { pendingFrames.add(frame.key); creatingFrames.set(event.sender, pendingFrames); }
         try {
+            if (context) {
+                // Only Main/Core supply the source context. No process invocation or
+                // project/worktree/agent context is inherited into this fresh shell.
+                return await create({ cols: request.cols, rows: request.rows, windowId: request.windowId, workspaceId: request.workspaceId,
+                    directoryNavigation: request.directoryNavigation, profile: context.profile, cwd: context.cwd, resumeDirectory: true });
+            }
             if (request.projectId) {
                 if (!projectDirectory || !request.windowId) throw denied();
                 const cwd = await projectDirectory(event.sender, request.projectId, request.windowId, current, request.worktree, request.workspaceId);
@@ -137,10 +160,13 @@ export function registerTerminalIpc(pickDirectory = chooseDirectory, cwdChanged:
         async function create(resolved: CreateTerminal) {
             const profile = resolved.profile;
             let launch: TerminalLaunch | undefined = isCustomProfile(profile) ? await profiles?.resolve(profile, resolved.cwd, !!resolved.projectId, resolved.resumeDirectory) : undefined;
+            if (!current()) throw denied();
             if (resolved.agent) {
                 if (!agents || (isCustomProfile(profile) && !launch)) throw denied();
                 const invocation = await agents.resolve(resolved.agent);
+                if (!current()) throw denied();
                 const context = launch ?? await resolveWindowsShell(isBuiltinProfile(resolved.profile) ? resolved.profile : undefined, resolved.cwd);
+                if (!current()) throw denied();
                 launch = { profile: context.profile, cwd: context.cwd, name: AGENTS[resolved.agent], ...invocation };
             }
             const state = await sessions.create(resolved, current, launch);
@@ -229,7 +255,12 @@ export function registerTerminalIpc(pickDirectory = chooseDirectory, cwdChanged:
                     detail: `Directorio: ${snapshot.root}\n${count} terminal${count === 1 ? '' : 'es'} de Órbita tiene${count === 1 ? '' : 'n'} detectado este directorio de trabajo. Los procesos y agentes activos pueden ver archivos de otra rama.`,
                     buttons: ['Cancelar', 'Continuar'], defaultId: 0, cancelId: 0, noLink: true,
                 })).response === 1 && current();
-            }, current);
+            }, current, () => {
+                if (!event.sender.isDestroyed()) {
+                    try { event.sender.send('terminal:git-switch-started', id); }
+                    catch { /* The operation result still resolves through IPC. */ }
+                }
+            });
             gitHub.invalidate(result.root);
             return result;
         });
@@ -299,7 +330,8 @@ export function registerTerminalIpc(pickDirectory = chooseDirectory, cwdChanged:
         snapshot(sender: WebContents, snapshot: WorkspaceSnapshot, scoped = false): WorkspaceSnapshot {
             const configurations = new Map<string, SavedTerminal>();
             const scope = scoped ? snapshot.id : undefined;
-            const visible = new Set(snapshot.windows.map(window => window.id));
+            const paneIds = (node: SavedPane): string[] => node.kind === 'terminal' ? [node.id] : [...paneIds(node.first), ...paneIds(node.second)];
+            const visible = new Set(snapshot.windows.flatMap(window => window.panes ? paneIds(window.panes) : [window.id]));
             for (const [key, frame] of completed.get(sender) ?? []) {
                 if (frame.workspaceId !== scope) continue;
                 if (visible.has(frame.windowId)) configurations.set(frame.windowId, frame.configuration);
@@ -311,7 +343,14 @@ export function registerTerminalIpc(pickDirectory = chooseDirectory, cwdChanged:
                 const state = sessions.getState(id);
                 configurations.set(frame.windowId, { profile: state.profile, cwd: state.cwd, ...(state.agent ? { agent: state.agent } : {}) });
             }
-            return { ...snapshot, windows: snapshot.windows.map(window => ({ ...window, terminal: configurations.get(window.id) ?? window.terminal })) };
+            const update = (node: SavedPane): SavedPane => node.kind === 'terminal'
+                ? { ...node, terminal: configurations.get(node.id) ?? node.terminal }
+                : { ...node, first: update(node.first), second: update(node.second) };
+            const first = (node: SavedPane): SavedTerminal => node.kind === 'terminal' ? node.terminal : first(node.first);
+            return { ...snapshot, windows: snapshot.windows.map(window => {
+                const panes = window.panes && update(window.panes);
+                return { ...window, terminal: panes ? first(panes) : configurations.get(window.id) ?? window.terminal, ...(panes ? { panes } : {}) };
+            }) };
         },
         workspaceCount(sender: WebContents, workspaceId: string): number {
             return [...frames].filter(([id, frame]) => frame.workspaceId === workspaceId && owners.get(id) === sender && sessions.getState(id).status === 'running').length

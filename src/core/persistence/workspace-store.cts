@@ -2,12 +2,12 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { randomUUID } from 'node:crypto';
 import { open, rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { SavedTerminal, SavedWindow, WorkspaceLoad, WorkspaceSave, WorkspaceSnapshot } from '../../shared/workspace-api.js';
+import type { SavedPane, SavedTerminal, SavedWindow, WorkspaceLoad, WorkspaceSave, WorkspaceSnapshot } from '../../shared/workspace-api.js';
+import { PANE_MAX_DEPTH, PANE_RATIO_LIMITS, WORKSPACE_MAX_BYTES, WORKSPACE_PANE_LIMIT, WORKSPACE_WINDOW_LIMIT } from '../../shared/workspace-api.js';
 import { isBuiltinProfile, isCustomProfile } from '../../shared/terminal-profiles.js';
 import { isAgentId } from '../../shared/agent-api.js';
 
 export const WORKSPACE_FILENAME = 'workspace.json';
-const MAX_BYTES = 512 * 1024;
 const invalid = () => new Error('El layout no coincide con el esquema de Órbita.');
 
 function fields(input: unknown, keys: readonly string[]): Record<string, unknown> {
@@ -35,19 +35,49 @@ function terminal(input: unknown, agentAllowed = false): SavedTerminal {
 
 export function validateWorkspace(input: unknown): WorkspaceSnapshot {
   const data = fields(input, ['schemaVersion', 'id', 'name', 'camera', 'activeId', 'defaultTerminal', 'windows']);
-  if (data.schemaVersion !== 1 || !Array.isArray(data.windows) || data.windows.length > 64) throw invalid();
+  if (data.schemaVersion !== 1 || !Array.isArray(data.windows) || data.windows.length > WORKSPACE_WINDOW_LIMIT) throw invalid();
   const camera = fields(data.camera, ['x', 'y', 'scale']);
+  const paneIds = new Set<string>();
+  const leafOwners = new Map<string, string>();
+  let leafCount = 0;
+  const pane = (input: unknown, owner: string, depth = 0): SavedPane => {
+    if (depth > PANE_MAX_DEPTH) throw invalid();
+    const value = input && typeof input === 'object' && !Array.isArray(input) ? input as Record<string, unknown> : {};
+    if (value.kind === 'terminal') {
+      const leaf = fields(input, ['kind', 'id', 'terminal']);
+      const id = text(leaf.id, 64);
+      if (!/^[a-zA-Z0-9_-]+$/.test(id) || paneIds.has(id) || ++leafCount > WORKSPACE_PANE_LIMIT) throw invalid();
+      paneIds.add(id); leafOwners.set(id, owner);
+      return { kind: 'terminal', id, terminal: terminal(leaf.terminal, true) };
+    }
+    const branch = fields(input, ['kind', 'id', 'axis', 'ratio', 'first', 'second']);
+    const id = text(branch.id, 64);
+    if (branch.kind !== 'split' || !/^[a-zA-Z0-9_-]+$/.test(id) || paneIds.has(id) ||
+      (branch.axis !== 'vertical' && branch.axis !== 'horizontal')) throw invalid();
+    paneIds.add(id);
+    return { kind: 'split', id, axis: branch.axis, ratio: number(branch.ratio, PANE_RATIO_LIMITS.min, PANE_RATIO_LIMITS.max),
+      first: pane(branch.first, owner, depth + 1), second: pane(branch.second, owner, depth + 1) };
+  };
   const windows: SavedWindow[] = data.windows.map((value: unknown) => {
-    const entry = fields(value, ['id', 'kind', 'title', 'x', 'y', 'width', 'height', 'order', 'terminal']);
+    const hasPanes = !!value && typeof value === 'object' && Object.hasOwn(value, 'panes');
+    const hasActivePane = !!value && typeof value === 'object' && Object.hasOwn(value, 'activePaneId');
+    const entry = fields(value, ['id', 'kind', 'title', 'x', 'y', 'width', 'height', 'order', 'terminal',
+      ...(hasPanes ? ['panes'] : []), ...(hasActivePane ? ['activePaneId'] : [])]);
     const order = number(entry.order, 1, (data.windows as unknown[]).length);
     const id = text(entry.id, 64);
     if (entry.kind !== 'terminal' || !Number.isInteger(order) || !/^[a-zA-Z0-9_-]+$/.test(id)) throw invalid();
+    const savedTerminal = terminal(entry.terminal, true);
+    const panes = pane(hasPanes ? entry.panes : { kind: 'terminal', id, terminal: savedTerminal }, id);
+    const activePaneId = hasActivePane ? text(entry.activePaneId, 64) : undefined;
+    if (activePaneId !== undefined && leafOwners.get(activePaneId) !== id) throw invalid();
     return { id, kind: 'terminal', title: text(entry.title, 160), x: number(entry.x, -1e8, 1e8), y: number(entry.y, -1e8, 1e8),
-      width: number(entry.width, 200, 1e6), height: number(entry.height, 145, 1e6), order, terminal: terminal(entry.terminal, true) };
+      width: number(entry.width, 200, 1e6), height: number(entry.height, 145, 1e6), order, terminal: savedTerminal,
+      ...(hasPanes ? { panes } : {}), ...(activePaneId !== undefined ? { activePaneId } : {}) };
   });
   const activeId = data.activeId === null ? null : text(data.activeId, 64);
   const ids = new Set(windows.map(window => window.id));
-  if (ids.size !== windows.length || new Set(windows.map(window => window.order)).size !== windows.length || (activeId && !ids.has(activeId))) throw invalid();
+  if (ids.size !== windows.length || new Set(windows.map(window => window.order)).size !== windows.length || (activeId && !ids.has(activeId)) ||
+    [...paneIds].some(id => ids.has(id) && leafOwners.get(id) !== id)) throw invalid();
   return { schemaVersion: 1, id: text(data.id, 64), name: text(data.name, 120), activeId,
     camera: { x: number(camera.x, -1e9, 1e9), y: number(camera.y, -1e9, 1e9), scale: number(camera.scale, 0.1, 4) },
     defaultTerminal: terminal(data.defaultTerminal), windows };
@@ -63,9 +93,9 @@ async function inspect(path: string): Promise<DiskFile> {
     try {
       const info = await file.stat();
       if (!info.isFile()) return { status: 'unreadable' };
-      const buffer = Buffer.alloc(Math.min(info.size + 1, MAX_BYTES + 1));
+      const buffer = Buffer.alloc(Math.min(info.size + 1, WORKSPACE_MAX_BYTES + 1));
       const { bytesRead } = await file.read(buffer, 0, buffer.length, 0);
-      if (bytesRead > MAX_BYTES || bytesRead !== info.size) return { status: 'corrupt' };
+      if (bytesRead > WORKSPACE_MAX_BYTES || bytesRead !== info.size) return { status: 'corrupt' };
       try {
         const parsed: unknown = JSON.parse(buffer.toString('utf8', 0, bytesRead));
         if (parsed && typeof parsed === 'object' && 'schemaVersion' in parsed && typeof parsed.schemaVersion === 'number' && parsed.schemaVersion !== 1) return { status: 'version' };
@@ -134,7 +164,7 @@ export class WorkspaceStore {
     try { snapshot = validateWorkspace(input); }
     catch { return Promise.resolve({ ok: false, message: 'El layout no coincide con el esquema de Órbita.' }); }
     const json = serialize(snapshot);
-    if (Buffer.byteLength(json) > MAX_BYTES) return Promise.resolve({ ok: false, message: 'El workspace supera el tamaño permitido.' });
+    if (Buffer.byteLength(json) > WORKSPACE_MAX_BYTES) return Promise.resolve({ ok: false, message: 'El workspace supera el tamaño permitido.' });
     return this.enqueue(async () => {
       try {
         const primary = await inspect(this.path);

@@ -81,16 +81,21 @@ test('distingue proyecto sin Git, bare, repo sin commits, detached y Git no disp
 test('confirmación explícita, revalidación tras cambio externo y exclusión por repositorio', async t => {
   const { root } = await fixture(t);
   const selection = request(await repo.inspect(root));
-  await assert.rejects(repo.switchBranch(root, selection, async () => false, current), hasCode('NOT_AUTHORIZED'));
+  let started = 0;
+  const onConfirmed = () => { started++; };
+  await assert.rejects(repo.switchBranch(root, selection, async () => false, current, onConfirmed), hasCode('NOT_AUTHORIZED'));
+  assert.equal(started, 0);
   await assert.rejects(repo.switchBranch(root, selection, async () => {
     run(root, 'commit', '--allow-empty', '-m', 'cambio externo');
     return true;
-  }, current), hasCode('STALE'));
+  }, current, onConfirmed), hasCode('STALE'));
+  assert.equal(started, 1);
   const latest = request(await repo.inspect(root));
   const updated = await repo.switchBranch(root, latest, async () => {
     await assert.rejects(repo.switchBranch(root, latest, confirm, current), hasCode('BUSY'));
     return true;
-  }, current);
+  }, current, onConfirmed);
+  assert.equal(started, 2);
   assert.equal(updated.branch, 'rama-ñ');
   assert.equal(run(root, 'branch', '--show-current'), 'rama-ñ');
 });

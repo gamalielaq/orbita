@@ -4,9 +4,9 @@ import type { AgentApi, AgentId } from './agent-api.js';
 import type { GitResult, GitSnapshot, GitSwitchRequest } from './git-api.js';
 export type TerminalProfile = ProfileId;
 export interface TerminalSize { readonly cols: number; readonly rows: number }
-export interface CreateTerminal extends TerminalSize { readonly profile?: TerminalProfile; readonly cwd?: string; readonly directoryNavigation?: boolean; readonly windowId?: string; readonly projectId?: string; readonly worktree?: string; readonly workspaceId?: string; readonly resumeDirectory?: boolean; readonly agent?: AgentId }
+export interface CreateTerminal extends TerminalSize { readonly profile?: TerminalProfile; readonly cwd?: string; readonly directoryNavigation?: boolean; readonly windowId?: string; readonly projectId?: string; readonly worktree?: string; readonly workspaceId?: string; readonly resumeDirectory?: boolean; readonly agent?: AgentId; readonly splitFrom?: TerminalSessionId }
 export interface TerminalFailure {
-  readonly code: 'INVALID_ARGUMENT' | 'NOT_AUTHORIZED' | 'NOT_FOUND' | 'NOT_RUNNING' | 'LIMIT' | 'INVALID_CWD' | 'SHELL_UNAVAILABLE' | 'PTY_FAILURE' | 'OUTPUT_OVERFLOW' | 'PROMPT_NOT_READY';
+  readonly code: 'INVALID_ARGUMENT' | 'NOT_AUTHORIZED' | 'NOT_FOUND' | 'NOT_RUNNING' | 'LIMIT' | 'INVALID_CWD' | 'CWD_UNAVAILABLE' | 'SHELL_UNAVAILABLE' | 'PTY_FAILURE' | 'OUTPUT_OVERFLOW' | 'PROMPT_NOT_READY';
   readonly message: string;
 }
 export type TerminalResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: TerminalFailure };
@@ -17,6 +17,9 @@ export interface TerminalState extends TerminalSize {
   readonly profileName?: string;
   readonly agent?: AgentId;
   readonly cwd: string;
+  // Pending: integration installed, no signal yet. Unavailable: no installed integration;
+  // compatible custom profiles may still transition to observed by emitting OSC 9;9.
+  readonly cwdTracking: 'pending' | 'observed' | 'unavailable' | 'agent-launch';
   readonly status: 'running' | 'exited';
   readonly exit?: TerminalExit;
   readonly directoryNavigation?: boolean;
@@ -29,6 +32,7 @@ export interface TerminalApi {
     inspect(id: TerminalSessionId, force?: boolean): Promise<GitResult<GitSnapshot>>;
     switchBranch(id: TerminalSessionId, request: Omit<GitSwitchRequest, 'projectId'>): Promise<GitResult<GitSnapshot>>;
     onChanged(listener: (id: TerminalSessionId) => void): () => void;
+    onSwitchStarted(listener: (id: TerminalSessionId) => void): () => void;
   };
   readonly profiles: TerminalProfilesApi;
   readonly agents: AgentApi;
